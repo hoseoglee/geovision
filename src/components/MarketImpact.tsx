@@ -74,14 +74,16 @@ export function MarketStrip() {
         onClick={() => setOpen((o) => !o)}
         className="w-full flex items-start gap-1.5 rounded px-1 py-0.5 -mx-1 text-left text-[12px] leading-[1.5] text-zinc-300 hover:bg-white/[0.05] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
       >
-        <span className="flex-1 min-w-0">
-          <span className="text-zinc-400">주간 변화(7일)</span>
-          {rows.map((r) => (
-            <span key={r.key} className="whitespace-nowrap">
-              <span className="text-zinc-500"> · </span>
-              {r.label} <span className="tabular-nums">{r.val}</span>{r.ch && <span className="tabular-nums"> {r.ch}</span>}
-            </span>
-          ))}
+        {/* 제목과 지표를 줄로 나눈다 — 한 줄에 이어 쓰면 좁은 패널에서 "주간 변화(7"처럼 끊기고 끝이 잘렸다 */}
+        <span className="flex-1 min-w-0 block">
+          <span className="block text-[11px] text-zinc-400">주간 변화(7일)</span>
+          <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+            {rows.map((r) => (
+              <span key={r.key} className="whitespace-nowrap">
+                {r.label} <span className="tabular-nums">{r.val}</span>{r.ch && <span className="tabular-nums"> {r.ch}</span>}
+              </span>
+            ))}
+          </span>
         </span>
         <span aria-hidden="true" className={`shrink-0 text-zinc-400 transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
         <span className="sr-only">{open ? '시장 지표 자세히 접기' : '시장 지표 자세히 보기'}</span>
