@@ -136,7 +136,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
             type="button"
             onClick={collapse}
             aria-label="사건 목록 접기"
-            className="ml-auto mr-2 inline-flex items-center gap-0.5 text-[11px] text-zinc-300 hover:text-zinc-50 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded"
+            className="ml-auto mr-3 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-white/20 text-[11px] text-zinc-200 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
           >
             접기 <ChevronDown size={11} aria-hidden="true" className="rotate-180" />
           </button>
