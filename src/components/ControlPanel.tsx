@@ -210,7 +210,7 @@ export default function ControlPanel() {
           <p className="text-zinc-500 text-[11px] mt-0.5">지금 세계에서 일어나는 일</p>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-5 scrollbar-thin scrollbar-thumb-zinc-700">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-5 scrollbar-thin scrollbar-thumb-zinc-700">
           <TopEventsPanel />
           <button
             type="button"

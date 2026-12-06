@@ -8,6 +8,17 @@ import { MenuIcon } from './MenuIcon';
 // 아이콘은 MenuIcon(단색 선 아이콘, 글자색 상속)으로 통일 — 이모지 아이콘 사용 안 함
 // 이름에는 무엇인지만, 출처는 오른쪽 작은 회색 글자로 — 괄호 출처가 이름을 잘라 먹지 않게
 // overlay: 레이어가 아니라 기존 오버레이(예: CCTV)를 켜고 끄는 항목 — 국내 CCTV 는 CCTV 오버레이에 합쳐 보여 준다
+// 지도 표식 견본 — 같은 빨강이라도 채운 점(재난문자)과 빈 고리(지진)를 목록에서 짝지을 수 있게
+const SWATCH: Record<string, string> = {
+  kralert: 'bg-[#ff453a] ring-1 ring-white',
+  krwarn: 'border-2 border-[#ff9f0a]',
+  krquake: 'border-2 border-[#ff453a]',
+  chokepointFlow: 'bg-[#ff9f0a]',
+  outbreaks: 'bg-[#ff6961]',
+  notam: 'border-2 border-[#a1a1aa]',
+  food: 'border-2 border-[#c8823c]',
+  sanctionedShips: 'border-2 border-[#ff453a]',
+};
 type LayerDef = { id: string; label: string; source?: string; hint: string; overlay?: string };
 const GROUPS: { title: string; layers: LayerDef[] }[] = [
   {
@@ -128,7 +139,7 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
                   />
                   <span className="flex-1 min-w-0">
                     <span className="text-sm flex items-center gap-2 min-w-0">
-                      <MenuIcon id={layer.id} /> <span className="truncate">{layer.label}</span>
+                      <MenuIcon id={layer.id} /> <span className="truncate">{layer.label}</span>{SWATCH[layer.id] && <span aria-hidden="true" className={`shrink-0 inline-block w-2 h-2 rounded-full ${SWATCH[layer.id]}`} />}
                     </span>
                     {hint && (
                       <button
