@@ -76,7 +76,14 @@ const pos = (lng: number, lat: number, h = 0) => Cesium.Cartesian3.fromDegrees(l
 const color = (css: string, a = 1) => Cesium.Color.fromCssColorString(css).withAlpha(a);
 const tag = (entity: SelectedEntity): IntelId => ({ __intel: entity });
 
+// 라벨 겹침 줄이기 — 같은 레이어에서 이미 라벨을 단 곳 150km 안이면 점만 그리고 라벨은 생략(점을 누르면 상세가 나온다).
+// 앞에 그린 항목이 라벨을 가져가므로 피드가 중요도순으로 오면 중요한 것이 남는다.
+const placedLabels = new WeakMap<Cesium.LabelCollection, Cesium.Cartesian3[]>();
 function addLabel(ctx: Ctx, p: Cesium.Cartesian3, text: string, css: string, id: IntelId, opts: { far?: number; offsetY?: number } = {}) {
+  const placed = placedLabels.get(ctx.labels) ?? [];
+  if (placed.some((q) => Cesium.Cartesian3.distance(p, q) < 150_000)) return;
+  placed.push(p);
+  placedLabels.set(ctx.labels, placed);
   ctx.labels.add({
     position: p,
     text,
