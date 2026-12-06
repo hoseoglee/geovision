@@ -345,7 +345,7 @@ ${ctx || '(없음)'}
 켤 수 있는 지도 레이어 id: ${LAYER_IDS.join(', ')}
 
 규칙:
-- answer: 한국어 4문장 이하. 위 사건 목록을 근거로 답하고, 근거로 쓴 사건 id 를 괄호로 인용. 목록에 없으면 "현재 수집된 사건 중에는 없음"이라고 말하고 일반 지식으로 짧게 보충 가능.
+- answer: 한국어 4문장 이하. 위 사건 목록을 근거로 답하고, 사건 id 는 answer 본문에 쓰지 말고 eventIds 에만 넣는다(화면이 사건 버튼으로 보여 준다). 피드 이름(flights 등) 같은 내부 용어도 쓰지 않는다. 목록에 없으면 "현재 수집된 사건 중에는 없음"이라고 말하고 일반 지식으로 짧게 보충 가능.
 - view: 질문이 특정 장소를 가리키면 그 장소를 보여줄 {"lat":숫자,"lng":숫자,"altKm":카메라고도km}. 목록에 없는 장소라도 네가 아는 좌표를 써도 된다. 장소가 없으면 null.
 - layers: 위 레이어 id 중 관련 있는 것만.
 - eventIds: 근거로 쓴 사건 id 목록(위 목록에 있는 것만).
@@ -360,7 +360,8 @@ ${ctx || '(없음)'}
     view = { lat: clamp(Number(j.view.lat), -90, 90), lng: clamp(Number(j.view.lng), -180, 180), altKm: clamp(Number(j.view.altKm) || 1500, 1, 40000) };
   }
   return {
-    answer: String(j.answer || '').slice(0, 1200),
+    // 모델이 그래도 id 를 괄호로 붙이면 지운다 — 사용자에게는 의미 없는 문자열이다
+    answer: String(j.answer || '').replace(/\s*\((?:\s*(?:quake|disaster|outage|gpsjam|news|emergency):[^()]*)\)/g, '').slice(0, 1200),
     view,
     layers: (Array.isArray(j.layers) ? j.layers : []).filter((l) => LAYER_IDS.includes(l)),
     eventIds: (Array.isArray(j.eventIds) ? j.eventIds : []).filter((id) => ids.has(id)),
