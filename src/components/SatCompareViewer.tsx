@@ -68,7 +68,8 @@ function Caption({ label, side }: { label: string; side: SideInfo | null }) {
       <span className="text-zinc-100 font-medium">{label} · {side.date}</span>{' '}
       <span>({daysAgo(side.date)})</span>
       <br />
-      {side.sensor} {side.resM}m · 구름 약 {Math.round(side.cloud * 100)}%
+      {side.sensor} {side.resM}m ·{' '}
+      <span className={side.cloud > 0.3 ? 'text-[#ff9f0a]' : ''}>구름 약 {Math.round(side.cloud * 100)}%</span>
       {side.coverage < 0.95 && ` · 촬영 범위 ${Math.round(side.coverage * 100)}%`}
     </p>
   );
@@ -105,7 +106,7 @@ function SliderCompare({ before, after }: { before: SideInfo; after: SideInfo })
         onPointerMove={onMove}
         onPointerUp={up}
         onPointerCancel={up}
-        className="relative rounded-md overflow-hidden cursor-ew-resize touch-none select-none"
+        className="relative rounded-md overflow-hidden cursor-ew-resize touch-none select-none mx-auto max-w-[min(100%,52vh)]"
       >
         <Shot side={after} alt={`최근 위성사진 ${after.date}`} />
         <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
@@ -126,7 +127,7 @@ function SliderCompare({ before, after }: { before: SideInfo; after: SideInfo })
         value={Math.round(pos)}
         onChange={(e) => setPos(Number(e.target.value))}
         aria-label="경계선 위치 — 왼쪽은 이전, 오른쪽은 최근 사진"
-        className="w-full accent-zinc-200"
+        className="w-full h-1 appearance-none rounded-full bg-white/15 accent-zinc-200 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
       />
     </div>
   );
@@ -206,7 +207,7 @@ export default function SatCompareViewer() {
       role="dialog"
       aria-modal="false"
       aria-labelledby="sat-compare-title"
-      className="fixed z-[60] flex flex-col bg-zinc-900/95 backdrop-blur-md border border-white/10 shadow-2xl
+      className="fixed z-[60] flex flex-col bg-zinc-900/90 backdrop-blur-md border border-white/10 shadow-2xl
         inset-x-2 bottom-2 max-h-[85vh] rounded-2xl
         md:inset-x-auto md:bottom-auto md:top-[84px] md:right-[392px] md:w-[560px] md:max-h-[calc(100vh-7rem)] md:rounded-xl"
     >
@@ -231,7 +232,8 @@ export default function SatCompareViewer() {
 
       {/* 조작: 기간 · 보기 방식 */}
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-white/10">
-        <div role="radiogroup" aria-label="비교할 이전 시점" className="inline-flex rounded-lg border border-white/15 overflow-hidden">
+        <span className="text-[11px] text-zinc-500">이전 사진:</span>
+        <div role="radiogroup" aria-label="이전 사진 시점 — 이 날짜보다 앞에서 가장 맑은 날" className="inline-flex rounded-lg border border-white/15 overflow-hidden">
           {PERIODS.map((p) => (
             <button
               key={p}
@@ -239,10 +241,11 @@ export default function SatCompareViewer() {
               role="radio"
               aria-checked={period === p}
               onClick={() => setPeriod(p)}
+              title="이 날짜보다 앞에서 가장 맑은 날을 고릅니다"
               className={`px-2.5 py-1 text-[11.5px] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-zinc-300
                 ${period === p ? 'bg-white/15 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/5'}`}
             >
-              {p}일 전
+              {p}일+ 전
             </button>
           ))}
         </div>
@@ -327,7 +330,7 @@ export default function SatCompareViewer() {
             {mixedRes && <p className="text-[11.5px] text-[#ff9f0a]">두 사진의 해상도가 다릅니다({b!.resM}m / {a!.resM}m). 세밀한 차이는 비교하기 어렵습니다.</p>}
 
             <p className="text-[11.5px] leading-relaxed text-zinc-400">
-              구름·연무가 일부를 가릴 수 있고, 검은 부분은 그날 위성이 찍지 않은 범위입니다. 30m 해상도라 건물 하나하나보다 불탄 자리·침수·큰 시설 같은 넓은 변화가 보입니다.
+              구름·연무가 일부를 가릴 수 있고, 검은 부분은 그날 위성이 찍지 않은 범위입니다. {Math.max(b?.resM ?? 30, a?.resM ?? 30)}m 해상도라 건물 하나하나보다 불탄 자리·침수·큰 시설 같은 넓은 변화가 보입니다.
             </p>
             <div>
               <button
