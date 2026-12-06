@@ -1,11 +1,12 @@
-
-
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
+import { useIntelStore } from '@/store/useIntelStore';
 import { NewsClusterButton } from './NewsClusterTimelapse';
 import { OilPricePanelToggle } from './OilPricePanel';
+import { BeforeAfterToggle } from './BeforeAfterSlider';
 import LayerSelector from './LayerSelector';
 import HeatmapControls from './HeatmapControls';
 import FilterControls from './FilterControls';
@@ -16,189 +17,226 @@ import { GeofenceControls } from './GeofencePanel';
 import CCTVFilter from './CCTVFilter';
 import { MeasurementControls } from './MeasurementPanel';
 import AnalyticsDashboard from './AnalyticsDashboard';
+import TopEventsPanel from './intel/TopEventsPanel';
 
+/** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
+const CORE_LAYERS: { id: string; label: string }[] = [
+  { id: 'earthquakes', label: '지진' },
+  { id: 'gdacs', label: '재난' },
+  { id: 'outages', label: '인터넷 끊김' },
+  { id: 'newsSpikes', label: '보도 급증' },
+  { id: 'mil', label: '군용기' },
+  { id: 'flights', label: '항공기' },
+  { id: 'ships', label: '선박' },
+];
+
+function CoreLayers() {
+  const active = useAppStore((s) => s.activeLayers);
+  const toggle = useAppStore((s) => s.toggleLayer);
+  return (
+    <section aria-labelledby="core-layers-title">
+      <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100 mb-1.5">지도에 표시</h3>
+      <div className="flex flex-wrap gap-1.5">
+        {CORE_LAYERS.map((l) => {
+          const on = active.includes(l.id);
+          return (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(l.id)}
+              className={`px-2.5 py-1 rounded-full text-[12px] border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                ${on ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'bg-white/[0.04] text-zinc-300 border-white/15 hover:bg-white/10'}`}
+            >
+              <span className="inline-flex items-center gap-1">
+                {on && <Check size={11} aria-hidden="true" />}
+                {l.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Fold({ title, hint, children, defaultOpen = false }: { title: string; hint?: string; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between py-1 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded"
+      >
+        <span>
+          <span className="text-[12.5px] font-medium text-zinc-200">{title}</span>
+          {hint && <span className="block text-[10.5px] text-zinc-500">{hint}</span>}
+        </span>
+        <ChevronDown size={14} aria-hidden="true" className={`text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="mt-2 ml-1 pl-3 border-l border-white/10 space-y-4">{children}</div>}
+    </section>
+  );
+}
+
+function Switch({ label, on, onToggle, hint }: { label: string; on: boolean; onToggle: () => void; hint?: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      className="w-full flex items-center justify-between gap-2 py-1 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded"
+    >
+      <span>
+        <span className="text-[12px] text-zinc-300">{label}</span>
+        {hint && <span className="block text-[10.5px] text-zinc-500">{hint}</span>}
+      </span>
+      <span className={`relative w-8 h-4 rounded-full shrink-0 transition-colors ${on ? 'bg-zinc-200' : 'bg-zinc-700'}`} aria-hidden="true">
+        <span className={`absolute top-0.5 w-3 h-3 rounded-full bg-zinc-900 transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+      </span>
+    </button>
+  );
+}
+
+/** 상관관계 엔진 — 시뮬레이션 데이터 위에서 도는 실험 기능이라 "더 보기 > 실험 기능" 안에 둔다 */
 function CorrelationStatus() {
   const isRunning = useCorrelationStore((s) => s.isRunning);
-  const correlations = useCorrelationStore((s) => s.correlations);
   const startEngine = useCorrelationStore((s) => s.startEngine);
   const stopEngine = useCorrelationStore((s) => s.stopEngine);
-
-  const critCount = correlations.filter((c) => c.severity === 'critical').length;
-  const warnCount = correlations.filter((c) => c.severity === 'warning').length;
-  const recentCount = correlations.filter((c) => Date.now() - c.timestamp < 300000).length;
-
   return (
-    <div>
-      <h3 className="text-zinc-400 text-[10px] font-bold tracking-widest mb-2">CORRELATION ENGINE</h3>
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${isRunning ? 'bg-cyan-400 animate-pulse' : 'bg-zinc-600'}`} />
-            <span className="text-zinc-400 text-[10px]">{isRunning ? 'ACTIVE' : 'IDLE'}</span>
-          </div>
-          <button
-            onClick={() => isRunning ? stopEngine() : startEngine()}
-            className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors
-              ${isRunning
-                ? 'border-red-500/40 text-red-400 hover:bg-red-900/30'
-                : 'border-white/15 text-zinc-200 hover:bg-white/10'
-              }`}
-          >
-            {isRunning ? 'STOP' : 'START'}
-          </button>
-        </div>
-        <div className="flex gap-3 text-[9px] text-zinc-500">
-          <span>ACTIVE: <span className="text-cyan-400">{recentCount}</span></span>
-          <span>CRIT: <span className={critCount > 0 ? 'text-red-400' : 'text-zinc-600'}>{critCount}</span></span>
-          <span>WARN: <span className={warnCount > 0 ? 'text-yellow-400' : 'text-zinc-600'}>{warnCount}</span></span>
-        </div>
-        <p className="text-zinc-600 text-[8px]">5 rules | 10s interval | spatial+temporal</p>
-      </div>
-    </div>
+    <Switch
+      label="상관관계 엔진"
+      hint="일부 시뮬레이션 데이터 기반 — 참고용"
+      on={isRunning}
+      onToggle={() => (isRunning ? stopEngine() : startEngine())}
+    />
   );
 }
 
 function DarkVesselControls() {
   const enabled = useDarkVesselStore((s) => s.enabled);
-  const analyticsVisible = useDarkVesselStore((s) => s.analyticsVisible);
-  const darkGaps = useDarkVesselStore((s) => s.darkGaps);
-  const passageEvents = useDarkVesselStore((s) => s.passageEvents);
   const toggleEnabled = useDarkVesselStore((s) => s.toggleEnabled);
+  const analyticsVisible = useDarkVesselStore((s) => s.analyticsVisible);
   const toggleAnalytics = useDarkVesselStore((s) => s.toggleAnalytics);
+  return (
+    <>
+      <Switch label="신호 끊긴 선박 감시" hint="참고용" on={enabled} onToggle={toggleEnabled} />
+      <Switch label="해협 통과 분석 창" on={analyticsVisible} onToggle={toggleAnalytics} />
+    </>
+  );
+}
 
-  const ongoingCount = darkGaps.filter((g) => g.isOngoing).length;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const todayPassages = passageEvents.filter((e) => new Date(e.timestamp).toISOString().slice(0, 10) === todayStr).length;
+function MoreSection() {
+  const scanLine = useIntelStore((s) => s.scanLine);
+  const toggleScanLine = useIntelStore((s) => s.toggleScanLine);
+  const extras = useIntelStore((s) => s.extrasVisible);
+  const toggleExtras = useIntelStore((s) => s.toggleExtras);
+  const lab = useIntelStore((s) => s.labVisible);
+  const toggleLab = useIntelStore((s) => s.toggleLab);
+  const dataCounts = useAppStore((s) => s.dataCounts);
+  const setIss = useAppStore((s) => s.setIssLiveStream);
 
   return (
-    <div>
-      <h3 className="text-zinc-400 text-[10px] font-bold tracking-widest mb-2">DARK VESSEL & CHOKEPOINTS</h3>
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${enabled ? 'bg-red-400 animate-pulse' : 'bg-zinc-600'}`} />
-            <span className="text-zinc-400 text-[10px]">{enabled ? 'MONITORING' : 'OFF'}</span>
-          </div>
-          <button
-            onClick={toggleEnabled}
-            className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors
-              ${enabled
-                ? 'border-red-500/40 text-red-400 hover:bg-red-900/30'
-                : 'border-zinc-600/40 text-zinc-400 hover:bg-zinc-700/30'
-              }`}
-          >
-            {enabled ? 'DISABLE' : 'ENABLE'}
-          </button>
-        </div>
-        <div className="flex gap-3 text-[9px] text-zinc-500">
-          <span>DARK: <span className={ongoingCount > 0 ? 'text-red-400' : 'text-zinc-600'}>{ongoingCount}</span></span>
-          <span>PASSAGES: <span className="text-cyan-400">{todayPassages}</span></span>
+    <Fold title="더 보기" hint="전체 레이어 · 화면 효과 · 측정 · 실험 기능">
+      <Fold title="전체 레이어" hint="위성, 해저케이블, 원전 등">
+        <LayerSelector dataCounts={dataCounts} />
+        <OverlaySelector />
+        <CCTVFilter />
+      </Fold>
+      <Fold title="장소 바로가기">
+        <LandmarkNav />
+      </Fold>
+      <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
+        <FilterControls />
+        <HeatmapControls />
+        <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
+        <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
+      </Fold>
+      <Fold title="도구" hint="거리 측정, 감시 구역, 통계, 위성사진 비교">
+        <MeasurementControls />
+        <GeofenceControls />
+        <AnalyticsDashboard />
+        <div className="flex items-center gap-2">
+          <BeforeAfterToggle />
+          <span className="text-[11.5px] text-zinc-400">위성사진 전후 비교</span>
         </div>
         <button
-          onClick={toggleAnalytics}
-          className={`w-full text-[9px] font-mono py-1 rounded border transition-colors
-            ${analyticsVisible
-              ? 'border-cyan-500/50 text-cyan-400 bg-cyan-900/20'
-              : 'border-zinc-600/40 text-zinc-400 hover:border-zinc-500/50'
-            }`}
+          type="button"
+          onClick={() => setIss(true)}
+          className="w-full text-left text-[12px] text-zinc-300 hover:text-zinc-50 py-1"
         >
-          {analyticsVisible ? '▲ HIDE ANALYTICS' : '▼ CHOKEPOINT ANALYTICS'}
+          국제우주정거장 생중계 열기 ›
         </button>
-      </div>
-    </div>
+      </Fold>
+      <Fold title="실험 기능" hint="검증되지 않은 분석 — 참고용">
+        <Switch label="실험 패널 표시 (상관관계·정보전·신호 끊긴 선박)" on={lab} onToggle={toggleLab} />
+        <CorrelationStatus />
+        <DarkVesselControls />
+        <div className="space-y-1">
+          <p className="text-[11px] text-zinc-500">보도 타임랩스</p>
+          <NewsClusterButton />
+        </div>
+        <div className="space-y-1">
+          <p className="text-[11px] text-zinc-500">유가</p>
+          <OilPricePanelToggle />
+        </div>
+      </Fold>
+    </Fold>
   );
 }
 
 export default function ControlPanel() {
-  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1100);
-  const dataCounts = useAppStore((s) => s.dataCounts);
-  const activeLayerCount = useAppStore((s) => s.activeLayers.length);
+  const [collapsed, setCollapsed] = useState(false);
+  const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
+  const historyOpen = useIntelStore((s) => s.historyOpen);
 
   return (
-    <div className="fixed top-0 left-0 h-full z-50 flex">
-      {/* 패널 본체 */}
+    <div className="fixed top-0 left-0 h-full z-50 hidden md:flex">
       <div
-        className={`h-full bg-zinc-900/80 backdrop-blur-md border-r border-zinc-700/50
+        className={`h-full bg-zinc-900/85 backdrop-blur-md border-r border-white/10
           transition-all duration-300 overflow-hidden flex flex-col
-          ${collapsed ? 'w-0 opacity-0' : 'w-72 opacity-100'}`}
+          ${collapsed ? 'w-0 opacity-0' : 'w-80 opacity-100'}`}
+        aria-hidden={collapsed}
       >
-        {/* 헤더 */}
-        <div className="px-4 py-3 border-b border-zinc-700/50 flex-shrink-0">
-          <h2 className="text-zinc-50 text-[15px] font-semibold tracking-wide">
-            GeoVision
-          </h2>
-          <p className="text-zinc-500 text-[11px] mt-0.5">
-            Intelligence Control System
-          </p>
+        <div className="px-4 pt-3 pb-2 border-b border-white/10 flex-shrink-0">
+          <h2 className="text-zinc-50 text-[15px] font-semibold">GeoVision</h2>
+          <p className="text-zinc-500 text-[11px] mt-0.5">지금 세계에서 일어나는 일</p>
         </div>
 
-        {/* 컨트롤 영역 */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-5 scrollbar-thin scrollbar-thumb-zinc-700">
-          <LayerSelector dataCounts={dataCounts} />
-          <div className="border-t border-zinc-700/50" />
-          <HeatmapControls />
-          <div className="border-t border-zinc-700/50" />
-          <FilterControls />
-          <div className="border-t border-zinc-700/50" />
-          <LandmarkNav />
-          <div className="border-t border-zinc-700/50" />
-          <OverlaySelector />
-          <div className="border-t border-zinc-700/50" />
-          <CorrelationStatus />
-          <div className="border-t border-zinc-700/50" />
-          <GeofenceControls />
-          <div className="border-t border-zinc-700/50" />
-          <MeasurementControls />
-          <div className="border-t border-zinc-700/50" />
-          <CCTVFilter />
-          <div className="border-t border-zinc-700/50" />
-          <AnalyticsDashboard />
-          <div className="border-t border-zinc-700/50" />
-          <DarkVesselControls />
-          <div className="border-t border-zinc-700/50" />
-          <div className="space-y-1">
-            <p className="text-zinc-500 text-[10px] font-mono uppercase tracking-wider">타임랩스</p>
-            <NewsClusterButton />
-          </div>
-          <div className="border-t border-zinc-700/50" />
-          <div className="space-y-1">
-            <p className="text-zinc-500 text-[10px] font-mono uppercase tracking-wider">Financial Intel</p>
-            <OilPricePanelToggle />
-          </div>
-          <div className="border-t border-zinc-700/50" />
+          <TopEventsPanel />
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(!historyOpen)}
+            aria-pressed={historyOpen}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08]
+              text-[12.5px] text-zinc-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+          >
+            <History size={14} aria-hidden="true" className="text-zinc-400" />
+            <span className="flex-1 text-left">지난 7일 사건 다시 보기</span>
+            <ChevronRight size={14} aria-hidden="true" className="text-zinc-500" />
+          </button>
+          <div className="border-t border-white/10" />
+          <CoreLayers />
           <Legend />
-        </div>
-
-        <div className="px-4 py-2 border-t border-zinc-700/50 flex-shrink-0">
-          <p className="text-zinc-600 text-[10px] font-mono text-center">
-            SYS ONLINE
-          </p>
+          <div className="border-t border-white/10" />
+          <MoreSection />
         </div>
       </div>
 
-      {/* 토글 버튼 */}
       <button
+        type="button"
         onClick={() => setCollapsed((prev) => !prev)}
-        className={`self-start mt-3 bg-zinc-900/80 backdrop-blur-md border border-zinc-700/50
-          text-zinc-200 hover:text-zinc-50 hover:bg-zinc-800/80
-          w-7 h-7 flex items-center justify-center rounded-r
-          transition-all duration-200 ${collapsed ? 'ml-0' : ''}`}
-        title={collapsed ? '패널 펼치기' : '패널 접기'}
+        className="self-start mt-3 bg-zinc-900/85 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-zinc-50
+          w-7 h-7 flex items-center justify-center rounded-r focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+        aria-label={collapsed ? '사건 패널 펼치기' : '사건 패널 접기'}
+        aria-expanded={!collapsed}
       >
-        <span className="text-xs font-mono">
-          {collapsed ? '▶' : '◀'}
-        </span>
+        {collapsed ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
       </button>
-      {/* 사이드바가 접혀 있고 켜진 레이어가 없으면 다음 행동을 안내 */}
-      {collapsed && activeLayerCount === 0 && (
-        <button
-          onClick={() => setCollapsed(false)}
-          className="self-start mt-3 ml-2 px-3 h-7 rounded-md bg-zinc-900/85 backdrop-blur-md border border-white/10
-            text-[11px] text-zinc-200 hover:text-zinc-50 hover:bg-zinc-800/90 transition-colors"
-        >
-          Turn on data layers ›
-        </button>
-      )}
     </div>
   );
 }

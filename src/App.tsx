@@ -8,6 +8,9 @@ import InfoWarfareMonitor from './components/InfoWarfareMonitor';
 import { ProviderHealthDots, SimulatedDataBanner } from './components/ProviderHealthPanel';
 import { useProviderHealthMonitor } from './hooks/useProviderHealthMonitor';
 import { useTimelineStore } from './store/useTimelineStore';
+import { useIntelStore } from './store/useIntelStore';
+import AskBox from './components/intel/AskBox';
+import MobileEventSheet from './components/intel/MobileEventSheet';
 import { decodeClip } from './utils/clipUtils';
 
 // Lazy-loaded provider health detail panel
@@ -17,7 +20,6 @@ const ProviderHealthDetail = lazy(() =>
 
 // Lazy-loaded HUD panels
 const DataTicker = lazy(() => import('./components/DataTicker'));
-const MiniStats = lazy(() => import('./components/MiniStats'));
 const WorldClock = lazy(() => import('./components/WorldClock'));
 const FpsMonitor = lazy(() => import('./components/FpsMonitor'));
 const NetworkStatus = lazy(() => import('./components/NetworkStatus'));
@@ -33,7 +35,6 @@ const TimelineBar = lazy(() => import('./components/TimelineBar'));
 // Lazy-loaded modals & overlays
 const ISSLiveStream = lazy(() => import('./components/ISSLiveStream'));
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
-const DailyBrief = lazy(() => import('./components/DailyBrief'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
 const SearchModal = lazy(() => import('./components/SearchModal'));
 const ExportModal = lazy(() => import('./components/ExportModal'));
@@ -53,12 +54,16 @@ const GeofenceEventPanel = lazy(() =>
 const OilPricePanel = lazy(() =>
   import('./components/OilPricePanel').then((m) => ({ default: m.OilPricePanel }))
 );
-const BeforeAfterToggle = lazy(() =>
-  import('./components/BeforeAfterSlider').then((m) => ({ default: m.BeforeAfterToggle }))
-);
+const HistoryPanel = lazy(() => import('./components/intel/HistoryPanel'));
 
 export default function App() {
   useProviderHealthMonitor();
+  // 장식·실험 기능은 기본으로 숨기고 ControlPanel 의 "더 보기"에서 켠다 (2026-12-06)
+  const scanLine = useIntelStore((s) => s.scanLine);
+  const extras = useIntelStore((s) => s.extrasVisible);
+  const lab = useIntelStore((s) => s.labVisible);
+  // 예전 PLAYBACK 은 저장된 기록이 없어 빈 화면이었다 → 공유 링크(?clip=)로 들어온 경우에만 보이고, 평소엔 "지난 7일 사건" 패널을 쓴다
+  const playback = useTimelineStore((s) => s.mode === 'playback');
 
   // GEO-003: ?clip= URL 파라미터 감지 → 자동 playback 진입
   useEffect(() => {
@@ -79,53 +84,57 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-black">
       <Globe />
-      <ScanLine />
+      {scanLine && <ScanLine />}
       <Crosshair />
       <ControlPanel />
+      <AskBox />
+      <MobileEventSheet />
       <ProviderHealthDots />
-      <SimulatedDataBanner />
+      {/* 시뮬레이션 안내 배너는 질문창과 겹치지 않게 화면 아래쪽 가운데로 옮긴다 (transform 래퍼 = fixed 기준 상자) */}
+      <div className="fixed left-0 right-0 bottom-20 h-12 z-40 pointer-events-none hidden md:block" style={{ transform: 'translateZ(0)' }}>
+        <SimulatedDataBanner />
+      </div>
       <AlertMonitor />
-      <InfoWarfareMonitor />
+      {lab && <InfoWarfareMonitor />}
 
       <Suspense fallback={null}>
-        {/* 오른쪽 위 정보 패널 — 고정 top 좌표 대신 한 줄로 쌓아 서로 겹치지 않게 */}
-        <div className="fixed top-20 right-4 z-30 flex flex-col items-end gap-2 pointer-events-none max-h-[calc(100vh-27rem)] overflow-hidden">
-          <MiniStats />
-          <WorldClock />
-          <FpsMonitor />
-          <NetworkStatus />
-        </div>
-        <CursorInfo />
+        {/* 시계·FPS·연결 상태 — "더 보기 > 화면 효과"에서 켤 때만, 모바일에서는 숨김 */}
+        {extras && (
+          <div className="fixed top-28 right-4 z-30 hidden md:flex flex-col items-end gap-2 pointer-events-none max-h-[calc(100vh-27rem)] overflow-hidden">
+            <WorldClock />
+            <FpsMonitor />
+            <NetworkStatus />
+          </div>
+        )}
+        {extras && <div className="hidden md:block"><CursorInfo /></div>}
         <EntityDetail />
-        {/* 오른쪽 아래 — CORR · 보기 방식 · 이벤트 로그를 한 스택으로 */}
-        <div className="fixed bottom-10 right-4 z-30 flex flex-col items-end gap-2">
-          <CorrelationPanel />
+        <div className="fixed bottom-10 right-4 z-30 hidden md:flex flex-col items-end gap-2">
+          {lab && <CorrelationPanel />}
           <ViewModeToggle />
-          <EventLog />
+          {extras && <EventLog />}
         </div>
-        <SunPositionHUD />
+        {extras && <SunPositionHUD />}
         <AlertPanel />
         <EventTimeline />
-        <TimelineBar />
+        {playback && <TimelineBar />}
+        <HistoryPanel />
         <GeofenceEventPanel />
         <ProviderHealthDetail />
-        <DataTicker />
+        {extras && <DataTicker />}
       </Suspense>
 
       <Suspense fallback={null}>
         <ISSLiveStream />
         <CCTVViewer />
-        <DailyBrief />
         <KeyboardShortcuts />
         <SearchModal />
         <ExportModal />
         <NewsClusterTimelapse />
         <AreaBriefingPanel />
         <ChokepointAnalyticsPanel />
-        <DarkVesselPanel />
+        {lab && <DarkVesselPanel />}
         <OilPricePanel />
-        <BeforeAfterToggle />
-        <InfoWarfarePanel />
+        {lab && <InfoWarfarePanel />}
       </Suspense>
     </main>
   );
