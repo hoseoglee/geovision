@@ -47,7 +47,7 @@ import { useTrajectoryStore } from '@/store/useTrajectoryStore';
 import { behavioralProfiler } from '@/behavioral';
 import { useDarkVesselStore, CHOKEPOINT_GATES } from '@/store/useDarkVesselStore';
 import { useInfoWarfareGlobe } from '@/hooks/useInfoWarfareGlobe';
-import { useIntelLayersGlobe, getIntelPick, nearestIntel, type OcclusionColl } from '@/hooks/useIntelLayersGlobe';
+import { useIntelLayersGlobe, getIntelPick, nearestIntel, type OcclusionColl, setSelectedLabelAnchor } from '@/hooks/useIntelLayersGlobe';
 import { useIntelStore, ALT_BY_KIND } from '@/store/useIntelStore';
 
 const FILTER_SHADERS: Record<string, string> = {
@@ -1038,7 +1038,8 @@ export default function Globe() {
         verticalOrigin: Cesium.VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
     });
-    return () => { if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
+    setSelectedLabelAnchor(ent.position!.getValue(Cesium.JulianDate.now()) ?? null);
+    return () => { setSelectedLabelAnchor(null); if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
   }, [selectedEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 위성 데이터 — PointPrimitiveCollection (Entity 대신, 성능 10배↑)

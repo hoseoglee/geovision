@@ -204,6 +204,10 @@ const kindRank = (k: string) => { const i = KIND_PRIORITY.indexOf(k); return i <
 const toWindow = ((Cesium.SceneTransforms as any).worldToWindowCoordinates
   ?? (Cesium.SceneTransforms as any).wgs84ToWindowCoordinates) as (sc: Cesium.Scene, p: Cesium.Cartesian3, r?: Cesium.Cartesian2) => Cesium.Cartesian2 | undefined;
 
+/** 선택한 사건의 강조 라벨(Globe.tsx) 자리 — 레이어 라벨이 같은 글을 바로 옆에 또 겹쳐 쓰지 않도록 먼저 비워 둔다 */
+let selectedAnchor: Cesium.Cartesian3 | null = null;
+export function setSelectedLabelAnchor(p: Cesium.Cartesian3 | null) { selectedAnchor = p; declutterDirty = true; }
+
 /** 뷰어당 한 번 — postRender 에 라벨 재배치를 건다 */
 const declutterInstalled = new WeakSet<Cesium.Viewer>();
 function installDeclutter(viewer: Cesium.Viewer) {
@@ -241,6 +245,10 @@ function installDeclutter(viewer: Cesium.Viewer) {
       clusterLayer(scene, layer, occluder, edge, cRect.width, cRect.height, far).map((k) => ({ k, labels, li })));
     all.sort((a, b) => Math.floor(b.k.c.importance) - Math.floor(a.k.c.importance) || a.li - b.li);
     const placed: { l: number; r: number; t: number; b: number }[] = [];
+    if (selectedAnchor && occluder.isPointVisible(selectedAnchor)) {
+      const w = toWindow(scene, selectedAnchor, scratchWin);
+      if (w) placed.push({ l: w.x - 130, r: w.x + 130, t: w.y - 60, b: w.y + 18 });
+    }
     const kept = new Map<Cesium.LabelCollection, Cluster[]>(layers.map(([labels]) => [labels, []]));
     for (const { k, labels } of all) {
       const bx = labelBox(k);
