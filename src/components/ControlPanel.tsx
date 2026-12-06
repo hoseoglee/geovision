@@ -163,10 +163,7 @@ function MoreSection() {
         <MeasurementControls />
         <GeofenceControls />
         <AnalyticsDashboard />
-        <div className="flex items-center gap-2">
-          <BeforeAfterToggle />
-          <span className="text-[11.5px] text-zinc-400">위성사진 전후 비교</span>
-        </div>
+        <BeforeAfterToggle />
         <button
           type="button"
           onClick={() => setIss(true)}
