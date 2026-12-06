@@ -1,166 +1,315 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, X, MapPin, Plane, Ship, ShieldAlert, Thermometer, Wind, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { useCorrelationStore } from '@/store/useCorrelationStore';
-import { generateAreaBriefing, type AreaBriefingResult } from '@/utils/areaBriefing';
+import { API, focusEvent, useIntelStore, type IntelEvent } from '@/store/useIntelStore';
+import {
+  KindIcon, SEVERITY_META, timeAgo, distanceKm, Spinner, Sparkline, NearbyCctvButtons, onActivate,
+} from './intel/common';
 
-const RADIUS_OPTIONS = [50, 100, 200, 500];
+interface RegionResponse {
+  lat: number;
+  lng: number;
+  radiusKm: number;
+  place?: string;
+  weather: { temp: number; wind: number; weather_code: number } | null;
+  counts: { flights: number; ships: number; mil: number };
+  events: IntelEvent[];
+  news: { place: string; count2h: number; ratio: number; topUrls: string[] }[];
+  trend: { ships: { t: number; v: number }[]; news: { t: number; v: number }[] };
+  summary: string | null;
+  citations: { n: number; name: string; url: string }[];
+}
 
+const RADIUS_KM = 300;
+
+// WMO 날씨 코드 → 쉬운 말
+function weatherText(code: number): string {
+  if (code === 0) return '맑음';
+  if (code <= 3) return '구름 조금';
+  if (code <= 48) return '안개';
+  if (code <= 67) return '비';
+  if (code <= 77) return '눈';
+  if (code <= 82) return '소나기';
+  if (code <= 86) return '눈 소나기';
+  return '뇌우';
+}
+
+function hostOf(url: string) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+/** 요약 문장의 [n] 을 출처 링크로 바꾼다 */
+function CitedText({ text, citations }: { text: string; citations: RegionResponse['citations'] }) {
+  const parts = text.split(/(\[\d+\])/g);
+  return (
+    <p className="text-[13px] leading-relaxed text-zinc-100">
+      {parts.map((p, i) => {
+        const m = p.match(/^\[(\d+)\]$/);
+        if (!m) return <span key={i}>{p}</span>;
+        const c = citations.find((x) => x.n === Number(m[1]));
+        if (!c) return <span key={i} className="text-zinc-500">{p}</span>;
+        return (
+          <a
+            key={i}
+            href={c.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={c.name}
+            aria-label={`출처 ${c.n}: ${c.name}`}
+            className="align-super text-[10px] text-zinc-400 hover:text-zinc-100 underline px-0.5"
+          >
+            [{c.n}]
+          </a>
+        );
+      })}
+    </p>
+  );
+}
+
+function EventRow({ ev }: { ev: IntelEvent }) {
+  const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
+  const go = () => focusEvent(ev);
+  return (
+    <li
+      role="button"
+      tabIndex={0}
+      onClick={go}
+      onKeyDown={onActivate(go)}
+      aria-label={`${ev.title}, ${timeAgo(ev.time)}. 이동`}
+      className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] cursor-pointer
+        focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+    >
+      <KindIcon kind={ev.kind} className={`shrink-0 ${sev.text}`} />
+      <span className="flex-1 min-w-0 truncate text-[12px] text-zinc-200">{ev.title}</span>
+      <span className="text-[10.5px] text-zinc-500 shrink-0">{timeAgo(ev.time)}</span>
+      <ChevronRight size={12} aria-hidden="true" className="text-zinc-500 shrink-0" />
+    </li>
+  );
+}
+
+/** 지도에서 고른 지점의 지역 상황 — api/region */
 export default function AreaBriefingPanel() {
   const target = useAppStore((s) => s.areaBriefingTarget);
   const setTarget = useAppStore((s) => s.setAreaBriefingTarget);
-  const getEngine = useCorrelationStore((s) => s.getEngine);
+  const topEvents = useIntelStore((s) => s.events);
 
-  const [radiusKm, setRadiusKm] = useState(100);
-  const [result, setResult] = useState<AreaBriefingResult | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const generate = useCallback(() => {
-    if (!target) return;
-    const engine = getEngine();
-    const briefing = generateAreaBriefing(target.lat, target.lng, radiusKm, engine.spatialIndex);
-    setResult(briefing);
-  }, [target, radiusKm, getEngine]);
+  const [data, setData] = useState<RegionResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (target) generate();
-    else setResult(null);
-  }, [target, generate]);
+    abortRef.current?.abort();
+    setData(null);
+    setError(null);
+    setMoreOpen(false);
+    if (!target) { setLoading(false); return; }
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setLoading(true);
+    const url = API(`region?lat=${target.lat.toFixed(4)}&lng=${target.lng.toFixed(4)}&radiusKm=${RADIUS_KM}`);
+    fetch(url, { signal: ctrl.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
+        return res.json();
+      })
+      .then((body: RegionResponse) => {
+        setData({
+          ...body,
+          events: body.events || [],
+          news: body.news || [],
+          citations: body.citations || [],
+          trend: body.trend || { ships: [], news: [] },
+          counts: body.counts || { flights: 0, ships: 0, mil: 0 },
+        });
+      })
+      .catch((e) => {
+        if (e.name === 'AbortError') return;
+        setError(e.message || '불러오지 못했습니다');
+      })
+      .finally(() => {
+        if (abortRef.current === ctrl) setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [target?.lat, target?.lng, reloadKey]);
 
-  const handleCopy = () => {
-    if (!result) return;
-    navigator.clipboard.writeText(result.text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
+  useEffect(() => {
+    if (!loading) return;
+    setElapsed(0);
+    const id = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [loading]);
 
-  const handleExport = () => {
-    if (!result) return;
-    const blob = new Blob([result.text], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const ts = new Date(result.generatedAt).toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
-    a.download = `area-briefing_${ts}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  // 열릴 때 닫기 버튼에 포커스, Esc 로 닫기
+  useEffect(() => {
+    if (!target) return;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const t = e.target as HTMLElement | null;
+        if (t && t.tagName === 'INPUT') return;
+        setTarget(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [!!target, setTarget]);
+
+  // 서버 응답 전에도 바로 보여줄 수 있는 것: 이미 받은 사건 목록 중 반경 안에 있는 것
+  const localEvents = useMemo(() => {
+    if (!target) return [];
+    return topEvents.filter((e) => distanceKm(target.lat, target.lng, e.lat, e.lng) <= RADIUS_KM);
+  }, [target, topEvents]);
 
   if (!target) return null;
 
+  const cancel = () => { abortRef.current?.abort(); setLoading(false); setError('취소했습니다'); };
+  const events = data ? data.events : localEvents;
+  const coordText = `${Math.abs(target.lat).toFixed(2)}°${target.lat >= 0 ? 'N' : 'S'}, ${Math.abs(target.lng).toFixed(2)}°${target.lng >= 0 ? 'E' : 'W'}`;
+  const spikes = data?.news.filter((n) => n.count2h > 0) ?? [];
+
   return (
-    <div className="absolute top-16 right-4 z-50 w-96 max-h-[80vh] flex flex-col bg-black/95 border border-cyan-500/40 rounded-sm shadow-2xl shadow-cyan-900/20 font-mono text-xs">
-      {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-cyan-500/30 bg-cyan-950/30">
-        <div className="flex items-center gap-2">
-          <span className="text-cyan-400 font-bold tracking-widest text-[10px]">◉ AREA BRIEFING</span>
-          {result && (
-            <span className="text-cyan-600 text-[9px]">
-              {new Date(result.generatedAt).toISOString().slice(11, 16)} UTC
-            </span>
-          )}
+    <aside
+      aria-label="지역 상황"
+      className="fixed z-50 flex flex-col bg-zinc-900/90 backdrop-blur-md border border-white/10 shadow-2xl
+        inset-x-2 bottom-2 max-h-[70vh] rounded-2xl
+        md:inset-x-auto md:bottom-auto md:top-[84px] md:right-4 md:w-[360px] md:max-h-[calc(100vh-7rem)] md:rounded-xl"
+    >
+      {/* 머리 */}
+      <div className="flex items-start gap-2 px-4 pt-3 pb-2 border-b border-white/10">
+        <MapPin size={15} aria-hidden="true" className="mt-0.5 text-zinc-400 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[14px] font-semibold text-zinc-50 truncate">
+            {data?.place || (loading ? '이 지역' : '고른 지점')}
+          </h2>
+          <p className="text-[11px] text-zinc-500">{coordText} · 반경 {RADIUS_KM}km</p>
         </div>
         <button
+          ref={closeRef}
+          type="button"
           onClick={() => setTarget(null)}
-          className="text-gray-500 hover:text-red-400 transition-colors text-sm leading-none px-1"
+          aria-label="지역 상황 닫기 (Esc)"
+          className="p-1 rounded-md text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
-          ✕
+          <X size={15} aria-hidden="true" />
         </button>
       </div>
 
-      {/* Controls */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-cyan-500/20 bg-black/40">
-        <span className="text-gray-500 text-[9px] tracking-wider">RADIUS</span>
-        <div className="flex gap-1">
-          {RADIUS_OPTIONS.map((r) => (
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+        {/* 요약 */}
+        <section aria-label="요약">
+          {loading && (
+            <div className="flex items-center gap-2 text-[12.5px] text-zinc-300" aria-live="polite">
+              <Spinner />
+              <span>지역 요약을 만드는 중… (최대 1분, {elapsed}초)</span>
+              <button type="button" onClick={cancel} className="ml-auto text-[11.5px] underline text-zinc-400 hover:text-zinc-100">취소</button>
+            </div>
+          )}
+          {error && !loading && (
+            <div role="alert" className="text-[12.5px] text-zinc-300">
+              지역 정보를 불러오지 못했습니다. ({error})
+              <button
+                type="button"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="ml-2 inline-flex items-center gap-1 underline text-zinc-100"
+              >
+                <RefreshCw size={11} aria-hidden="true" /> 다시 시도
+              </button>
+            </div>
+          )}
+          {data && (data.summary
+            ? <CitedText text={data.summary} citations={data.citations} />
+            : <p className="text-[12.5px] text-zinc-400">요약을 만들지 못했습니다. 아래 정보는 그대로 확인하실 수 있습니다.</p>)}
+        </section>
+
+        {/* 날씨 + 숫자 */}
+        {data && (
+          <section aria-label="지금 이 지역" className="space-y-2">
+            {data.weather && (
+              <p className="flex items-center gap-3 text-[12px] text-zinc-300">
+                <span className="inline-flex items-center gap-1"><Thermometer size={12} aria-hidden="true" className="text-zinc-500" />{Math.round(data.weather.temp)}°C {weatherText(data.weather.weather_code)}</span>
+                <span className="inline-flex items-center gap-1"><Wind size={12} aria-hidden="true" className="text-zinc-500" />바람 {Math.round(data.weather.wind)}km/h</span>
+              </p>
+            )}
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { icon: Plane, label: '항공기', v: data.counts.flights },
+                { icon: Ship, label: '선박', v: data.counts.ships },
+                { icon: ShieldAlert, label: '군용기', v: data.counts.mil },
+              ].map(({ icon: Icon, label, v }) => (
+                <div key={label} className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1.5">
+                  <p className="flex items-center gap-1 text-[10.5px] text-zinc-500"><Icon size={11} aria-hidden="true" />{label}</p>
+                  <p className="text-[15px] font-semibold text-zinc-50 tabular-nums">{(v ?? 0).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 근처 사건 — 서버 응답 전에는 이미 받은 목록에서 */}
+        <section aria-label="근처 사건">
+          <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1.5">근처 사건 {events.length > 0 && `${events.length}건`}</h3>
+          {events.length === 0
+            ? <p className="text-[12px] text-zinc-500">{loading ? '찾는 중…' : '반경 안에 눈에 띄는 사건이 없습니다.'}</p>
+            : <ul className="space-y-1">{events.slice(0, 6).map((ev) => <EventRow key={ev.id} ev={ev} />)}</ul>}
+        </section>
+
+        {/* 생중계 */}
+        <NearbyCctvButtons lat={target.lat} lng={target.lng} />
+
+        {/* 더 자세히 — 보도 급증, 추세 */}
+        {data && (spikes.length > 0 || data.trend.ships.length >= 2 || data.trend.news.length >= 2) && (
+          <section>
             <button
-              key={r}
-              onClick={() => setRadiusKm(r)}
-              className={`px-2 py-0.5 text-[9px] border transition-colors ${
-                radiusKm === r
-                  ? 'border-cyan-400 text-cyan-300 bg-cyan-900/30'
-                  : 'border-gray-700 text-gray-500 hover:border-gray-500 hover:text-gray-400'
-              }`}
+              type="button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+              className="text-[11.5px] text-zinc-400 hover:text-zinc-100"
             >
-              {r}km
+              <span className="inline-flex items-center gap-0.5">{moreOpen ? '접기' : '자세히 (보도 급증 · 최근 추세)'}<ChevronDown size={11} aria-hidden="true" className={moreOpen ? 'rotate-180' : ''} /></span>
             </button>
-          ))}
-        </div>
-        <button
-          onClick={generate}
-          className="ml-auto px-2 py-0.5 text-[9px] border border-cyan-600 text-cyan-400 hover:bg-cyan-900/30 transition-colors"
-        >
-          ↻ REFRESH
-        </button>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-3">
-        {!result ? (
-          <div className="text-gray-600 text-center py-4">SCANNING…</div>
-        ) : (
-          <>
-            {/* Target info */}
-            <div className="border border-gray-800 bg-gray-950/50 px-2 py-1.5">
-              <div className="text-cyan-600 text-[9px] tracking-wider mb-1">TARGET COORDINATES</div>
-              <div className="text-cyan-300 text-[10px]">{result.locationName}</div>
-            </div>
-
-            {/* Summary */}
-            <div className="border border-yellow-900/40 bg-yellow-950/10 px-2 py-1.5">
-              <div className="text-yellow-600 text-[9px] tracking-wider mb-1">SITUATION SUMMARY</div>
-              <div className="text-yellow-200 text-[10px] leading-relaxed">{result.summary}</div>
-            </div>
-
-            {/* Sections */}
-            {result.sections.length === 0 && (
-              <div className="text-gray-600 text-center py-2 text-[10px]">
-                No active sensor data in this area.
+            {moreOpen && (
+              <div className="mt-2 space-y-3">
+                {spikes.length > 0 && (
+                  <div>
+                    <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">보도가 갑자기 늘어난 곳</h3>
+                    <ul className="space-y-1.5">
+                      {spikes.slice(0, 4).map((n, i) => (
+                        <li key={i} className="text-[12px] text-zinc-300">
+                          <span className="text-zinc-100">{n.place}</span>
+                          <span className="text-zinc-500"> · 2시간 {n.count2h}건 (평소의 {n.ratio.toFixed(1)}배)</span>
+                          <div className="flex flex-wrap gap-x-2">
+                            {n.topUrls.slice(0, 3).map((u) => (
+                              <a key={u} href={u} target="_blank" rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400 hover:text-zinc-100 hover:underline">
+                                {hostOf(u)}<ExternalLink size={9} aria-hidden="true" />
+                              </a>
+                            ))}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {(data.trend.ships.length >= 2 || data.trend.news.length >= 2) && (
+                  <div className="space-y-1">
+                    <h3 className="text-[11.5px] font-medium text-zinc-400">최근 추세</h3>
+                    <Sparkline points={data.trend.ships} label="선박" color="#a1a1aa" />
+                    <Sparkline points={data.trend.news} label="보도" color="#ff9f0a" />
+                  </div>
+                )}
               </div>
             )}
-            {result.sections.map((section) => (
-              <div key={section.title} className="border border-gray-800/60 bg-gray-950/30">
-                <div className="flex items-center justify-between px-2 py-1 border-b border-gray-800/40 bg-gray-900/20">
-                  <span className="text-green-400 text-[9px] tracking-wider">
-                    {section.icon} {section.title}
-                  </span>
-                  <span className="text-gray-500 text-[9px]">{section.total} detected</span>
-                </div>
-                <div className="px-2 py-1 space-y-0.5">
-                  {section.items.map((item, i) => (
-                    <div key={i} className="text-gray-300 text-[9px] leading-relaxed">
-                      • {item}
-                    </div>
-                  ))}
-                  {section.total > section.count && (
-                    <div className="text-gray-600 text-[9px]">
-                      … +{section.total - section.count} more
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </>
+          </section>
         )}
       </div>
-
-      {/* Footer actions */}
-      {result && (
-        <div className="flex items-center gap-2 px-3 py-2 border-t border-cyan-500/20 bg-black/40">
-          <button
-            onClick={handleCopy}
-            className="flex-1 py-1 text-[9px] border border-gray-700 text-gray-400 hover:border-cyan-600 hover:text-cyan-400 transition-colors tracking-wider"
-          >
-            {copied ? '✓ COPIED' : '⎘ COPY TEXT'}
-          </button>
-          <button
-            onClick={handleExport}
-            className="flex-1 py-1 text-[9px] border border-gray-700 text-gray-400 hover:border-green-600 hover:text-green-400 transition-colors tracking-wider"
-          >
-            ⤓ EXPORT .TXT
-          </button>
-        </div>
-      )}
-    </div>
+      <p className="px-4 py-2 border-t border-white/10 text-[10.5px] text-zinc-500">
+        지도의 다른 곳을 누르면 그 지역으로 바뀝니다<span className="hidden md:inline"> · Esc 로 닫기</span>
+      </p>
+    </aside>
   );
 }

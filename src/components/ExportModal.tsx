@@ -136,13 +136,13 @@ export default function ExportModal() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed top-3 right-14 z-50 flex items-center gap-1.5 px-2.5 py-1.5 bg-black/70 border border-cyan-500/30 rounded text-cyan-400 text-xs font-mono hover:bg-cyan-500/10 hover:border-cyan-400/60 transition-all"
-        title="Export Data [E]"
+        className="fixed top-3 right-[6.75rem] z-50 hidden md:flex items-center gap-1.5 h-10 px-3 bg-zinc-900/85 backdrop-blur-md border border-white/15 rounded-xl text-zinc-300 text-[12px] hover:text-zinc-50 transition-colors"
+        title="데이터 내보내기 [E]" aria-label="데이터 내보내기"
       >
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        EXPORT
+        내보내기
       </button>
     );
   }

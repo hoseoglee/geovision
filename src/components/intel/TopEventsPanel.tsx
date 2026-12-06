@@ -1,0 +1,169 @@
+import { useEffect, useState } from 'react';
+import { ChevronRight, ChevronDown, RefreshCw, CircleCheck } from 'lucide-react';
+import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStore';
+import {
+  KindIcon, KIND_META, SEVERITY_META, timeAgo, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
+} from './common';
+
+const POLL_MS = 2 * 60 * 1000;
+
+/** 2분마다 api/events/top 을 갱신하는 헤드리스 훅 — 앱 전체에서 한 번만 호출 */
+export function useTopEventsPolling() {
+  const fetchTop = useIntelStore((s) => s.fetchTop);
+  useEffect(() => {
+    fetchTop();
+    const id = setInterval(fetchTop, POLL_MS);
+    return () => clearInterval(id);
+  }, [fetchTop]);
+}
+
+function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
+  const selected = useIntelStore((s) => s.selectedEventId === ev.id);
+  const [open, setOpen] = useState(false);
+  const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
+  const go = () => focusEvent(ev);
+
+  return (
+    <li
+      role="button"
+      tabIndex={0}
+      aria-label={`${rank}위 ${ev.title}, ${sev.label}, ${timeAgo(ev.time)}. 누르면 그곳으로 이동합니다`}
+      onClick={go}
+      onKeyDown={onActivate(go)}
+      className={`group relative flex rounded-lg overflow-hidden border cursor-pointer transition-colors
+        focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+        ${selected ? 'bg-white/[0.14] border-white/40 ring-1 ring-white/20' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
+    >
+      <span className={`w-1 shrink-0 ${sev.bar}`} aria-hidden="true" />
+      <div className="flex-1 min-w-0 px-2.5 py-2">
+        <div className="flex items-start gap-2">
+          <KindIcon kind={ev.kind} className={`mt-0.5 shrink-0 ${sev.text}`} />
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] leading-snug text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              {KIND_META[ev.kind]?.label ?? ev.kind} · {timeAgo(ev.time)} · 중요도 {Math.round(ev.score)}
+            </p>
+          </div>
+          <ChevronRight size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-zinc-500 group-hover:text-zinc-200" />
+        </div>
+
+        {ev.confirmedBy.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {ev.confirmedBy.slice(0, 1).map((c, i) => (
+              <span
+                key={i}
+                className="inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded bg-[#34d399]/10 border border-[#34d399]/30 text-[10.5px] text-[#34d399]"
+                title={c.title}
+              >
+                <CircleCheck size={10} aria-hidden="true" className="shrink-0" />
+                <span className="truncate">교차 확인: {c.title}</span>
+              </span>
+            ))}
+            {ev.confirmedBy.length > 1 && (
+              <span className="px-1.5 py-0.5 rounded bg-[#34d399]/10 text-[10.5px] text-[#34d399]">+{ev.confirmedBy.length - 1}</span>
+            )}
+          </div>
+        )}
+
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="mt-1 inline-flex items-center gap-0.5 text-[11px] text-zinc-400 hover:text-zinc-100"
+        >
+          {open ? '접기' : '자세히'}
+          <ChevronDown size={11} aria-hidden="true" className={open ? 'rotate-180' : ''} />
+        </button>
+        {open && (
+          <div className="mt-1.5 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+            {ev.summary && <p className="text-[12px] leading-relaxed text-zinc-300">{ev.summary}</p>}
+            <div>
+              <p className="text-[10.5px] text-zinc-500 mb-0.5">근거</p>
+              <SourceLinks sources={ev.sources} />
+              {ev.confirmedBy.length > 1 && (
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  그 밖의 교차 확인: {ev.confirmedBy.slice(1).map((c) => c.title).join(', ')}
+                </p>
+              )}
+            </div>
+            <NearbyCctvButtons lat={ev.lat} lng={ev.lng} />
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** "지금 중요한 사건" 목록 — 첫 화면 */
+export default function TopEventsPanel({ compact = false }: { compact?: boolean }) {
+  const events = useIntelStore((s) => s.events);
+  const loading = useIntelStore((s) => s.loading);
+  const error = useIntelStore((s) => s.error);
+  const lastCheckedAt = useIntelStore((s) => s.lastCheckedAt);
+  const fetchTop = useIntelStore((s) => s.fetchTop);
+  const critical = events.filter((e) => e.severity === 'critical').length;
+  const warning = events.filter((e) => e.severity === 'warning').length;
+
+  return (
+    <section aria-labelledby="top-events-title">
+      <div className={`flex items-center mb-1.5 ${compact ? 'justify-end' : 'justify-between'}`}>
+        <h3 id="top-events-title" className={compact ? 'sr-only' : 'text-[13px] font-semibold text-zinc-100'}>지금 중요한 사건</h3>
+        <button
+          type="button"
+          onClick={() => fetchTop()}
+          disabled={loading}
+          aria-label="사건 목록 새로고침"
+          className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-100 disabled:opacity-50"
+        >
+          {loading ? <Spinner /> : <RefreshCw size={11} aria-hidden="true" />}
+          {lastCheckedAt ? `${clock(lastCheckedAt)} 확인` : '확인 중'}
+        </button>
+      </div>
+
+      {/* 실제 사건 수로 계산한 한 줄 상황 — 예전 THREAT ASSESSMENT 대체 */}
+      {events.length > 0 && !compact && (
+        <p className="text-[11.5px] text-zinc-400 mb-2">
+          {critical > 0 && <span className="text-[#ff453a]">심각 {critical}건</span>}
+          {critical > 0 && warning > 0 && ' · '}
+          {warning > 0 && <span className="text-[#ff9f0a]">주의 {warning}건</span>}
+          {critical === 0 && warning === 0 && <span>큰 위험 신호는 없습니다</span>}
+          <span className="text-zinc-500"> · 누르면 그곳으로 이동합니다</span>
+        </p>
+      )}
+
+      {error && events.length === 0 && (
+        <div role="alert" className="rounded-lg border border-[#ff453a]/30 bg-[#ff453a]/5 px-3 py-2 text-[12px] text-zinc-300">
+          사건 목록을 불러오지 못했습니다. ({error})
+          <button type="button" onClick={() => fetchTop()} className="ml-2 underline text-zinc-100">다시 시도</button>
+        </div>
+      )}
+      {error && events.length > 0 && (
+        <p className="text-[11px] text-[#ff9f0a] mb-1">최신 정보를 받지 못해 이전 목록을 보여드립니다.</p>
+      )}
+
+      {!error && events.length === 0 && (loading || !lastCheckedAt) && (
+        <ul className="space-y-1.5" aria-busy="true" aria-label="사건 불러오는 중">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="h-14 rounded-lg bg-white/[0.04] animate-pulse" />
+          ))}
+        </ul>
+      )}
+
+      {!error && events.length === 0 && !loading && lastCheckedAt && (
+        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-3 text-center">
+          <p className="text-[12.5px] text-zinc-300">지금 큰 사건이 없습니다</p>
+          <p className="text-[11px] text-zinc-500 mt-0.5">{clock(lastCheckedAt)}에 확인했습니다. 2분마다 다시 확인합니다.</p>
+        </div>
+      )}
+
+      {events.length > 0 && (
+        <ol className="space-y-1.5">
+          {events.map((ev, i) => (
+            <EventCard key={ev.id} ev={ev} rank={i + 1} />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
