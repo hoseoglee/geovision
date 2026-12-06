@@ -246,13 +246,28 @@ export default function Globe() {
     trajectoryDB.init();
 
     // 데이터 업데이트 시 렌더 요청
-    const requestRender = () => viewer.scene.requestRender();
-    viewer.clock.onTick.addEventListener(requestRender);
+    // 성능(2026-12-06): 예전엔 clock.onTick 마다 requestRender → 가만히 있어도 매 프레임 다시 그렸다.
+    // 카메라 조작·타일 로딩은 Cesium 이 스스로 렌더를 요청하므로, 데이터 갱신 반영용으로 초당 2번만 깨운다.
+    const heartbeat = window.setInterval(() => {
+      if (!document.hidden && !viewer.isDestroyed()) viewer.scene.requestRender();
+    }, 500);
+    // MSAA(기본 4배) 대신 가벼운 FXAA — 레티나 화면에서 GPU 부담이 크게 준다
+    viewer.scene.msaaSamples = 1;
+    viewer.scene.postProcessStages.fxaa.enabled = true;
 
     if (hasValidToken) {
       (async () => {
         try {
           const tileset = await Cesium.createGooglePhotorealistic3DTileset();
+          tileset.maximumScreenSpaceError = 24;
+          const NEAR_M = 200_000;
+          const syncTileset = () => {
+            const show = viewer.camera.positionCartographic.height < NEAR_M;
+            if (tileset.show !== show) { tileset.show = show; viewer.scene.requestRender(); }
+          };
+          syncTileset();
+          viewer.camera.changed.addEventListener(syncTileset);
+          viewer.camera.moveEnd.addEventListener(syncTileset);
           viewer.scene.primitives.add(tileset);
         } catch (e) {
           console.warn('Google 3D Tiles not available:', e);
@@ -271,7 +286,17 @@ export default function Globe() {
     // 호버 시 라벨/툴팁 표시 + 마우스 좌표 추적
     const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     let lastPicked: Cesium.Entity | null = null;
+    // 성능: scene.pick 은 화면을 한 번 더 그리는 무거운 연산 → 드래그 중엔 하지 않고 60ms 에 한 번만
+    let dragging = false;
+    let lastPickMs = 0;
+    const onDown = () => { dragging = true; };
+    const onUp = () => { dragging = false; };
+    viewer.scene.canvas.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
     handler.setInputAction((movement: { endPosition: Cesium.Cartesian2 }) => {
+      const nowPick = performance.now();
+      if (dragging || nowPick - lastPickMs < 60) return;
+      lastPickMs = nowPick;
       // 이전 라벨 숨기기
       if (lastPicked?.label) {
         lastPicked.label.show = new Cesium.ConstantProperty(false);
@@ -791,6 +816,7 @@ export default function Globe() {
     // 지구와 교차하면 숨김 처리한다. 고도가 높은 위성도 정확히 처리된다.
     const EARTH_R = Cesium.Ellipsoid.WGS84.maximumRadius; // ≈ 6378137 m
     let lastOcclusionMs = 0;
+    let lastOcclusionCam: Cesium.Cartesian3 | undefined;
 
     const isHorizonVisible = (cam: Cesium.Cartesian3, item: Cesium.Cartesian3): boolean => {
       const dx = item.x - cam.x, dy = item.y - cam.y, dz = item.z - cam.z;
@@ -812,9 +838,11 @@ export default function Globe() {
     const applyHorizonOcclusion = () => {
       const now = performance.now();
       if (now - lastOcclusionMs < 100) return; // 100ms throttle
-      lastOcclusionMs = now;
-
       const cam = viewer.camera.position;
+      // 카메라가 그대로면 가시 여부도 그대로 — 단, 데이터가 바뀌었을 수 있으니 1초에 한 번은 다시 계산
+      if (lastOcclusionCam && Cesium.Cartesian3.equalsEpsilon(cam, lastOcclusionCam, 0, 1) && now - lastOcclusionMs < 1000) return;
+      lastOcclusionMs = now;
+      lastOcclusionCam = Cesium.Cartesian3.clone(cam, lastOcclusionCam);
 
       // BillboardCollection 기반 프리미티브 (위성, 항공기, 선박, 군용기, 태풍, 날씨)
       const billboardColls: (Cesium.BillboardCollection | null)[] = [
@@ -872,8 +900,11 @@ export default function Globe() {
 
     return () => {
       viewer.scene.postRender.removeEventListener(applyHorizonOcclusion);
+      window.clearInterval(heartbeat);
       for (const e of hoverTrailRef.current) viewer.entities.remove(e);
       hoverTrailRef.current = [];
+      viewer.scene.canvas.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
       handler.destroy();
       if (!viewer.isDestroyed()) viewer.destroy();
       viewerRef.current = null;
@@ -1545,15 +1576,9 @@ export default function Globe() {
             position: pos,
             description: quakeDesc,
             point: {
-              pixelSize: new Cesium.CallbackProperty(() => {
-                const t = (Date.now() % 2000) / 2000;
-                return baseSize * 2 + Math.sin(t * Math.PI * 2) * baseSize;
-              }, false) as any,
-              color: new Cesium.CallbackProperty(() => {
-                const t = (Date.now() % 2000) / 2000;
-                const alpha = 0.15 + Math.sin(t * Math.PI * 2) * 0.1;
-                return Cesium.Color.RED.withAlpha(alpha);
-              }, false) as any,
+              // 맥동 애니메이션은 매 프레임 재렌더를 강제해 제거 — 고정 글로우 (성능, 2026-12-06)
+              pixelSize: baseSize * 2.5,
+              color: Cesium.Color.RED.withAlpha(0.18),
             },
           });
           earthquakeEntitiesRef.current.push(glowEntity);
@@ -3119,14 +3144,8 @@ export default function Globe() {
           name: t.name,
           position: pos,
           point: {
-            pixelSize: new Cesium.CallbackProperty(() => {
-              const phase = (Date.now() % 3000) / 3000;
-              return 12 + Math.sin(phase * Math.PI * 2) * 6;
-            }, false) as any,
-            color: new Cesium.CallbackProperty(() => {
-              const phase = (Date.now() % 3000) / 3000;
-              return color.withAlpha(0.5 + Math.sin(phase * Math.PI * 2) * 0.3);
-            }, false) as any,
+            pixelSize: 14,
+            color: color.withAlpha(0.65),
             outlineColor: Cesium.Color.WHITE.withAlpha(0.8),
             outlineWidth: 2,
           },
