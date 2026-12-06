@@ -20,6 +20,8 @@ export interface IntelEvent {
   confirmedBy: { kind: string; title: string }[];
   layers: string[];
   firstSeen?: number;
+  /** 상태형 사건(진행 중) — time 은 시작/자료 시각이라 오래돼도 지금 유효 */
+  ongoing?: boolean;
 }
 
 export interface IntelAlert {

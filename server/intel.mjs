@@ -171,7 +171,8 @@ function computeRanking() {
     e.severity = e.score >= 60 ? 'critical' : e.score >= 35 ? 'warning' : 'info';
     e.layers = [...new Set([...(KIND_LAYERS[e.kind] || []), ...[...kinds].flatMap((k) => KIND_LAYERS[k] || [])])];
     e.lat = +e.lat.toFixed(4); e.lng = +e.lng.toFixed(4);
-    delete e.base; delete e.ongoing;
+    // ongoing 은 화면에서 '며칠 전'이 아니라 '언제 자료'로 보여 주는 데 쓰므로 남긴다
+    delete e.base; e.ongoing = !!e.ongoing;
   }
   all.sort((a, b) => b.score - a.score || b.time - a.time);
   ranked = { updatedAt: Date.now(), items: all };

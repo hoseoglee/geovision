@@ -510,6 +510,48 @@ async function pollGrid() {
 // ═════════════════════════════════════════════════════════════════════════════
 defFeed('outbreaks', 'who.int Disease Outbreak News', 21600);
 const SEVERE_DISEASE = /ebola|marburg|bundibugyo|plague|mers|middle east respiratory|h5n1|h7n9|novel|nipah|lassa|crimean|smallpox|mpox|undetermined|unknown|cholera|yellow fever/i;
+// 지도 라벨은 12자 안의 한국어여야 읽힌다 — WHO 영문 질병명을 흔한 것부터 매핑, 모르면 '감염병 발생'.
+// 순서가 중요: 더 구체적인 패턴(조류인플루엔자 아형, 출혈열 종류)이 일반 패턴보다 먼저 와야 한다.
+const DISEASE_KO = [
+  [/ebola|bundibugyo|sudan virus/i, '에볼라'],
+  [/marburg/i, '마버그열'],
+  [/mers|middle east respiratory/i, '중동호흡기증후군'],
+  [/h5n1/i, '조류인플루엔자(H5N1)'],
+  [/h5n\d|h7n\d|h9n\d|h10n\d|avian influenza/i, '조류인플루엔자'],
+  [/h1n1|h3n2|swine|variant influenza|novel influenza|influenza/i, '인플루엔자'],
+  [/cholera/i, '콜레라'],
+  [/dengue/i, '뎅기열'],
+  [/mpox|monkeypox/i, '엠폭스'],
+  [/measles/i, '홍역'],
+  [/plague/i, '페스트'],
+  [/nipah/i, '니파바이러스'],
+  [/lassa/i, '라싸열'],
+  [/yellow fever/i, '황열'],
+  [/polio/i, '소아마비'],
+  [/anthrax/i, '탄저'],
+  [/diphtheria/i, '디프테리아'],
+  [/rift valley/i, '리프트밸리열'],
+  [/crimean|cchf/i, '크림콩고출혈열'],
+  [/zika/i, '지카바이러스'],
+  [/chikungunya/i, '치쿤구니야'],
+  [/oropouche/i, '오로푸체열'],
+  [/meningit|meningococcal/i, '수막구균 감염'],
+  [/hepatitis/i, '간염'],
+  [/covid|sars-cov|coronavirus/i, '코로나19'],
+  [/smallpox/i, '천연두'],
+  [/typhoid/i, '장티푸스'],
+  [/leptospir/i, '렙토스피라증'],
+  [/hantavirus/i, '한타바이러스'],
+  [/west nile/i, '웨스트나일열'],
+  [/japanese encephalitis/i, '일본뇌염'],
+  [/legionell/i, '레지오넬라증'],
+  [/botulism/i, '보툴리눔 중독'],
+  [/rabies/i, '광견병'],
+  [/malaria/i, '말라리아'],
+  [/pertussis|whooping/i, '백일해'],
+  [/undiagnosed|undetermined|unknown/i, '원인 미상 질환'],
+];
+const diseaseKo = (en) => { for (const [re, ko] of DISEASE_KO) if (re.test(en)) return ko; return '감염병 발생'; };
 async function pollOutbreaks() {
   const sel = 'Id,Title,OverrideTitle,UseOverrideTitle,PublicationDateAndTime,UrlName,Summary';
   const j = await fetchJson(`https://www.who.int/api/news/diseaseoutbreaknews?sf_culture=en&$orderby=PublicationDateAndTime%20desc&$top=60&$select=${sel}`, { timeout: 45_000 });
@@ -525,13 +567,14 @@ async function pollOutbreaks() {
     if (!cs.length) { unlocated++; continue; }
     const severe = SEVERE_DISEASE.test(title);
     const c = cs[0];
+    const ko = diseaseKo(disease);
     const summary = stripHtml(v.Summary).slice(0, 240);
     items.push({
       id: `outbreak:${v.UrlName || v.Id}`, kind: 'outbreak', lat: round(c.lat), lng: round(c.lng), disease, countries: cs.map((x) => x.name), countryCodes: cs.map((x) => x.code), severe,
-      title: `감염병 발생 — ${disease} (${cs.map((x) => x.name).join(', ')})`,
+      title: `감염병 — ${ko} (${cs.map((x) => x.name).join(', ')})`,
       summary: summary || 'WHO 질병 발생 소식', time: t, url: `https://www.who.int/emergencies/disease-outbreak-news/item/${v.UrlName}`,
-      level: severe ? 'warning' : 'info', label: disease.length > 22 ? disease.slice(0, 21) + '…' : disease,
-      details: { 질병: disease, 국가: cs.map((x) => x.name).join(', '), 발표일: ymd(t), 'WHO 문서': v.UrlName || '', ...(summary ? { 요약: summary } : {}) },
+      level: severe ? 'warning' : 'info', label: ko,
+      details: { 질병: ko === '감염병 발생' ? disease : `${ko} (${disease})`, 국가: cs.map((x) => x.name).join(', '), 발표일: ymd(t), 'WHO 문서': v.UrlName || '', ...(summary ? { 요약: summary } : {}) },
     });
   }
   setFeed('outbreaks', items, { unlocated });
@@ -570,7 +613,7 @@ async function pollFood() {
       title: `식량 ${IPC_KO[maxPhase]} — ${c.name} (IPC ${maxPhase}단계)`,
       summary: `${date} 현재 상황: 3단계 이상 ${n3}곳${phaseOf.size ? `/${phaseOf.size}곳` : ''} (기근 ${counts[5]}, 비상 ${counts[4]}, 위기 ${counts[3]})${worst.length ? ` · 최악: ${worst.join(', ')}` : ''}`,
       time: Date.parse(date + 'T00:00:00Z'), url: 'https://fews.net/',
-      level: maxPhase >= 5 ? 'critical' : maxPhase >= 4 ? 'warning' : 'info', label: `${IPC_KO[maxPhase]} ${maxPhase}단계`,
+      level: maxPhase >= 5 ? 'critical' : maxPhase >= 4 ? 'warning' : 'info', label: maxPhase >= 5 ? '기근(5단계)' : `식량 ${IPC_KO[maxPhase]}(${maxPhase}단계)`,
       details: { 국가: c.name, '최고 단계': `${maxPhase}단계 (${IPC_KO[maxPhase]})`, '기근(5)': counts[5], '비상(4)': counts[4], '위기(3)': counts[3], '분석 지역 수': phaseOf.size, 기준월: date, ...(worst.length ? { '최악 지역': worst.join(', ') } : {}) },
     });
   }

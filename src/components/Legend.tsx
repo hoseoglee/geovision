@@ -55,6 +55,38 @@ export default memo(function Legend() {
         ]} />
       )}
 
+      {/* 추가 피드 — 색은 의미 체계(빨강=안전 위협, 주황=공급 차질, 회색=배경 상태), 링=넓은 지역 상태 */}
+      {has('conflict') && (
+        <LegendSection title="분쟁 사건" items={[{ color: 'bg-[#ff453a]', label: '점 크기 = 심각도(사망자)' }]} />
+      )}
+      {has('outbreaks') && (
+        <LegendSection title="감염병 발생" items={[{ color: 'bg-[#ff6961]', label: '나라 중심 표시 — 중증 질환은 크게' }]} />
+      )}
+      {has('tsunami') && (
+        <LegendSection title="쓰나미" items={[{ color: 'border-2 border-[#ff453a] bg-transparent', label: '회보 지역(링)' }]} />
+      )}
+      {has('airraid') && (
+        <LegendSection title="우크라이나 경보" items={[{ color: 'bg-[#ff375f]', label: '경보 발령 중인 주(州)' }]} />
+      )}
+      {has('chokepointFlow') && (
+        <LegendSection title="해협 통항" items={[{ color: 'bg-[#ff9f0a]', label: '통항 감소 — 클수록 심각' }]} />
+      )}
+      {has('food') && (
+        <LegendSection title="식량 위기" items={[{ color: 'border-2 border-[#c8823c] bg-transparent', label: 'IPC 3~5단계 나라(링)' }]} />
+      )}
+      {has('grid') && (
+        <LegendSection title="전력망" items={[{ color: 'bg-[#ffb340]', label: '발전 정지 · 수요 편차' }]} />
+      )}
+      {has('notam') && (
+        <LegendSection title="공역 제한" items={[{ color: 'border-2 border-[#a1a1aa] bg-transparent', label: '제한·폐쇄 공역(회색 링)' }]} />
+      )}
+      {has('bgp') && (
+        <LegendSection title="인터넷 경로" items={[{ color: 'bg-[#d4d4d8]', label: 'BGP 하이재킹·누출·트래픽 급감' }]} />
+      )}
+      {has('fx') && (
+        <LegendSection title="통화 약세" items={[{ color: 'bg-[#e5e5ea]', label: '달러 대비 급락 통화' }]} />
+      )}
+
       {has('mil') && (
         <LegendSection title="군용기" items={[
           { color: 'bg-[#ff6b6b]', label: '군용기 (공개 ADS-B)' },

@@ -352,7 +352,17 @@ const slotUrl = (ms) => {
   const d = new Date(ms); const p = (n) => String(n).padStart(2, '0');
   return `https://data.gdeltproject.org/gdeltv2/${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}00.export.CSV.zip`;
 };
-function parseGdeltExport(csv) {
+// GDELT 지명은 UTF-8 로 오지만, 원본 단계에서 ASCII 로 못 옮긴 글자(ḥ·ṣ 등)가 '?' 로, 일부 변형 표기에 '*' 가 박혀 온다
+// (실측 2026-12-06: "Doha, Ad Daw?ah, Qatar", "Elyakim, Ha?afon, Israel"). 디코딩 문제가 아니라 원본 손상이라
+// 손상된 쉼표 구간(대개 주·도 이름)만 빼고 도시·나라를 남긴다 — "Aleppo, ?alab, Syria" → "Aleppo, Syria".
+export function cleanPlaceName(name) {
+  const segs = String(name || '').normalize('NFC').split(',').map((x) => x.trim()).filter(Boolean);
+  const ok = segs.filter((x) => !/[?*\uFFFD]/.test(x));
+  const out = (ok.length ? ok : segs.map((x) => x.replace(/[?*\uFFFD]/g, '').trim()).filter(Boolean))
+    .filter((x, i, arr) => arr.indexOf(x) === i);
+  return out.join(', ');
+}
+export function parseGdeltExport(csv) {
   const agg = {};
   for (const line of csv.split('\n')) {
     const r = line.split('\t'); if (r.length < 61) continue;
@@ -362,7 +372,7 @@ function parseGdeltExport(csv) {
     const a = agg[k] || (agg[k] = { n: 0, c: 0, names: {}, urls: [] });
     a.n++;
     const root = parseInt(r[28], 10); if (root >= 14 && root <= 20) a.c++;
-    const nm = r[52]; if (nm) a.names[nm] = (a.names[nm] || 0) + 1;
+    const nm = cleanPlaceName(r[52]); if (nm) a.names[nm] = (a.names[nm] || 0) + 1;
     const url = r[60]?.trim(), men = Number(r[31]) || 0;
     if (url && !a.urls.some((u) => u[0] === url)) { a.urls.push([url, men]); if (a.urls.length > 6) { a.urls.sort((x, y) => y[1] - x[1]); a.urls.length = 3; } }
   }
@@ -459,7 +469,8 @@ function buildNews(latest) {
     const ratio = x.n / Math.max(baseline, 1);
     const [lat, lng] = k.split('_').map(Number);
     const urls = x.urls.sort((a, b) => b[1] - a[1]).map((u) => u[0]).filter((u, i, arr) => arr.indexOf(u) === i).slice(0, 3);
-    const label = Object.entries(labels[k] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || k;
+    // 이미 저장된 슬롯(news_state.json)에는 정리 전 이름이 남아 있어 출력 직전에도 한 번 더 정리한다
+    const label = cleanPlaceName(Object.entries(labels[k] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '') || k;
     // 기준선 이력이 6시간 미만(첫 백필 중)이면 비교가 무의미하므로 spike 판정 보류
     items.push({ place: label, lat, lng, cell: k, count2h: x.n, baseline2h: +baseline.toFixed(2), ratio: +ratio.toFixed(2), conflict: +(x.c / x.n).toFixed(3), topUrls: urls, spike: spanH >= 6 && ratio >= 3 && x.n >= 10 });
   }

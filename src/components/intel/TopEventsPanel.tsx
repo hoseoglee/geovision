@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, ChevronDown, RefreshCw, CircleCheck } from 'lucide-react';
 import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStore';
 import {
-  KindIcon, KIND_META, SEVERITY_META, timeAgo, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
+  KindIcon, KIND_META, SEVERITY_META, timeAgo, staleDataLabel, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
 } from './common';
 
 const POLL_MS = 2 * 60 * 1000;
@@ -22,12 +22,33 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
   const [open, setOpen] = useState(false);
   const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
   const go = () => focusEvent(ev);
+  const stale = staleDataLabel(ev);
+  const when = stale ?? timeAgo(ev.time);
+  const detailsId = `ev-details-${ev.id}`;
+
+  // 접기/펴기는 카드 이동과 별개 동작 — 카드의 onClick·onKeyDown 으로 번지지 않게
+  const detailsBtn = (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={detailsId}
+      aria-label={open ? '자세한 내용 접기' : '자세한 내용 보기'}
+      title={open ? '접기' : '자세히'}
+      onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+      onKeyDown={(e) => e.stopPropagation()}
+      className="ml-auto shrink-0 -mr-1 w-6 h-6 inline-flex items-center justify-center rounded text-zinc-400
+        hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+    >
+      <ChevronDown size={13} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+    </button>
+  );
+  const hasConfirm = ev.confirmedBy.length > 0;
 
   return (
     <li
       role="button"
       tabIndex={0}
-      aria-label={`${rank}위 ${ev.title}, ${sev.label}, ${timeAgo(ev.time)}. 누르면 그곳으로 이동합니다`}
+      aria-label={`${rank}위 ${ev.title}, ${sev.label}, ${when}. 누르면 그곳으로 이동합니다`}
       onClick={go}
       onKeyDown={onActivate(go)}
       className={`group relative flex rounded-lg overflow-hidden border cursor-pointer transition-colors
@@ -35,48 +56,43 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
         ${selected ? 'bg-white/[0.14] border-white/40 ring-1 ring-white/20' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
     >
       <span className={`w-1 shrink-0 ${sev.bar}`} aria-hidden="true" />
-      <div className="flex-1 min-w-0 px-2.5 py-2">
+      <div className="flex-1 min-w-0 px-2.5 py-1.5">
         <div className="flex items-start gap-2">
           <KindIcon kind={ev.kind} className={`mt-0.5 shrink-0 ${sev.text}`} />
           <div className="flex-1 min-w-0">
-            <p className="text-[13px] leading-snug text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">
-              {KIND_META[ev.kind]?.label ?? ev.kind} · {timeAgo(ev.time)} · 중요도 {Math.round(ev.score)}
-            </p>
+            <p className="text-[12.5px] leading-[1.35] text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
+            <div className="flex items-center gap-1 min-w-0">
+              <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400">
+                {KIND_META[ev.kind]?.label ?? ev.kind} ·{' '}
+                {stale
+                  ? <span className="italic text-zinc-500" title="진행 중인 상황 — 원본 자료가 주기적으로 늦게 공개됩니다">{stale}</span>
+                  : when}
+                {' '}· 중요도 {Math.round(ev.score)}
+              </p>
+              {!hasConfirm && detailsBtn}
+            </div>
           </div>
           <ChevronRight size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-zinc-500 group-hover:text-zinc-200" />
         </div>
 
-        {ev.confirmedBy.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {ev.confirmedBy.slice(0, 1).map((c, i) => (
-              <span
-                key={i}
-                className="inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded bg-[#34d399]/10 border border-[#34d399]/30 text-[10.5px] text-[#34d399]"
-                title={c.title}
-              >
-                <CircleCheck size={10} aria-hidden="true" className="shrink-0" />
-                <span className="truncate">교차 확인: {c.title}</span>
-              </span>
-            ))}
+        {hasConfirm && (
+          <div className="flex items-center gap-1 min-w-0 pl-[22px]">
+            <span
+              className="inline-flex items-center gap-1 min-w-0 px-1.5 py-px rounded bg-[#34d399]/10 border border-[#34d399]/30 text-[10.5px] text-[#34d399]"
+              title={ev.confirmedBy.map((c) => c.title).join('\n')}
+            >
+              <CircleCheck size={10} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">교차 확인: {ev.confirmedBy[0].title}</span>
+            </span>
             {ev.confirmedBy.length > 1 && (
-              <span className="px-1.5 py-0.5 rounded bg-[#34d399]/10 text-[10.5px] text-[#34d399]">+{ev.confirmedBy.length - 1}</span>
+              <span className="shrink-0 px-1.5 py-px rounded bg-[#34d399]/10 text-[10.5px] text-[#34d399]">+{ev.confirmedBy.length - 1}</span>
             )}
+            {detailsBtn}
           </div>
         )}
 
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-          onKeyDown={(e) => e.stopPropagation()}
-          className="mt-1 inline-flex items-center gap-0.5 text-[11px] text-zinc-400 hover:text-zinc-100"
-        >
-          {open ? '접기' : '자세히'}
-          <ChevronDown size={11} aria-hidden="true" className={open ? 'rotate-180' : ''} />
-        </button>
         {open && (
-          <div className="mt-1.5 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+          <div id={detailsId} className="mt-1 space-y-1.5" onClick={(e) => e.stopPropagation()}>
             {ev.summary && <p className="text-[12px] leading-relaxed text-zinc-300">{ev.summary}</p>}
             <div>
               <p className="text-[10.5px] text-zinc-500 mb-0.5">근거</p>
@@ -145,7 +161,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
       {!error && events.length === 0 && (loading || !lastCheckedAt) && (
         <ul className="space-y-1.5" aria-busy="true" aria-label="사건 불러오는 중">
           {[0, 1, 2].map((i) => (
-            <li key={i} className="h-14 rounded-lg bg-white/[0.04] animate-pulse" />
+            <li key={i} className="h-12 rounded-lg bg-white/[0.04] animate-pulse" />
           ))}
         </ul>
       )}
@@ -158,7 +174,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
       )}
 
       {events.length > 0 && (
-        <ol className="space-y-1.5">
+        <ol className="space-y-1">
           {events.map((ev, i) => (
             <EventCard key={ev.id} ev={ev} rank={i + 1} />
           ))}
