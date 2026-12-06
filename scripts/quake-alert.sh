@@ -5,7 +5,7 @@ set -euo pipefail
 STATE="$HOME/.anima/state/geovision_quake_sent.txt"
 mkdir -p "$(dirname "$STATE")"; touch "$STATE"
 # 3시간 창: cron 한두 번 놓쳐도 빠뜨리지 않게(중복은 상태 파일이 거른다)
-resp=$(curl -sf -m 30 "http://127.0.0.1:8420/geovision/api/alerts/critical?hours=3") || exit 0
+resp=$(curl -sf -m 30 "http://172.17.0.1:8420/geovision/api/alerts/critical?hours=3") || exit 0
 echo "$resp" | python3 -c '
 import json,sys
 sent=set(open(sys.argv[1]).read().split())
