@@ -107,7 +107,12 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
 }
 
 /** "지금 중요한 사건" 목록 — 첫 화면 */
+const FOLD_N = 4;
+
 export default function TopEventsPanel({ compact = false }: { compact?: boolean }) {
+  // 사건 카드가 왼쪽 패널을 다 차지해 아래 메뉴(지도에 표시·더 보기)가 밀려나던 문제 — 기본은 상위 몇 건만
+  const [showAll, setShowAll] = useState(false);
+  const selectedId = useIntelStore((s) => s.selectedEventId);
   const events = useIntelStore((s) => s.events);
   const loading = useIntelStore((s) => s.loading);
   const error = useIntelStore((s) => s.error);
@@ -169,11 +174,24 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
       )}
 
       {events.length > 0 && (
-        <ol className="space-y-1">
-          {events.map((ev, i) => (
-            <EventCard key={ev.id} ev={ev} rank={i + 1} />
-          ))}
-        </ol>
+        <>
+          <ol className="space-y-1">
+            {events.map((ev, i) => (i < FOLD_N || showAll || ev.id === selectedId) && (
+              <EventCard key={ev.id} ev={ev} rank={i + 1} />
+            ))}
+          </ol>
+          {events.length > FOLD_N && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((v) => !v)}
+              className="mt-1 w-full inline-flex items-center justify-center gap-1 py-1.5 rounded-md text-[12px] text-zinc-300 hover:text-zinc-100 hover:bg-white/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+            >
+              {showAll ? '접기' : `나머지 ${events.length - FOLD_N}건 더 보기`}
+              <ChevronDown size={13} aria-hidden="true" className={showAll ? 'rotate-180 transition-transform' : 'transition-transform'} />
+            </button>
+          )}
+        </>
       )}
     </section>
   );
