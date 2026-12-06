@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useTrajectoryStore } from '@/store/useTrajectoryStore';
 import BehavioralProfilePanel from '@/components/BehavioralProfile';
+import SatCompareButton from '@/components/intel/SatCompareButton';
 
 // ── 타입별 UI 매핑 ──
 const TYPE_LABELS: Record<string, string> = {
@@ -385,6 +386,18 @@ export default function EntityDetail() {
           />
         </div>
       )}
+
+      {/* ── 위성사진 전후 비교 — 상세값의 위도/경도(LAT/LNG 또는 위도/경도)로 ── */}
+      {(() => {
+        const lat = Number(entity.details.LAT ?? entity.details['위도']);
+        const lng = Number(entity.details.LNG ?? entity.details.LON ?? entity.details['경도']);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        return (
+          <div className="px-3 py-2 border-t border-zinc-700/40 shrink-0 font-sans">
+            <SatCompareButton target={{ lat, lng, label: entity.name, kind: entity.type }} />
+          </div>
+        );
+      })()}
 
       {/* ── 관련 뉴스 섹션 ── */}
       <div className="border-t border-zinc-700/40 shrink-0">

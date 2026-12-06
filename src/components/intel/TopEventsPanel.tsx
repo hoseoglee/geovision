@@ -4,6 +4,7 @@ import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStor
 import {
   KindIcon, KIND_META, SEVERITY_META, timeAgo, staleDataLabel, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
 } from './common';
+import SatCompareButton from './SatCompareButton';
 
 const POLL_MS = 2 * 60 * 1000;
 
@@ -99,6 +100,7 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
               </p>
             </div>
             <NearbyCctvButtons lat={ev.lat} lng={ev.lng} />
+            <SatCompareButton target={{ lat: ev.lat, lng: ev.lng, label: ev.title, kind: ev.kind, eventTime: ev.time }} />
           </div>
         )}
       </div>

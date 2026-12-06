@@ -5,6 +5,7 @@ import { API, focusEvent, useIntelStore, type IntelEvent } from '@/store/useInte
 import {
   KindIcon, SEVERITY_META, timeAgo, distanceKm, Spinner, Sparkline, NearbyCctvButtons, onActivate,
 } from './intel/common';
+import SatCompareButton from './intel/SatCompareButton';
 
 interface RegionResponse {
   lat: number;
@@ -260,6 +261,7 @@ export default function AreaBriefingPanel() {
 
         {/* 생중계 */}
         <NearbyCctvButtons lat={target.lat} lng={target.lng} />
+        <SatCompareButton target={{ lat: target.lat, lng: target.lng, label: data?.place || '고른 지점' }} />
 
         {/* 더 자세히 — 보도 급증, 추세 */}
         {data && (spikes.length > 0 || data.trend.ships.length >= 2 || data.trend.news.length >= 2) && (

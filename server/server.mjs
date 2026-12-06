@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { startFeeds, feeds, feedResponse, feedStatus } from './feeds.mjs';
 import { startExtraFeeds, EXTRA_FEEDS } from './feeds-extra.mjs';
 import { startIntel, topEvents, region, ask, historyEvents, historyCells } from './intel.mjs';
+import { imageryCompare, imageryImage } from './imagery.mjs';
 
 const PORT = Number(process.env.PORT || 8420);
 const BASE = '/geovision';
@@ -252,6 +253,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ai/daily-brief') return await dailyBrief(req, res);
     if (p === '/api/alerts/critical') return await criticalAlerts(req, res, url);
     if (p === '/api/cctv/status') return await cctvStatus(req, res);
+    if (p === '/api/imagery/compare') { const [st, body] = await imageryCompare(url); return json(res, st, body, { 'Cache-Control': 'no-cache' }); }
+    if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p.startsWith('/api/feeds/') || p.startsWith('/api/events/') || p.startsWith('/api/history/') || p === '/api/region' || p === '/api/ask') {
       const r = await apiIntel(req, res, url, p); if (r !== undefined || res.headersSent) return;
     }
