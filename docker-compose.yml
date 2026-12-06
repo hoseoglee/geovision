@@ -12,5 +12,7 @@ services:
     # docker 브리지 게이트웨이에만 노출 — caddy(host.docker.internal)·호스트만 접근, 외부 미노출
     ports: ["172.17.0.1:8420:8420"]
     extra_hosts: ["host.docker.internal:host-gateway"]
+    # CCTV 재생 상태(scripts/cctv-refresh.py 가 씀) — GeoVision 전용 폴더만 읽기 전용으로
+    volumes: ["${HOME}/.anima/state/geovision:/state:ro"]
     restart: unless-stopped
     logging: *default-logging

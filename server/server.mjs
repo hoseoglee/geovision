@@ -134,6 +134,22 @@ async function dailyBrief(req, res) {
 }
 
 // ── api/alerts/critical — 최근 N시간 M6+ 지진(호스트 cron 이 텔레그램 발송에 사용) ──
+// CCTV 재생 가능 상태 — max cron(scripts/cctv-refresh.py)이 쓰는 파일을 읽어 { id: [ok, useId, live] } 로 압축 제공
+const CCTV_STATE = process.env.CCTV_STATE || '/state/cctv_status.json';
+let cctvCache = { mtime: 0, body: null };
+async function cctvStatus(req, res) {
+  let st;
+  try { st = await fs.promises.stat(CCTV_STATE); } catch { return json(res, 200, { updatedAt: 0, cameras: {} }); }
+  if (st.mtimeMs !== cctvCache.mtime) {
+    const raw = JSON.parse(await fs.promises.readFile(CCTV_STATE, 'utf8'));
+    const cameras = {};
+    for (const [id, e] of Object.entries(raw.cameras || {})) cameras[id] = [e.ok ? 1 : 0, e.useId, e.live ? 1 : 0];
+    cctvCache = { mtime: st.mtimeMs, body: { updatedAt: raw.updatedAt || 0, summary: raw.summary || {}, cameras } };
+  }
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+  res.end(JSON.stringify(cctvCache.body));
+}
+
 async function criticalAlerts(req, res, url) {
   const hours = Math.min(Number(url.searchParams.get('hours') || 2), 48);
   try {
@@ -175,6 +191,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ai/analyze-cctv') return await analyzeCctv(req, res);
     if (p === '/api/ai/daily-brief') return await dailyBrief(req, res);
     if (p === '/api/alerts/critical') return await criticalAlerts(req, res, url);
+    if (p === '/api/cctv/status') return await cctvStatus(req, res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed' });
     return serveStatic(req, res, decodeURIComponent(p));
