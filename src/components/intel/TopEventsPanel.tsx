@@ -113,6 +113,11 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
   // 사건 카드가 왼쪽 패널을 다 차지해 아래 메뉴(지도에 표시·더 보기)가 밀려나던 문제 — 기본은 상위 몇 건만
   const [showAll, setShowAll] = useState(false);
   const selectedId = useIntelStore((s) => s.selectedEventId);
+  const collapse = () => {
+    setShowAll(false);
+    // 접으면 목록이 짧아져 보던 자리가 사라지므로 목록 머리로 되돌린다
+    requestAnimationFrame(() => document.getElementById('top-events-title')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
   const events = useIntelStore((s) => s.events);
   const loading = useIntelStore((s) => s.loading);
   const error = useIntelStore((s) => s.error);
@@ -125,6 +130,17 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
     <section aria-labelledby="top-events-title">
       <div className={`flex items-center mb-1.5 ${compact ? 'justify-end' : 'justify-between'}`}>
         <h3 id="top-events-title" className={compact ? 'sr-only' : 'text-[13px] font-semibold text-zinc-100'}>지금 중요한 사건</h3>
+        {/* 펼친 채 위쪽을 보던 사람이 목록 끝까지 내려가지 않고 접을 수 있게 */}
+        {showAll && (
+          <button
+            type="button"
+            onClick={collapse}
+            aria-label="사건 목록 접기"
+            className="ml-auto mr-2 inline-flex items-center gap-0.5 text-[11px] text-zinc-300 hover:text-zinc-50 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded"
+          >
+            접기 <ChevronDown size={11} aria-hidden="true" className="rotate-180" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => fetchTop()}
@@ -184,8 +200,8 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
             <button
               type="button"
               aria-expanded={showAll}
-              onClick={() => setShowAll((v) => !v)}
-              className="mt-1 w-full inline-flex items-center justify-center gap-1 py-1.5 rounded-md text-[12px] text-zinc-300 hover:text-zinc-100 hover:bg-white/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+              onClick={() => (showAll ? collapse() : setShowAll(true))}
+              className="mt-1.5 w-full min-h-[32px] inline-flex items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/[0.03] text-[12px] text-zinc-200 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
             >
               {showAll ? '접기' : `나머지 ${events.length - FOLD_N}건 더 보기`}
               <ChevronDown size={13} aria-hidden="true" className={showAll ? 'rotate-180 transition-transform' : 'transition-transform'} />
