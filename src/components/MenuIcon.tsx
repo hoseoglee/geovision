@@ -3,6 +3,7 @@ import {
   Satellite, Plane, Ship, Activity, Newspaper, CloudRain, Building2, Car, Cctv, SunMoon,
   Moon, Thermometer, Cable, Shield, Radiation, Anchor, Waves, Sun, Eye, CarFront, Wind,
   Tornado, Mountain, Flame, Fuel, Factory, Droplets, Swords, Radar, Circle,
+  TriangleAlert, WifiOff, LocateOff, TrendingUp, Siren, Crosshair,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -14,6 +15,8 @@ const ICONS: Record<string, LucideIcon> = {
   sunPos: Sun, godMode: Eye, vehicles: CarFront, weather: Wind, typhoon: Tornado,
   volcano: Mountain, wildfire: Flame, pipelines: Fuel, refineries: Factory,
   desalination: Droplets, conflicts: Swords, sensorCoverage: Radar,
+  gdacs: TriangleAlert, outages: WifiOff, gpsjam: LocateOff, newsSpikes: TrendingUp,
+  mil: Crosshair, emergency: Siren,
 };
 
 export function MenuIcon({ id, size = 14 }: { id: string; size?: number }) {

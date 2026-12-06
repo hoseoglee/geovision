@@ -1,262 +1,164 @@
-import { useState } from 'react';
-import { Siren, TriangleAlert, Info, Check } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { useAlertStore, type Alert, type AlertSeverity } from '@/store/useAlertStore';
+import { useEffect, useState } from 'react';
+import { Bell, BellOff, X, Check, ChevronRight, CircleCheck } from 'lucide-react';
+import { useAlertStore } from '@/store/useAlertStore';
+import { useAppStore } from '@/store/useAppStore';
+import { useIntelStore, focusEvent, type IntelAlert } from '@/store/useIntelStore';
+import { KindIcon, SEVERITY_META, timeAgo, SourceLinks, onActivate } from './intel/common';
 
-const SEVERITY_STYLE: Record<AlertSeverity, { bg: string; border: string; text: string; icon: LucideIcon; pulse: string }> = {
-  critical: {
-    bg: 'bg-zinc-900/95',
-    border: 'border-red-500/60',
-    text: 'text-red-400',
-    icon: Siren,
-    pulse: 'animate-pulse',
-  },
-  warning: {
-    bg: 'bg-zinc-900/80',
-    border: 'border-yellow-500/30',
-    text: 'text-yellow-400',
-    icon: TriangleAlert,
-    pulse: '',
-  },
-  info: {
-    bg: 'bg-zinc-900/80',
-    border: 'border-white/10',
-    text: 'text-zinc-200',
-    icon: Info,
-    pulse: '',
-  },
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  earthquake: 'SEISMIC',
-  flight: 'ADS-B',
-  ship: 'AIS',
-  satellite: 'SAT',
-  chokepoint: 'CHOKE',
-  system: 'SYS',
-  nuclear: 'NUCLEAR',
-  geofence: 'GEOFENCE',
-  'information-warfare': 'INFOWAR',
-};
-
-/** 알람 카테고리와 메시지로부터 관련 외부 사이트 URL 생성 */
-function getAlertUrl(alert: Alert): string | null {
-  const msg = alert.message;
-  switch (alert.category) {
-    case 'earthquake': {
-      // "M6.2 earthquake detected — 142km SW of Tonga" → 구글 검색
-      const match = msg.match(/M[\d.]+\s+earthquake[^.—]*/i);
-      return `https://www.google.com/search?q=${encodeURIComponent(match?.[0] || alert.title)}`;
-    }
-    case 'flight': {
-      // "Aircraft KE901 transponder lost" or "SQUAWK 7700 — UA442"
-      const callsign = msg.match(/(?:Aircraft\s+|—\s*)([A-Z]{2,3}\d{1,4})/)?.[1];
-      if (callsign) return `https://www.flightradar24.com/${callsign}`;
-      return `https://www.google.com/search?q=${encodeURIComponent(alert.title + ' ' + msg.slice(0, 60))}`;
-    }
-    case 'ship': {
-      // "Tanker EVER FORTUNE dark since..." or "MAERSK OHIO speed anomaly"
-      const vessel = msg.match(/(?:Tanker|Vessel|MAERSK|EVER)\s+([A-Z][A-Z\s]{2,20}?)(?:\s+dark|\s+speed|\s+AIS)/)?.[0]?.trim();
-      if (vessel) return `https://www.marinetraffic.com/en/ais/index/search/all?keyword=${encodeURIComponent(vessel)}`;
-      return `https://www.google.com/search?q=${encodeURIComponent(alert.title + ' maritime')}`;
-    }
-    case 'satellite':
-      return `https://www.n2yo.com/`;
-    case 'nuclear':
-      return `https://www.google.com/search?q=${encodeURIComponent(alert.title + ' ' + msg.slice(0, 60))}`;
-    case 'chokepoint': {
-      // "Strait of Hormuz — traffic density..."
-      const strait = msg.match(/(Strait of \w+|Suez Canal|Taiwan Strait|Panama Canal)/)?.[1];
-      return `https://www.google.com/search?q=${encodeURIComponent(strait || alert.title)}`;
-    }
-    default:
-      return null;
-  }
-}
-
-function timeAgo(ts: number): string {
-  const diff = Math.floor((Date.now() - ts) / 1000);
-  if (diff < 10) return 'NOW';
-  if (diff < 60) return `${diff}s`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-  return `${Math.floor(diff / 3600)}h`;
-}
-
-/** 알람 알림 배지 — 항상 보이는 작은 인디케이터 */
-function AlertBadge({ count, hasCritical, onClick }: { count: number; hasCritical: boolean; onClick: () => void }) {
-  if (count === 0) return null;
-
+/**
+ * 알림 — 서버가 확인한 실제 사건(api/events/top) 중 심각/주의 등급이 새로 나타났을 때만.
+ * 각 알림에 근거(출처 링크·교차 확인)를 함께 보여준다.
+ */
+function Evidence({ a }: { a: IntelAlert }) {
+  const ev = a.event;
   return (
-    <button
-      onClick={onClick}
-      className={`fixed top-3 left-[160px] z-50 flex items-center gap-1.5 px-2 py-0.5
-        rounded font-mono text-xs backdrop-blur-sm transition-all
-        ${hasCritical
-          ? 'bg-zinc-900/80 border border-red-500/50 text-red-400'
-          : 'bg-zinc-900/80 border border-yellow-500/30 text-yellow-400'
-        }`}
-    >
-      {hasCritical ? <Siren size={13} aria-hidden="true" /> : <TriangleAlert size={13} aria-hidden="true" />}
-      <span className="font-bold">{count}</span>
-      <span className="text-[9px] opacity-70">ALERT{count > 1 ? 'S' : ''}</span>
-    </button>
+    <div className="mt-1 space-y-1" onClick={(e) => e.stopPropagation()}>
+      {ev.confirmedBy.length > 0 && (
+        <p className="flex items-start gap-1 text-[11px] text-[#34d399]">
+          <CircleCheck size={11} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <span>교차 확인: {ev.confirmedBy.map((c) => c.title).join(', ')}</span>
+        </p>
+      )}
+      <SourceLinks sources={ev.sources} />
+    </div>
   );
 }
 
-/** 알람 패널 — 전체 알람 목록 */
+function AlertItem({ a, toast = false }: { a: IntelAlert; toast?: boolean }) {
+  const ack = useIntelStore((s) => s.acknowledgeAlert);
+  const ev = a.event;
+  const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
+  const go = () => { focusEvent(ev); ack(a.id); };
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={go}
+      onKeyDown={onActivate(go)}
+      aria-label={`${sev.label} 알림: ${ev.title}. 누르면 그곳으로 이동`}
+      className={`relative flex gap-2 px-3 py-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+        ${toast ? 'rounded-xl bg-zinc-900/92 backdrop-blur-md border border-white/15 shadow-xl' : 'border-b border-white/5 hover:bg-white/[0.04]'}
+        ${a.acknowledged && !toast ? 'opacity-60' : ''}`}
+    >
+      <span className={`absolute left-0 top-2 bottom-2 w-1 rounded-r ${sev.bar}`} aria-hidden="true" />
+      <KindIcon kind={ev.kind} className={`mt-0.5 shrink-0 ${sev.text}`} />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start gap-2">
+          <p className="flex-1 text-[12.5px] leading-snug text-zinc-50">
+            <span className={`${sev.text} mr-1`}>{sev.label}</span>{ev.title}
+          </p>
+          <span className="text-[10.5px] text-zinc-500 shrink-0">{timeAgo(ev.time)}</span>
+        </div>
+        <Evidence a={a} />
+      </div>
+      <div className="flex flex-col items-center gap-1 shrink-0">
+        {!a.acknowledged && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); ack(a.id); }}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-label="확인했음으로 표시"
+            className="p-0.5 text-zinc-500 hover:text-zinc-100"
+          >
+            {toast ? <X size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />}
+          </button>
+        )}
+        <ChevronRight size={12} aria-hidden="true" className="text-zinc-600" />
+      </div>
+    </div>
+  );
+}
+
 export default function AlertPanel() {
   const [expanded, setExpanded] = useState(false);
-  const alerts = useAlertStore((s) => s.alerts);
-  const unacknowledgedCount = useAlertStore((s) => s.unacknowledgedCount);
+  const alerts = useIntelStore((s) => s.alerts);
+  const acknowledgeAll = useIntelStore((s) => s.acknowledgeAll);
   const muted = useAlertStore((s) => s.muted);
-  const acknowledgeAlert = useAlertStore((s) => s.acknowledgeAlert);
-  const acknowledgeAll = useAlertStore((s) => s.acknowledgeAll);
   const toggleMute = useAlertStore((s) => s.toggleMute);
 
-  const hasCritical = alerts.some((a) => !a.acknowledged && a.severity === 'critical');
+  const regionOpen = useAppStore((s) => !!s.areaBriefingTarget);
+  const historyOpen = useIntelStore((s) => s.historyOpen);
+  const unread = alerts.filter((a) => !a.acknowledged);
+  const hasCritical = unread.some((a) => a.event.severity === 'critical');
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setExpanded(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
 
   return (
     <>
-      <AlertBadge count={unacknowledgedCount} hasCritical={hasCritical} onClick={() => setExpanded(!expanded)} />
+      {/* 알림 버튼 — 오른쪽 위 */}
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        aria-label={`알림 ${unread.length}건${expanded ? ' 닫기' : ' 열기'}`}
+        className={`fixed top-3 right-4 z-[46] flex items-center gap-1.5 h-10 px-3 rounded-xl backdrop-blur-md border text-[12px]
+          focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+          ${hasCritical ? 'bg-zinc-900/90 border-[#ff453a]/60 text-[#ff453a]'
+            : unread.length > 0 ? 'bg-zinc-900/90 border-[#ff9f0a]/50 text-[#ff9f0a]'
+            : 'bg-zinc-900/85 border-white/15 text-zinc-300 hover:text-zinc-50'}`}
+      >
+        <Bell size={14} aria-hidden="true" />
+        <span>알림</span>
+        {unread.length > 0 && <span className="font-semibold tabular-nums">{unread.length}</span>}
+      </button>
 
-      {/* 최신 미확인 알람 토스트 (1개 + 나머지 개수) */}
-      {!expanded && (
-        <div className="fixed top-16 left-[300px] z-40 space-y-1.5 pointer-events-auto" style={{ width: '360px' }}>
-          {alerts
-            .filter((a) => !a.acknowledged)
-            .slice(0, 1)
-            .map((alert) => (
-              <AlertToast key={alert.id} alert={alert} onAck={() => acknowledgeAlert(alert.id)} />
-            ))}
-          {unacknowledgedCount > 1 && (
+      {/* 새 알림 토스트 — 가장 최근 1건 */}
+      {!expanded && !regionOpen && !historyOpen && unread.length > 0 && (
+        <div className="fixed top-[84px] right-4 z-[46] w-[340px] max-w-[calc(100vw-2rem)] space-y-1.5 hidden md:block" aria-live="polite">
+          <AlertItem a={unread[0]} toast />
+          {unread.length > 1 && (
             <button
+              type="button"
               onClick={() => setExpanded(true)}
-              className="text-[10px] text-zinc-400 hover:text-zinc-50 px-2 py-0.5 rounded bg-zinc-900/70 border border-white/10"
+              className="text-[11.5px] text-zinc-300 hover:text-zinc-50 px-2.5 py-1 rounded-md bg-zinc-900/85 border border-white/10"
             >
-              +{unacknowledgedCount - 1} more alerts ›
+              새 알림 {unread.length - 1}건 더 보기 ›
             </button>
           )}
         </div>
       )}
 
-      {/* 확장된 알람 패널 */}
       {expanded && (
-        <div className="fixed top-16 left-[300px] z-50 w-[420px] max-h-[500px] flex flex-col
-          bg-zinc-900/95 backdrop-blur-md border border-zinc-700/50 rounded shadow-2xl
-          font-mono animate-slideIn pointer-events-auto">
-          {/* 헤더 */}
-          <div className="flex justify-between items-center px-3 py-2 border-b border-zinc-700/40">
-            <div className="flex items-center gap-2">
-              <span className="text-red-400 text-sm">🚨</span>
-              <span className="text-zinc-300 text-xs font-bold tracking-widest">ALERT CENTER</span>
-              {unacknowledgedCount > 0 && (
-                <span className="bg-red-600/80 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">
-                  {unacknowledgedCount}
-                </span>
-              )}
+        <div
+          role="dialog"
+          aria-label="알림 목록"
+          className="fixed top-[84px] right-4 z-[55] w-[380px] max-w-[calc(100vw-2rem)] max-h-[70vh] flex flex-col
+            bg-zinc-900/95 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl"
+        >
+          <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
+            <div>
+              <p className="text-[13px] font-semibold text-zinc-50">알림</p>
+              <p className="text-[10.5px] text-zinc-500">새로 확인된 심각·주의 사건만 알려드립니다</p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={toggleMute}
-                className="text-zinc-500 hover:text-zinc-300 text-xs"
-                title={muted ? 'Unmute' : 'Mute'}
-              >
-                {muted ? '🔇' : '🔊'}
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={toggleMute} aria-label={muted ? '알림 소리 켜기' : '알림 소리 끄기'}
+                className="p-1 rounded text-zinc-400 hover:text-zinc-50 hover:bg-white/10">
+                {muted ? <BellOff size={14} aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}
               </button>
-              <button
-                onClick={acknowledgeAll}
-                className="text-zinc-500 hover:text-emerald-400 text-[10px] border border-zinc-700/40 px-2 py-0.5 rounded"
-              >
-                ACK ALL
-              </button>
-              <button
-                onClick={() => setExpanded(false)}
-                className="text-zinc-500 hover:text-zinc-300 text-xs"
-              >
-                ✕
+              {unread.length > 0 && (
+                <button type="button" onClick={acknowledgeAll}
+                  className="text-[11px] px-2 py-0.5 rounded border border-white/10 text-zinc-300 hover:text-zinc-50">
+                  모두 확인
+                </button>
+              )}
+              <button type="button" onClick={() => setExpanded(false)} aria-label="알림 닫기 (Esc)"
+                className="p-1 rounded text-zinc-400 hover:text-zinc-50 hover:bg-white/10">
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           </div>
-
-          {/* 알람 목록 */}
-          <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700">
-            {alerts.length === 0 ? (
-              <div className="text-zinc-600 text-xs text-center py-8">NO ACTIVE ALERTS</div>
-            ) : (
-              alerts.map((alert) => (
-                <AlertRow key={alert.id} alert={alert} onAck={() => acknowledgeAlert(alert.id)} />
-              ))
-            )}
+          <div className="flex-1 overflow-y-auto">
+            {alerts.length === 0
+              ? <p className="text-[12.5px] text-zinc-500 text-center py-8">아직 알림이 없습니다.</p>
+              : alerts.map((a) => <AlertItem key={a.id} a={a} />)}
           </div>
         </div>
       )}
     </>
-  );
-}
-
-function AlertToast({ alert, onAck }: { alert: Alert; onAck: () => void }) {
-  const style = SEVERITY_STYLE[alert.severity];
-  const url = getAlertUrl(alert);
-
-  const handleClick = () => {
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  return (
-    <div
-      className={`${style.bg} ${style.border} border rounded px-3 py-2 ${style.pulse}
-      flex items-start gap-2 shadow-lg transition-all ${url ? 'cursor-pointer hover:brightness-125' : ''}`}
-      onClick={handleClick}
-    >
-      <style.icon size={15} strokeWidth={1.75} className={`mt-0.5 shrink-0 ${style.text}`} aria-hidden="true" />
-      <div className="flex-1 min-w-0">
-        <div className="flex justify-between items-center">
-          <span className={`text-[10px] font-bold ${style.text}`}>
-            [{CATEGORY_LABELS[alert.category] || alert.category}] {alert.title}
-          </span>
-          <span className="text-zinc-600 text-[9px] ml-2">{timeAgo(alert.timestamp)}</span>
-        </div>
-        <p className="text-zinc-300 text-[10px] mt-0.5 leading-snug">{alert.message}</p>
-        {url && <span className="text-zinc-600 text-[8px] mt-0.5">↗ CLICK TO VIEW</span>}
-      </div>
-      <button onClick={(e) => { e.stopPropagation(); onAck(); }} className="text-zinc-500 hover:text-zinc-50 mt-0.5 shrink-0" title="Acknowledge" aria-label="확인 처리">
-        <Check size={13} aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-function AlertRow({ alert, onAck }: { alert: Alert; onAck: () => void }) {
-  const style = SEVERITY_STYLE[alert.severity];
-  const url = getAlertUrl(alert);
-
-  const handleClick = () => {
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  return (
-    <div
-      className={`px-3 py-2 border-b border-zinc-800/50 flex items-start gap-2
-      ${alert.acknowledged ? 'opacity-40' : ''} ${!alert.acknowledged ? style.bg : ''}
-      ${url ? 'cursor-pointer hover:brightness-125' : ''}`}
-      onClick={handleClick}
-    >
-      <style.icon size={13} strokeWidth={1.75} className={`mt-0.5 shrink-0 ${alert.acknowledged ? 'text-zinc-600' : style.text}`} aria-hidden="true" />
-      <div className="flex-1 min-w-0">
-        <div className="flex justify-between items-center">
-          <span className={`text-[10px] font-bold ${alert.acknowledged ? 'text-zinc-600' : style.text}`}>
-            [{CATEGORY_LABELS[alert.category] || alert.category}] {alert.title}
-          </span>
-          <div className="flex items-center gap-1.5">
-            {url && <span className="text-zinc-600 text-[8px]">↗</span>}
-            <span className="text-zinc-600 text-[9px]">{timeAgo(alert.timestamp)}</span>
-          </div>
-        </div>
-        <p className="text-zinc-500 text-[9px] mt-0.5 leading-snug">{alert.message}</p>
-      </div>
-      {!alert.acknowledged && (
-        <button onClick={(e) => { e.stopPropagation(); onAck(); }} className="text-zinc-600 hover:text-emerald-400 text-[10px] mt-0.5 shrink-0">✓</button>
-      )}
-    </div>
   );
 }

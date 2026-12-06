@@ -26,12 +26,11 @@ const CACHE_TTL = 900_000;
 let _cache: OsintData[] | null = null;
 let _cacheTime = 0;
 
-let _lastSimulated = false;
 let _lastError: string | null = null;
 let _lastLatency = 0;
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
+  return { simulated: false as const, error: _lastError, latency: _lastLatency, updatedAt: null as number | null, source: 'GDELT · ReliefWeb' };
 }
 
 // Top ~60 most commonly affected countries (iso3 → centroid)
@@ -341,7 +340,7 @@ export async function fetchOsint(): Promise<OsintData[]> {
 
   // Return cache if fresh
   if (_cache && Date.now() - _cacheTime < CACHE_TTL) {
-    _lastSimulated = false; _lastError = null; _lastLatency = 0;
+    _lastError = null; _lastLatency = 0;
     return _cache;
   }
 
@@ -368,13 +367,11 @@ export async function fetchOsint(): Promise<OsintData[]> {
     _cache = deduplicated;
     _cacheTime = Date.now();
 
-    _lastSimulated = false;
     _lastError = errors.length > 0 ? errors.join('; ') : null;
     _lastLatency = Date.now() - _start;
 
     return deduplicated;
   } catch (e) {
-    _lastSimulated = false;
     _lastError = e instanceof Error ? e.message : String(e);
     _lastLatency = Date.now() - _start;
     return [];

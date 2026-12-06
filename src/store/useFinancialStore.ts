@@ -6,7 +6,7 @@ interface FinancialState {
   isLoading: boolean;
   showOilPanel: boolean;
 
-  setOilPrice: (data: CurrentOilPrice) => void;
+  setOilPrice: (data: CurrentOilPrice | null) => void;
   setLoading: (loading: boolean) => void;
   toggleOilPanel: () => void;
   setShowOilPanel: (show: boolean) => void;

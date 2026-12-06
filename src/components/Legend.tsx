@@ -7,37 +7,76 @@ export default memo(function Legend() {
 
   if (activeLayers.length === 0) return null;
 
+  const has = (id: string) => activeLayers.includes(id);
+
   return (
     <div className="space-y-2">
-      <div className="text-zinc-500 text-[9px] font-mono tracking-widest">LEGEND</div>
+      <div className="text-zinc-500 text-[10px] tracking-widest">범례</div>
 
-      {activeLayers.includes('satellites') && (
-        <LegendSection title="SATELLITES" items={[
-          { color: 'bg-cyan-400', label: 'Active Satellite' },
+      {has('gdacs') && (
+        <LegendSection title="재난 경보 (GDACS)" items={[
+          { color: 'bg-[#ff453a]', label: '적색 — 심각' },
+          { color: 'bg-[#ff9f0a]', label: '주황 — 주의' },
+          { color: 'bg-[#34d399]', label: '녹색 — 경미' },
         ]} />
       )}
 
-      {activeLayers.includes('flights') && (
-        <LegendSection title="AIRCRAFT" items={[
-          { color: 'bg-yellow-400', label: 'Active Flight' },
+      {has('earthquakes') && (
+        <LegendSection title="지진" items={[
+          { color: 'bg-red-400', label: '규모 4.0 미만' },
+          { color: 'bg-red-500', label: '규모 4.0 이상 (원 크게)' },
         ]} />
       )}
 
-      {activeLayers.includes('ships') && (
-        <LegendSection title="VESSELS" items={[
-          { color: 'bg-[#4DA6FF]', label: 'Cargo' },
-          { color: 'bg-orange-500', label: 'Tanker' },
-          { color: 'bg-pink-400', label: 'Passenger' },
-          { color: 'bg-green-300', label: 'Fishing' },
-          { color: 'bg-red-500', label: 'Military' },
+      {has('outages') && (
+        <LegendSection title="인터넷 차단 (IODA)" items={[
+          { color: 'border-2 border-[#ff453a] bg-transparent', label: '심각' },
+          { color: 'border-2 border-[#ff9f0a] bg-transparent', label: '경고' },
         ]} />
       )}
 
-      {activeLayers.includes('earthquakes') && (
-        <LegendSection title="SEISMIC" items={[
-          { color: 'bg-red-400', label: 'M < 4.0' },
-          { color: 'bg-red-500', label: 'M 4.0-6.0 (pulse)' },
-          { color: 'bg-red-600', label: 'M > 6.0 (pulse)' },
+      {has('gpsjam') && (
+        <LegendSection title="GPS 교란 (전날)" items={[
+          { color: 'bg-[#ffd60a]/60', label: '교란 항공기 2~10%' },
+          { color: 'bg-[#ff453a]/80', label: '교란 항공기 10% 이상' },
+        ]} />
+      )}
+
+      {has('newsSpikes') && (
+        <LegendSection title="보도 급증 (GDELT)" items={[
+          { color: 'bg-[#bf5af2]', label: '급증 — 원 크기 = 평소 대비 배수' },
+          { color: 'bg-zinc-500', label: '증가했으나 급증 아님' },
+        ]} />
+      )}
+
+      {has('emergency') && (
+        <LegendSection title="비상 신호" items={[
+          { color: 'bg-[#ff453a]', label: '7700 일반 비상 · 7600 통신 두절 · 7500 납치' },
+        ]} />
+      )}
+
+      {has('mil') && (
+        <LegendSection title="군용기" items={[
+          { color: 'bg-[#ff6b6b]', label: '군용기 (공개 ADS-B)' },
+        ]} />
+      )}
+
+      {has('satellites') && (
+        <LegendSection title="위성" items={[
+          { color: 'bg-cyan-400', label: '위성' },
+        ]} />
+      )}
+
+      {has('flights') && (
+        <LegendSection title="항공기" items={[
+          { color: 'bg-yellow-400', label: '항공기 (약 20분 전 위치)' },
+        ]} />
+      )}
+
+      {has('ships') && (
+        <LegendSection title="선박 (AIS)" items={[
+          { color: 'bg-[#4DA6FF]', label: '선박 — 선종 정보 없음' },
+          { color: 'bg-[#FF4500]', label: 'AIS 30분 이상 끊김' },
         ]} />
       )}
     </div>
@@ -47,7 +86,7 @@ export default memo(function Legend() {
 function LegendSection({ title, items }: { title: string; items: { color: string; label: string }[] }) {
   return (
     <div>
-      <div className="text-zinc-500 text-[10px] font-mono mb-0.5">{title}</div>
+      <div className="text-zinc-500 text-[10px] mb-0.5">{title}</div>
       {items.map((item) => (
         <div key={item.label} className="flex items-center gap-2 text-[10px] py-0.5">
           <div className={`w-2 h-2 rounded-sm ${item.color}`} />

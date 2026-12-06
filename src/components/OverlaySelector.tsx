@@ -2,6 +2,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { MenuIcon } from './MenuIcon';
 import { getCCTVCount } from '@/providers/CCTVProvider';
 
+// godMode·vehicles(가짜 감지 표시)는 삭제, 군용기는 데이터 레이어 'mil' 로 이동 (2026-12-06)
 const OVERLAYS = [
   { id: 'satellite', label: 'Satellite Photo', icon: '🛰' },
   { id: 'clouds', label: 'Weather/Cloud', icon: '🌧' },
@@ -17,9 +18,6 @@ const OVERLAYS = [
   { id: 'ports', label: 'Major Ports', icon: '⚓' },
   { id: 'currents', label: 'Ocean Currents', icon: '🌊' },
   { id: 'sunPos', label: 'Sun Position', icon: '☀' },
-  { id: 'godMode', label: 'God Mode', icon: '👁' },
-  { id: 'vehicles', label: 'Vehicle Detect', icon: '🚙' },
-  { id: 'adsb', label: 'Military Air', icon: '✈' },
   { id: 'weather', label: 'Weather', icon: '🌡' },
   { id: 'typhoon', label: 'Typhoons', icon: '🌀' },
   { id: 'volcano', label: 'Volcanoes', icon: '🌋' },

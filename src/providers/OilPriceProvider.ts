@@ -12,63 +12,19 @@ export interface CurrentOilPrice {
   wtiChange: number;
   lastUpdated: number;
   series: OilPriceData[]; // last 90 days
+  /** 데이터 출처 표기 (패널 배지) */
+  source: string;
+  /** 항상 false — 시뮬레이션 시세는 만들지 않는다 */
+  simulated: false;
 }
 
-const CACHE_KEY = 'geo-oil-cache-v1';
+// v1 캐시에는 예전 가짜 시세(fallback)가 들어 있을 수 있어 키를 바꿔 버린다
+const CACHE_KEY = 'geo-oil-cache-v2';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 interface CacheEntry {
   data: CurrentOilPrice;
   fetchedAt: number;
-}
-
-// Deterministic pseudo-random seeded by a number (LCG).
-// Ensures the fallback series is stable within a calendar day.
-function seededRandom(seed: number): () => number {
-  let s = seed;
-  return () => {
-    s = (s * 1664525 + 1013904223) & 0xffffffff;
-    return (s >>> 0) / 0xffffffff;
-  };
-}
-
-function generateFallbackData(): CurrentOilPrice {
-  // Seed with current UTC date (YYYYMMDD) — refreshes daily, stable intraday.
-  const today = new Date();
-  const seed =
-    today.getUTCFullYear() * 10000 +
-    (today.getUTCMonth() + 1) * 100 +
-    today.getUTCDate();
-  const rand = seededRandom(seed);
-
-  const series: OilPriceData[] = [];
-  let brent = 82;
-  let wti = 77;
-
-  for (let i = 89; i >= 0; i--) {
-    const date = new Date(Date.now() - i * 86400000);
-    brent += (rand() - 0.5) * 2;
-    wti += (rand() - 0.5) * 2;
-    brent = Math.max(65, Math.min(100, brent));
-    wti = Math.max(60, Math.min(95, wti));
-    series.push({
-      date: date.toISOString().slice(0, 10),
-      brent: Math.round(brent * 100) / 100,
-      wti: Math.round(wti * 100) / 100,
-      timestamp: date.getTime(),
-    });
-  }
-
-  const last = series[series.length - 1];
-  const prev = series[series.length - 2];
-  return {
-    brent: last.brent,
-    wti: last.wti,
-    brentChange: Math.round(((last.brent - prev.brent) / prev.brent) * 10000) / 100,
-    wtiChange: Math.round(((last.wti - prev.wti) / prev.wti) * 10000) / 100,
-    lastUpdated: Date.now(),
-    series,
-  };
 }
 
 function readCache(): CurrentOilPrice | null {
@@ -149,7 +105,8 @@ function mergeToSeries(
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
-export async function fetchOilPrices(): Promise<CurrentOilPrice> {
+/** 시세를 못 받으면 null (가짜 시세 금지 — 패널은 '데이터 없음' 상태) */
+export async function fetchOilPrices(): Promise<CurrentOilPrice | null> {
   // 1. Cache hit
   const cached = readCache();
   if (cached) return cached;
@@ -176,26 +133,16 @@ export async function fetchOilPrices(): Promise<CurrentOilPrice> {
         wtiChange: Math.round(((last.wti - prev.wti) / prev.wti) * 10000) / 100,
         lastUpdated: Date.now(),
         series,
+        source: 'Alpha Vantage',
+        simulated: false,
       };
 
       writeCache(result);
       return result;
     } catch (err) {
-      console.warn('[OilPriceProvider] Alpha Vantage fetch failed, using fallback:', err);
+      console.warn('[OilPriceProvider] Alpha Vantage fetch failed:', err);
     }
   }
 
-  // 3. Deterministic fallback (cached for 1 hour so we retry periodically)
-  const fallback = generateFallbackData();
-  try {
-    const entry: CacheEntry = {
-      data: fallback,
-      // Set fetchedAt such that the cache expires in 1 hour (not 6)
-      fetchedAt: Date.now() - CACHE_TTL_MS + 60 * 60 * 1000,
-    };
-    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
-  } catch {
-    // ignore
-  }
-  return fallback;
+  return null;
 }

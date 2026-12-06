@@ -1,0 +1,54 @@
+import { ChevronUp, History } from 'lucide-react';
+import { useAppStore } from '@/store/useAppStore';
+import { useIntelStore } from '@/store/useIntelStore';
+import TopEventsPanel from './TopEventsPanel';
+
+/** 모바일(<768px) 전용 — 사건 목록을 아래쪽 시트로 */
+export default function MobileEventSheet() {
+  const open = useIntelStore((s) => s.mobileSheetOpen);
+  const setOpen = useIntelStore((s) => s.setMobileSheetOpen);
+  const events = useIntelStore((s) => s.events);
+  const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
+  const historyOpen = useIntelStore((s) => s.historyOpen);
+  const regionOpen = useAppStore((s) => !!s.areaBriefingTarget);
+  if (regionOpen || historyOpen) return null;
+
+  const top = events[0];
+  const critical = events.filter((e) => e.severity === 'critical').length;
+
+  return (
+    <div className="md:hidden fixed inset-x-0 bottom-0 z-50">
+      <div className={`mx-2 mb-2 rounded-2xl bg-zinc-900/92 backdrop-blur-md border border-white/10 shadow-2xl flex flex-col
+        ${open ? 'max-h-[70vh]' : ''}`}>
+        <span className="mx-auto mt-2 w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex items-center gap-2 px-4 py-3 text-left focus:outline-none"
+        >
+          <span className="flex-1 min-w-0">
+            <span className="block text-[13px] font-semibold text-zinc-50">
+              지금 중요한 사건 {events.length > 0 && `${events.length}건`}
+              {critical > 0 && <span className="ml-1.5 text-[#ff453a] font-normal text-[12px]">심각 {critical}</span>}
+            </span>
+            {!open && top && <span className="block text-[11.5px] text-zinc-400 truncate">1위 · {top.title}</span>}
+          </span>
+          <ChevronUp size={16} aria-hidden="true" className={`text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {open && (
+          <div className="overflow-y-auto px-4 pb-3 space-y-3">
+            <TopEventsPanel compact />
+            <button
+              type="button"
+              onClick={() => { setOpen(false); setHistoryOpen(true); }}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/[0.04] text-[12.5px] text-zinc-200"
+            >
+              <History size={14} aria-hidden="true" /> 지난 7일 사건 다시 보기 <span className="ml-auto text-zinc-500">›</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

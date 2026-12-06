@@ -11,7 +11,8 @@ export interface SelectedEntity {
     | 'satellite' | 'flight' | 'ship' | 'earthquake' | 'adsb'
     | 'chokepoint' | 'cable' | 'military_base' | 'nuclear_plant'
     | 'port' | 'current' | 'sun'
-    | 'pipeline' | 'refinery' | 'desalination';
+    | 'pipeline' | 'refinery' | 'desalination'
+    | 'gdacs' | 'outage' | 'gpsjam' | 'news' | 'mil' | 'emergency';
   name: string;
   details: Record<string, string | number>;
   url?: string;
@@ -46,6 +47,13 @@ interface AppState {
   setViewMode: (mode: 'google3d' | 'aerial' | 'label' | 'road') => void;
 
   toggleLayer: (layer: string) => void;
+  /** 지정 레이어들을 켠다 (이미 켜진 레이어는 그대로) */
+  activateLayers: (layers: string[]) => void;
+  /**
+   * 카메라를 대상 지점으로 옮기고(기본 고도 1,500 km) 관련 레이어를 켠다.
+   * 이벤트 카드·질문 답변에서 "지도에서 보기" 용.
+   */
+  flyToAndShow: (target: { lat: number; lng: number; altKm?: number }, layers?: string[]) => void;
   toggleOverlay: (overlay: string) => void;
   setActiveFilter: (filter: string | null) => void;
   toggleFilter: (filter: string) => void;
@@ -135,6 +143,25 @@ export const useAppStore = create<AppState>((set) => ({
         ? state.activeLayers.filter((l) => l !== layer)
         : [...state.activeLayers, layer],
     })),
+
+  activateLayers: (layers) =>
+    set((state) => {
+      const add = layers.filter((l) => !state.activeLayers.includes(l));
+      return add.length ? { activeLayers: [...state.activeLayers, ...add] } : {};
+    }),
+
+  flyToAndShow: (target, layers = []) =>
+    set((state) => {
+      const add = layers.filter((l) => !state.activeLayers.includes(l));
+      return {
+        cameraTarget: {
+          longitude: target.lng,
+          latitude: target.lat,
+          height: (target.altKm ?? 1500) * 1000,
+        },
+        ...(add.length ? { activeLayers: [...state.activeLayers, ...add] } : {}),
+      };
+    }),
 
   toggleOverlay: (overlay) =>
     set((state) => ({

@@ -4,12 +4,11 @@
 
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
 
-let _lastSimulated = false;
 let _lastError: string | null = null;
 let _lastLatency = 0;
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
+  return { simulated: false as const, error: _lastError, latency: _lastLatency, updatedAt: null as number | null, source: '공개 CCTV 목록' };
 }
 
 export interface CCTVData {
@@ -608,7 +607,7 @@ export function subscribeAllCCTVs(fn: () => void) {
 
 /** Returns just the static list (backwards compat) */
 export function fetchCCTVs(): CCTVData[] {
-  _lastSimulated = false; _lastError = null; _lastLatency = 0;
+  _lastError = null; _lastLatency = 0;
   return _allCCTVsSnapshot;
 }
 
