@@ -64,7 +64,7 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
           <div className="flex-1 min-w-0">
             <p className="text-[12.5px] leading-[1.35] text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
             <div className="flex items-center gap-1 min-w-0">
-              <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400">
+              <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400 [word-break:keep-all]">
                 {KIND_META[ev.kind]?.label ?? ev.kind} ·{' '}
                 {stale
                   ? <span className="text-zinc-400" title="진행 중인 상황 — 원본 자료가 주기적으로 늦게 공개됩니다">{stale}</span>
