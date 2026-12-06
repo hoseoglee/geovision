@@ -538,8 +538,11 @@ export default function Globe() {
           return;
         }
       }
-      // 아무것도 못 맞혔으면 근처 CCTV
-      if (!Cesium.defined(picked)) {
+      // 의미 있는 대상(엔티티·위성/항공/선박 빌보드)을 맞힌 게 아니면 근처 CCTV — 3D 실사 지형·라벨을 맞혀도 해당
+      const meaningful = Cesium.defined(picked) && (
+        picked.id instanceof Cesium.Entity || (picked.primitive && billboardDataMap.current.has(picked.primitive))
+      );
+      if (!meaningful) {
         const near = nearestCctv(click.position);
         if (near) { setSelectedCCTV(near); return; }
       }
