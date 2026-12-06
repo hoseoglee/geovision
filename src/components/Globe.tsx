@@ -48,6 +48,7 @@ import { behavioralProfiler } from '@/behavioral';
 import { useDarkVesselStore, CHOKEPOINT_GATES } from '@/store/useDarkVesselStore';
 import { useInfoWarfareGlobe } from '@/hooks/useInfoWarfareGlobe';
 import { useIntelLayersGlobe, getIntelPick, nearestIntel, type OcclusionColl } from '@/hooks/useIntelLayersGlobe';
+import { useIntelStore, ALT_BY_KIND } from '@/store/useIntelStore';
 
 const FILTER_SHADERS: Record<string, string> = {
   crt: crtShader,
@@ -177,6 +178,8 @@ export default function Globe() {
   // Sensor coverage footprint
   const sensorCoverageEntitiesRef = useRef<Cesium.Entity[]>([]);
   const satDataRef = useRef<SatelliteData[]>([]);
+  /** 사용자가 직접 지구를 움직였는지 — 첫 화면 자동 이동을 건너뛰는 기준 */
+  const userMovedCameraRef = useRef(false);
   const [satDataVersion, setSatDataVersion] = useState(0);
 
   const activeFilters = useAppStore((s) => s.activeFilters);
@@ -296,9 +299,11 @@ export default function Globe() {
     // 성능: scene.pick 은 화면을 한 번 더 그리는 무거운 연산 → 드래그 중엔 하지 않고 60ms 에 한 번만
     let dragging = false;
     let lastPickMs = 0;
-    const onDown = () => { dragging = true; };
+    const onDown = () => { dragging = true; userMovedCameraRef.current = true; };
     const onUp = () => { dragging = false; };
+    const onWheel = () => { userMovedCameraRef.current = true; };
     viewer.scene.canvas.addEventListener('pointerdown', onDown);
+    viewer.scene.canvas.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('pointerup', onUp);
     handler.setInputAction((movement: { endPosition: Cesium.Cartesian2 }) => {
       const nowPick = performance.now();
@@ -890,6 +895,8 @@ export default function Globe() {
       };
       const walk = (coll: any) => {
         if (!coll || coll.isDestroyed?.() || coll.show === false) return;
+        // 인텔 라벨은 useIntelLayersGlobe 의 라벨 정리가 지평선까지 판단해 배치한다 — 여기서 show 를 바꾸면 서로 덮어쓴다
+        if (coll.__declutter) return;
         if (coll instanceof Cesium.BillboardCollection || coll instanceof Cesium.PointPrimitiveCollection
           || coll instanceof Cesium.LabelCollection) {
           const n = coll.length;
@@ -929,6 +936,7 @@ export default function Globe() {
       for (const e of hoverTrailRef.current) viewer.entities.remove(e);
       hoverTrailRef.current = [];
       viewer.scene.canvas.removeEventListener('pointerdown', onDown);
+      viewer.scene.canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointerup', onUp);
       handler.destroy();
       if (!viewer.isDestroyed()) viewer.destroy();
@@ -996,6 +1004,24 @@ export default function Globe() {
   useInfoWarfareGlobe(viewerRef);
   // 재난 경보·인터넷 차단·GPS 교란·보도 급증·비상 신호 레이어
   useIntelLayersGlobe(viewerRef, intelOcclusionRef);
+
+  // 첫 화면: 빈 지구 전체 대신 지금 1위 사건 지역을 보여 준다. 사건 목록이 처음 들어왔을 때 한 번만,
+  // 그 사이 사용자가 지구를 움직였거나 다른 곳으로 이동을 요청했으면 그 의도를 존중해 건너뛴다.
+  const topEvent = useIntelStore((s) => s.events[0]);
+  const initialFlyDoneRef = useRef(false);
+  useEffect(() => {
+    if (initialFlyDoneRef.current || !topEvent) return;
+    initialFlyDoneRef.current = true;
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || userMovedCameraRef.current || useAppStore.getState().cameraTarget) return;
+    // 사건 주변 맥락이 보이도록 종류별 기본 높이보다 넓게(최소 3,000km)
+    const altKm = Math.max(ALT_BY_KIND[topEvent.kind] ?? 1500, 3000);
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(topEvent.lng, topEvent.lat, altKm * 1000),
+      duration: 2.5,
+    });
+    useIntelStore.getState().setSelectedEventId(topEvent.id);
+  }, [topEvent]);
   // 위성 데이터 — PointPrimitiveCollection (Entity 대신, 성능 10배↑)
   useEffect(() => {
     const viewer = viewerRef.current;

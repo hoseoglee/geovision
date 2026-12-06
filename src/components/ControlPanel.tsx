@@ -197,7 +197,9 @@ export default function ControlPanel() {
 
   return (
     <div className="fixed top-0 left-0 h-full z-50 hidden md:flex">
+      {/* data-map-occluder: 지도 라벨 정리가 이 패널 오른쪽 끝까지는 라벨을 두지 않는다 */}
       <div
+        data-map-occluder="left"
         className={`h-full bg-zinc-900/85 backdrop-blur-md border-r border-white/10
           transition-all duration-300 overflow-hidden flex flex-col
           ${collapsed ? 'w-0 opacity-0' : 'w-80 opacity-100'}`}

@@ -46,6 +46,21 @@ export function timeAgo(ts: number | null | undefined): string {
   return `${Math.floor(s / 86400)}일 전`;
 }
 
+/** 상태형 사건 중 자료가 늦게 나오는 종류 — 날짜 옆에 이유를 붙여 "오래된 정보"로 오해하지 않게 */
+const DATA_LAG_NOTE: Partial<Record<EventKind, string>> = {
+  chokepoint: 'IMF 주간 집계',
+  food: 'FEWS NET 분석',
+};
+const STALE_MS = 3 * 86_400_000;
+
+/** 진행 중인데 자료가 3일 이상 묵었으면 "11월 29일 자료(IMF 주간 집계)", 아니면 null */
+export function staleDataLabel(ev: Pick<IntelEvent, 'kind' | 'time' | 'ongoing'>): string | null {
+  if (!ev.ongoing || !ev.time || Date.now() - ev.time < STALE_MS) return null;
+  const d = new Date(ev.time);
+  const note = DATA_LAG_NOTE[ev.kind];
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 자료${note ? `(${note})` : ''}`;
+}
+
 export function clock(ts: number | null | undefined): string {
   if (!ts) return '';
   return new Date(ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
