@@ -83,6 +83,9 @@ export default memo(function Legend() {
       {has('bgp') && (
         <LegendSection title="인터넷 경로" items={[{ color: 'bg-[#d4d4d8]', label: 'BGP 하이재킹·누출·트래픽 급감' }]} />
       )}
+      {has('sanctionedShips') && (
+        <LegendSection title="제재 선박" items={[{ color: 'border-2 border-[#ff453a] bg-transparent', label: '제재 목록과 IMO·MMSI 가 맞는 배(빨간 링)' }]} />
+      )}
       {has('fx') && (
         <LegendSection title="통화 약세" items={[{ color: 'bg-[#e5e5ea]', label: '달러 대비 급락 통화' }]} />
       )}

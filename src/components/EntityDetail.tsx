@@ -38,6 +38,7 @@ const TYPE_LABELS: Record<string, string> = {
   kralert: '재난문자 (국민재난안전포털)',
   krwarn: '기상특보 (기상청)',
   krquake: '국내 지진 (기상청)',
+  sanctionedShip: '제재 선박 (OpenSanctions·OFAC)',
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -72,6 +73,7 @@ const TYPE_COLORS: Record<string, string> = {
   kralert: 'text-red-400',
   krwarn: 'text-orange-300',
   krquake: 'text-red-300',
+  sanctionedShip: 'text-red-400',
 };
 
 const TYPE_BORDER: Record<string, string> = {
@@ -106,6 +108,7 @@ const TYPE_BORDER: Record<string, string> = {
   kralert: 'border-red-500/50',
   krwarn: 'border-orange-500/40',
   krquake: 'border-red-500/40',
+  sanctionedShip: 'border-red-500/60',
 };
 
 const LINK_LABELS: Record<string, string> = {
@@ -131,6 +134,7 @@ const LINK_LABELS: Record<string, string> = {
   kralert: '재난문자 원문 열기',
   krwarn: '기상청 특보 보기',
   krquake: '기상청 진도 정보 열기',
+  sanctionedShip: '제재 목록 원문 열기',
   mil: 'adsb.lol 에서 추적',
   emergency: 'adsb.lol 에서 추적',
 };

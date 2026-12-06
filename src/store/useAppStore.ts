@@ -14,7 +14,8 @@ export interface SelectedEntity {
     | 'pipeline' | 'refinery' | 'desalination'
     | 'gdacs' | 'outage' | 'gpsjam' | 'news' | 'mil' | 'emergency'
     | 'chokepointFlow' | 'conflict' | 'airspace' | 'grid' | 'outbreak' | 'food' | 'bgp' | 'tsunami' | 'airraid' | 'fx'
-    | 'kralert' | 'krwarn' | 'krquake';
+    | 'kralert' | 'krwarn' | 'krquake'
+    | 'sanctionedShip';
   name: string;
   details: Record<string, string | number>;
   url?: string;

@@ -144,7 +144,12 @@ async function pollFlights() {
   setFeed('flights', items, { backoffUntil: 0, dataTime: (j.time || 0) * 1000 });
 }
 
-// ── 2/3. mil · emergency — adsb.lol ──
+// ── 2/3. mil · emergency — adsb.fi 우선, adsb.lol 예비 ──
+// adsb.lol 은 IP당 하루 500회 한도인데 두 피드만으로 하루 2,880회라 상시 429 였다(2026-12-07 실측) — adsb.fi(초당 1회 제한, 일 한도 없음)를 1순위로
+async function fetchAdsb(pathPart) {
+  try { return await fetchJson(`https://opendata.adsb.fi/api${pathPart}`); }
+  catch (e) { return await fetchJson(`https://api.adsb.lol${pathPart}`); }
+}
 function adsbItem(a) {
   if (!validLatLng(a.lat, a.lon)) return null;
   const ft = a.alt_baro === 'ground' ? 0 : (isNum(a.alt_geom) ? a.alt_geom : a.alt_baro);
@@ -154,18 +159,18 @@ function adsbItem(a) {
     squawk: a.squawk || null,
   };
 }
-defFeed('mil', 'api.adsb.lol/v2/mil', 120);
+defFeed('mil', 'opendata.adsb.fi/v2/mil', 120);
 async function pollMil() {
-  const j = await fetchJson('https://api.adsb.lol/v2/mil');
+  const j = await fetchAdsb('/v2/mil');
   setFeed('mil', (j.ac || []).map(adsbItem).filter(Boolean));
 }
-defFeed('emergency', 'api.adsb.lol/v2/sqk', 120);
+defFeed('emergency', 'opendata.adsb.fi/v2/sqk', 120);
 const SQK_MEANING = { '7500': 'hijack', '7600': 'radio failure', '7700': 'general emergency' };
 async function pollEmergency() {
   const out = new Map(); const errs = [];
   for (const sq of ['7700', '7600', '7500']) {
     try {
-      const j = await fetchJson(`https://api.adsb.lol/v2/sqk/${sq}`);
+      const j = await fetchAdsb(`/v2/sqk/${sq}`);
       for (const a of j.ac || []) {
         const it = adsbItem(a); if (!it) continue;
         it.squawk = it.squawk || sq; it.meaning = SQK_MEANING[it.squawk] || a.emergency || null;
@@ -182,6 +187,8 @@ async function pollEmergency() {
 // ── 4. ships — aisstream WebSocket 상시 수집(MMSI 별 최신, 60분 지난 것 제거) ──
 defFeed('ships', 'stream.aisstream.io', 30);
 const ships = new Map();
+// AIS 정적 정보(MMSI → IMO·이름·호출부호) — 제재 선박 IMO 일치용(feeds-more.mjs 가 저장·활용)
+export const shipStatic = new Map();
 for (const s of feeds.ships.items) if (Date.now() - s.t < HOUR) ships.set(s.mmsi, s);
 const ais = { connected: false, lastMsgAt: 0, msgs: 0, reconnects: 0 };
 function startAis() {
@@ -194,13 +201,18 @@ function startAis() {
     ws.binaryType = 'arraybuffer';
     const opened = Date.now();
     ws.onopen = () => {
-      ws.send(JSON.stringify({ APIKey: key, BoundingBoxes: [[[-90, -180], [90, 180]]], FilterMessageTypes: ['PositionReport'] }));
+      ws.send(JSON.stringify({ APIKey: key, BoundingBoxes: [[[-90, -180], [90, 180]]], FilterMessageTypes: ['PositionReport', 'ShipStaticData'] }));
       ais.connected = true; log('ais connected');
     };
     ws.onmessage = (ev) => {
       let t = ev.data; if (typeof t !== 'string') t = Buffer.from(t).toString('utf8');
       let m; try { m = JSON.parse(t); } catch { return; }
       if (m.error) { feeds.ships.error = `aisstream: ${m.error}`; return; }
+      if (m.MessageType === 'ShipStaticData') {
+        const sd = m.Message?.ShipStaticData || {}; const id = m.MetaData?.MMSI ?? sd.UserID;
+        if (id) shipStatic.set(id, { imo: sd.ImoNumber || 0, name: String(sd.Name || '').trim(), callsign: String(sd.CallSign || '').trim(), type: sd.Type ?? null, t: Date.now() });
+        ais.lastMsgAt = Date.now(); return;
+      }
       const md = m.MetaData || {}, p = m.Message?.PositionReport || {};
       const lat = p.Latitude ?? md.latitude, lng = p.Longitude ?? md.longitude;
       const mmsi = md.MMSI ?? p.UserID;
