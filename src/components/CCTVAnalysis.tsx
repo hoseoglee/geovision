@@ -59,7 +59,7 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
         });
 
         if (!res.ok) {
-          // API not available (dev mode without Vercel), use client-side simulation
+          // API 서버(server/server.mjs) 없이 vite dev 로 띄운 경우 — 클라이언트 시뮬레이션
           setResult({
             analysis: `[SIMULATED] ${cctv.name}: Moderate crowd activity observed. Traffic flow is normal. Weather appears clear with good visibility. No unusual incidents detected.`,
             crowdDensity: 'medium',
