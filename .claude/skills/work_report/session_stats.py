@@ -4,7 +4,10 @@
 Usage:
     python3 session_stats.py [session_id]
 
-session_id를 생략하면 ~/.claude/history.jsonl에서 가장 최근 세션을 자동 감지한다.
+session_id 생략 시 탐지 순서:
+  1. CLAUDE_CODE_SESSION_ID 환경변수 (authoritative — 추측 없음)
+  2. ~/.claude/history.jsonl 최근 항목 중 배치 워커 cwd 를 제외한 것
+
 출력: JSON 형식 (duration_min, input_tokens, output_tokens, cache_creation, cache_read, total_tokens)
 """
 import json
@@ -15,17 +18,40 @@ from pathlib import Path
 
 CLAUDE_HOME = Path(os.environ.get("CLAUDE_HOME", Path.home() / ".claude"))
 
+# 배치 LLM 워커의 cwd — 이 project 의 세션은 "내 세션"이 아니다.
+# 2026-07-15: history.jsonl 마지막 줄을 그대로 집던 탓에 배치 워커 세션(17215cd2)을
+# 내 세션으로 오인해 work_report 의 tokens 필드에 엉뚱한 값이 들어갔다.
+# 워커는 하루 1,000건 이상 돌아 마지막 줄을 점유할 확률이 매우 높다.
+WORKER_PROJECTS = (
+    os.environ.get("BGWORKER_CWD") or str(Path.home() / ".hermes-llm-cwd"),
+)
+
 
 def get_latest_session_id():
+    # 1순위 — Claude Code 가 주입하는 환경변수. 가장 정확하고 경합이 없다.
+    env_sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if env_sid:
+        return env_sid
+
+    # 2순위 — history.jsonl 역순 스캔. 배치 워커 cwd 의 항목은 건너뛴다.
     history = CLAUDE_HOME / "history.jsonl"
     if not history.exists():
         return None
-    last_line = None
-    with open(history, encoding="utf-8") as f:
-        for line in f:
-            last_line = line
-    if last_line:
-        return json.loads(last_line.strip()).get("sessionId")
+    try:
+        with open(history, encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            d = json.loads(line.strip())
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if d.get("project") in WORKER_PROJECTS:
+            continue
+        sid = d.get("sessionId")
+        if sid:
+            return sid
     return None
 
 

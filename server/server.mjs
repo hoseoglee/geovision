@@ -79,7 +79,8 @@ async function analyzeCctv(req, res) {
     if (buf.length > 6_000_000) return json(res, 413, { error: 'image too large' });
     const text = await llm({
       system: 'You are a CCTV surveillance analyst. Analyze the image concisely.',
-      prompt: `Analyze this CCTV feed from ${cameraName} at ${location}. Report: 1) crowd density (low/medium/high), 2) traffic level, 3) weather conditions visible, 4) any notable observations. Keep it under 100 words.`,
+      prompt: `Analyze this CCTV feed from ${cameraName} at ${location}. Answer in English, under 100 words, using exactly these four lines:\n` +
+        `Crowd density: <low|medium|high>\nTraffic: <light|normal|moderate|heavy|congested>\nWeather: <clear|sunny|partly cloudy|cloudy|overcast|rainy|foggy|snowy>\nNotes: <one or two sentences>`,
       images: [buf.toString('base64')],
     });
     const pick = (re) => text.match(re)?.[1]?.toLowerCase() ?? 'unknown';

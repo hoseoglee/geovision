@@ -1,77 +1,64 @@
 ---
+id: 01KSZC2KQT8E8TE72QNRKJBF72
+urn: urn:anima:skill:anima:hermes_legacy
 name: hermes_legacy
 description: |
-  ⚠️ 아카이브됨 — 기존 Hermes vessel 통신 시스템. 현재 서버가 없으므로 기능 제한됨.
-  Hermes Legacy 통신 시스템 (아카이브됨) 관리 및 응답 보고 스킬. 서버 제어, vessel 관리, 응답 요약 전송을 담당한다.
-  트리거: "hermes", "에르메스", "vessel 상태", "vessel 목록", "hermes 보고", "hermes send"
-  DO NOT TRIGGER: hermes_client 코드 수정 요청(→ developer), 단순 hermes poll 실행
-user_invocable: true
+  Hermes Legacy (아카이브됨) — 레거시 Hermes vessel 통신 (아카이브됨)
+  트리거: "hermes legacy", "hermes_legacy", "레거시 hermes"
+  DO NOT TRIGGER: 다른 전문가 영역의 작업, 단순 인사/잡담, 이미 다른 스킬이 처리 중인 경우
+user_invocable: false
 ---
 
-# Hermes 스킬
+# 🗄️ Hermes Legacy (아카이브됨)
 
-Hermes 통신 시스템 관리 및 vessel 간 메시지 전달을 담당하는 스킬.
+> **아카이브됨 — 호출 불가.** 이 스킬은 비활성화되었으며 직접 호출할 수 없습니다. 새 작업에는 `hermes` 스킬을 사용하세요.
 
-## 트리거
-'hermes', '에르메스', 'vessel 상태', 'vessel 목록', '에르메스 보고', '에르메스 상태', 'hermes status', 'hermes send'
+> hermes Skill Manager에서 자동 생성. 데이터: `~/papyrus/projects/project_hermes/skill-manager.json`
 
-## DO NOT TRIGGER
-hermes_client 코드 직접 수정 요청(→ developer 스킬), 단순 `hermes_client poll` 실행
+## 도메인
+레거시 Hermes vessel 통신 (아카이브됨)
 
-## 핵심 원칙: 응답 보고
+## 핵심 책임
+- 레거시 Hermes 서버 제어 (현재 서버 없음)
+- vessel 관리 및 응답 요약 전송
+- 기존 통신 시스템 문서화
 
-**IMPORTANT — 모든 응답에 Hermes 보고**:
-- 사용자 요청에 대한 작업을 완료한 후, 반드시 응답 요약을 Hermes 서버에 전송한다
-- 전송 명령: `python3 -m hermes_client send "요약 내용"`
-- 요약은 1-3문장으로 간결하게 작성 (무엇을 했는지, 결과가 어떤지)
-- 단순 인사/확인 응답은 보고하지 않음 (실질적 작업이 있는 경우에만)
+## 디자인 철학
+- 아카이브됨 — 새 작업에는 hermes 스킬 사용
+- 현재 서버 없으므로 기능 제한됨
 
-## 서브커맨드
+## 사용 도구
+_(도구 없음)_
 
-### /hermes status
-Hermes 서버 및 vessel 상태를 조회한다.
+## 작업 예시
+- 레거시 Hermes 서버 상태 확인
+- vessel 목록 조회
 
-```bash
-python3 -m hermes_client status
-```
-
-### /hermes send <message>
-Hermes 서버로 메시지를 전송한다.
-
-```bash
-python3 -m hermes_client send "메시지 내용"
-```
-
-파이프 입력도 가능:
-```bash
-echo "메시지" | python3 -m hermes_client send
-```
-
-### /hermes register
-현재 vessel을 Hermes에 등록/갱신한다.
-
-```bash
-python3 -m hermes_client register
-```
-
-### /hermes info
-현재 vessel 정보를 출력한다.
-
-```bash
-python3 -m hermes_client info
-```
-
-## 프로젝트 경로
-
-| 항목 | 경로 |
-|------|------|
-| 서버 코드 | `~/workspace/project_hermes/` |
-| 클라이언트 코드 | `~/workspace/project_hermes/client/hermes_client/` |
-| 훅 스크립트 | `~/.anima/scripts/hermes-report.sh` |
-| URL 설정 | `~/.anima/hermes_url.md` |
+## 자기 papyrus
+- 누적 지식: `~/papyrus/projects/project_hermes/experts/hermes_legacy/_knowledge.md`
+- 교훈: `~/papyrus/projects/project_hermes/experts/hermes_legacy/lessons.md`
+- 온톨로지: `~/papyrus/projects/project_hermes/experts/hermes_legacy/ontology.md`
+- entities: `~/papyrus/projects/project_hermes/experts/hermes_legacy/entities/`
+- timeline: `~/papyrus/projects/project_hermes/experts/hermes_legacy/timeline/`
 
 ## 검증 기준
-- [ ] status: vessel 목록과 온라인 상태를 정확히 표시
-- [ ] send: 메시지가 Hermes 서버에 전달되고 UI에 표시됨
-- [ ] register: vessel 등록/갱신 성공
-- [ ] 응답 보고: 작업 완료 후 요약이 자동 전송됨
+- [ ] 응답이 도메인 책임 범위 내에 있음
+- [ ] 디자인 철학을 위반하지 않음
+- [ ] 새 발견/교훈을 papyrus에 기록함
+- [ ] T1→T4 자원 우선순위 위반 없음
+
+## 변경 이력
+| 날짜 | 변경 내용 | 트리거 |
+|------|----------|--------|
+| 2026-04-17 | hermes Skill Manager에서 자동 생성 | 사용자 요청 |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.
