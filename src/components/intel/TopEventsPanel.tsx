@@ -5,6 +5,7 @@ import {
   KindIcon, KIND_META, SEVERITY_META, timeAgo, staleDataLabel, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
 } from './common';
 import SatCompareButton from './SatCompareButton';
+import { MarketImpact, MarketStrip } from '@/components/MarketImpact';
 
 const POLL_MS = 2 * 60 * 1000;
 
@@ -99,6 +100,7 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
                 교차 확인: {ev.confirmedBy.map((c) => c.title).join(', ')}
               </p>
             </div>
+            {ev.kind === 'chokepoint' && <MarketImpact />}
             <NearbyCctvButtons lat={ev.lat} lng={ev.lng} />
             <SatCompareButton target={{ lat: ev.lat, lng: ev.lng, label: ev.title, kind: ev.kind, eventTime: ev.time }} />
           </div>
@@ -211,6 +213,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
           )}
         </>
       )}
+      {!compact && <MarketStrip />}
     </section>
   );
 }

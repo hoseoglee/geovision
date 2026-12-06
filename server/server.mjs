@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { startFeeds, feeds, feedResponse, feedStatus } from './feeds.mjs';
 import { startExtraFeeds, EXTRA_FEEDS } from './feeds-extra.mjs';
+import { startKrFeeds, KR_FEEDS, krHlsProxy } from './feeds-kr.mjs';
 import { startIntel, topEvents, region, ask, historyEvents, historyCells } from './intel.mjs';
 import { imageryCompare, imageryImage } from './imagery.mjs';
 
@@ -39,7 +40,7 @@ function json(res, status, body, extra = {}) {
 }
 
 // ── /api/feeds/* — 수집기 최신 스냅샷. 전체 응답(bbox 없음)은 피드 버전별로 직렬화 결과를 캐시 ──
-const FEED_NAMES = ['flights', 'mil', 'emergency', 'ships', 'tle', 'quakes', 'gdacs', 'outages', 'gpsjam', 'news', ...EXTRA_FEEDS];
+const FEED_NAMES = ['flights', 'mil', 'emergency', 'ships', 'tle', 'quakes', 'gdacs', 'outages', 'gpsjam', 'news', ...EXTRA_FEEDS, ...KR_FEEDS];
 const feedCache = new Map(); // name → {version, raw}
 function feedRoute(req, res, url, name) {
   const bbox = url.searchParams.get('bbox');
@@ -255,6 +256,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/cctv/status') return await cctvStatus(req, res);
     if (p === '/api/imagery/compare') { const [st, body] = await imageryCompare(url); return json(res, st, body, { 'Cache-Control': 'no-cache' }); }
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
+    if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);
     if (p.startsWith('/api/feeds/') || p.startsWith('/api/events/') || p.startsWith('/api/history/') || p === '/api/region' || p === '/api/ask') {
       const r = await apiIntel(req, res, url, p); if (r !== undefined || res.headersSent) return;
     }
@@ -269,4 +271,4 @@ server.listen(PORT, () => console.log(`[geovision] :${PORT}${BASE}/ dist=${DIST}
 // 수집기·인텔 루프 — 업스트림 오류로 프로세스가 죽지 않도록 전역 안전망
 process.on('unhandledRejection', (e) => console.error('[geovision] unhandledRejection', e?.message || e));
 process.on('uncaughtException', (e) => console.error('[geovision] uncaughtException', e?.stack || e));
-if (process.env.FEEDS_DISABLED !== '1') { startFeeds(); startExtraFeeds(); startIntel(); }
+if (process.env.FEEDS_DISABLED !== '1') { startFeeds(); startExtraFeeds(); startKrFeeds(); startIntel(); }

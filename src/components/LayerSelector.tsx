@@ -6,7 +6,8 @@ import { MenuIcon } from './MenuIcon';
 
 // 아이콘은 MenuIcon(단색 선 아이콘, 글자색 상속)으로 통일 — 이모지 아이콘 사용 안 함
 // 이름에는 무엇인지만, 출처는 오른쪽 작은 회색 글자로 — 괄호 출처가 이름을 잘라 먹지 않게
-type LayerDef = { id: string; label: string; source?: string; hint: string };
+// overlay: 레이어가 아니라 기존 오버레이(예: CCTV)를 켜고 끄는 항목 — 국내 CCTV 는 CCTV 오버레이에 합쳐 보여 준다
+type LayerDef = { id: string; label: string; source?: string; hint: string; overlay?: string };
 const GROUPS: { title: string; layers: LayerDef[] }[] = [
   {
     title: '위기 신호',
@@ -32,6 +33,15 @@ const GROUPS: { title: string; layers: LayerDef[] }[] = [
       { id: 'outbreaks', label: '감염병 발생', source: 'WHO', hint: 'WHO 질병 발생 소식 최근 60일, 나라 중심에 표시' },
       { id: 'food', label: '식량 위기', source: 'FEWS NET', hint: 'IPC 3단계(위기) 이상 지역이 있는 나라 — 위기·비상·기근' },
       { id: 'fx', label: '통화 약세', source: '환율', hint: '달러 대비 하루 3% 또는 30일 10% 이상 하락(약세 조짐 포함)' },
+    ],
+  },
+  {
+    title: '한국',
+    layers: [
+      { id: 'kralert', label: '재난문자', source: '재난안전포털', hint: '최근 24시간 재난문자 — 위급·긴급재난은 크게, 안전안내는 작게. 송출 시군구 중심에 표시' },
+      { id: 'krwarn', label: '기상특보', source: '기상청', hint: '지금 발효 중인 육상·해상 특보 — 경보·주의보·예비특보' },
+      { id: 'krquake', label: '국내 지진', source: '기상청', hint: '최근 30일 국내 규모 2.0 이상 + 한반도 2,000km 안 국외 지진' },
+      { id: 'krcctv', label: '국내 CCTV', source: 'ITS', hint: '고속도로·국도 실시간 영상 — CCTV 레이어에 함께 표시됩니다', overlay: 'cctv' },
     ],
   },
   {
@@ -63,7 +73,7 @@ function keyHint(st: FeedStatusEntry | undefined): { text: string; info: string;
 }
 
 export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
-  const { activeLayers, toggleLayer } = useAppStore();
+  const { activeLayers, toggleLayer, activeOverlays, toggleOverlay } = useAppStore();
   const [status, setStatus] = useState<Record<string, FeedStatusEntry> | null>(null);
   // 터치 기기는 hover 가 없어 '키 대기' 설명을 눌러서 펼친다
   const [infoOpen, setInfoOpen] = useState<string | null>(null);
@@ -85,7 +95,7 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
         <div key={g.title} className="space-y-0.5">
           <div className="text-[11px] font-medium text-zinc-300 px-2 pt-1">{g.title}</div>
           {g.layers.map((layer) => {
-            const isActive = activeLayers.includes(layer.id);
+            const isActive = layer.overlay ? activeOverlays.includes(layer.overlay) : activeLayers.includes(layer.id);
             const count = dataCounts[layer.id];
             const hint = keyHint(status?.[LAYER_FEED[layer.id] ?? layer.id]);
             // 이미 켜져 있으면 끌 수는 있어야 하므로 꺼진 상태에서만 막는다
@@ -106,7 +116,7 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
                     checked={isActive}
                     disabled={locked}
                     aria-describedby={hint ? infoId : undefined}
-                    onChange={() => toggleLayer(layer.id)}
+                    onChange={() => (layer.overlay ? toggleOverlay(layer.overlay) : toggleLayer(layer.id))}
                     className="accent-zinc-100 w-3.5 h-3.5 disabled:opacity-40"
                   />
                   <span className="flex-1 min-w-0">
@@ -134,7 +144,7 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
                       {layer.source}
                     </span>
                   )}
-                  {isActive && (
+                  {isActive && !layer.overlay && (
                     <span className="shrink-0 text-xs tabular-nums text-zinc-500">
                       {count === undefined ? '…' : count === 0 ? '없음' : count.toLocaleString()}
                     </span>

@@ -21,7 +21,9 @@ export interface CCTVData {
   embedUrl: string; // iframe-embeddable URL (YouTube or Windy player)
   thumbnailUrl?: string; // Windy preview image
   type: 'traffic' | 'city' | 'port' | 'landmark' | 'webcam';
-  source: 'static' | 'youtube' | 'windy';
+  source: 'static' | 'youtube' | 'windy' | 'its';
+  /** HLS(m3u8) 실시간 영상 — 국내 ITS CCTV. 서버 프록시 경유 주소 */
+  hlsUrl?: string;
   heading?: number; // 카메라 방향 (0=North, 90=East, 180=South, 270=West)
   tilt?: number; // 카메라 틸트 (음수=하향, 양수=상향)
 }
@@ -575,8 +577,26 @@ function applyYtStatus(list: CCTVData[]): CCTVData[] {
 export function getYtStatusSummary() { return ytStatusSummary; }
 
 function rebuildSnapshot() {
-  _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams];
+  _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams, ...itsCams];
 }
+
+// ── 국내 ITS CCTV (서버 feed 'krcctv', ITS_KEY 필요) — 국도 영상 주소의 토큰이 만료되므로 20분마다 새로 받는다 ──
+let itsCams: CCTVData[] = [];
+async function loadItsCams() {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}api/feeds/krcctv`);
+    if (!res.ok) return;
+    const body = await res.json() as { items?: { id: string; name: string; road: string; lat: number; lng: number; streamUrl: string }[] };
+    itsCams = (body.items || []).map((c) => ({
+      id: c.id, name: c.name, city: c.road, country: 'KR', lat: c.lat, lng: c.lng, embedUrl: '',
+      hlsUrl: `${import.meta.env.BASE_URL}api/kr/hls?u=${encodeURIComponent(c.streamUrl)}`, type: 'traffic' as const, source: 'its' as const,
+    }));
+    rebuildSnapshot();
+    notifyListeners();
+  } catch { /* 키가 없거나 서버 오류면 국내 CCTV 없이 */ }
+}
+loadItsCams();
+setInterval(loadItsCams, 20 * 60_000);
 
 (async () => {
   try {

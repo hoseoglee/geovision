@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore, type KeyboardEvent } from 'react';
 import {
   Activity, CloudLightning, WifiOff, Satellite, Newspaper, Plane, Video, ChevronRight, ExternalLink,
   Merge, Bomb, Ban, Zap, Biohazard, Wheat, Network, Waves, BellRing, TrendingDown,
+  MessageSquareWarning, CloudAlert, AudioWaveform,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { getAllCCTVs, subscribeAllCCTVs, setSelectedCCTV, type CCTVData } from '@/providers/CCTVProvider';
@@ -24,6 +25,9 @@ export const KIND_META: Record<EventKind, { icon: LucideIcon; label: string }> =
   tsunami: { icon: Waves, label: '쓰나미' },
   airraid: { icon: BellRing, label: '공습경보' },
   fx: { icon: TrendingDown, label: '통화 약세' },
+  kralert: { icon: MessageSquareWarning, label: '재난문자' },
+  krwarn: { icon: CloudAlert, label: '기상특보' },
+  krquake: { icon: AudioWaveform, label: '국내 지진' },
 };
 
 export const SEVERITY_META: Record<Severity, { bar: string; text: string; label: string }> = {
