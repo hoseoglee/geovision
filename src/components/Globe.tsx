@@ -835,27 +835,17 @@ export default function Globe() {
     }
 
     // --- 지평선 오클루전 컬링: 지구 반대편(카메라 음영 반구) 아이콘 숨기기 ---
-    // 지구를 구체(반지름 = WGS84 적도 반지름)로 근사하여 카메라→아이템 광선이
-    // 지구와 교차하면 숨김 처리한다. 고도가 높은 위성도 정확히 처리된다.
-    const EARTH_R = Cesium.Ellipsoid.WGS84.maximumRadius; // ≈ 6378137 m
+    // 2026-12-06: 예전엔 지구를 적도 반지름의 '완전한 공'으로 근사 → 실제 지구(극 쪽 ~21km 납작)의
+    // 지표면 점(CCTV 고도 200m 등)이 공 안쪽으로 계산돼 앞면에 있어도 숨겨졌다(측정: CCTV 2,541개 중 1개만 표시).
+    // Cesium 의 타원체 가림 계산으로 교체.
     let lastOcclusionMs = 0;
     let lastOcclusionCam: Cesium.Cartesian3 | undefined;
+    // EllipsoidalOccluder 는 런타임에 export 되지만 타입 정의에서 빠져 있다
+    const occluder = new (Cesium as any).EllipsoidalOccluder(Cesium.Ellipsoid.WGS84, viewer.camera.position);
 
     const isHorizonVisible = (cam: Cesium.Cartesian3, item: Cesium.Cartesian3): boolean => {
-      const dx = item.x - cam.x, dy = item.y - cam.y, dz = item.z - cam.z;
-      const dist2 = dx*dx + dy*dy + dz*dz;
-      if (dist2 === 0) return true;
-      const dist = Math.sqrt(dist2);
-      const nx = dx/dist, ny = dy/dist, nz = dz/dist;
-      // 카메라→아이템 방향 광선과 지구 구체 교차 검사
-      // 방정식: |c + t*n|² = R²  →  t² + 2(c·n)t + (|c|² - R²) = 0
-      const cdot = cam.x*nx + cam.y*ny + cam.z*nz;
-      const cSq = cam.x*cam.x + cam.y*cam.y + cam.z*cam.z;
-      const discriminant = cdot*cdot - cSq + EARTH_R*EARTH_R;
-      if (discriminant < 0) return true; // 광선이 지구에 닿지 않음
-      const tHit = -cdot - Math.sqrt(discriminant);
-      if (tHit < 0) return true; // 교차점이 카메라 뒤 (카메라가 지구 안에 있을 때)
-      return tHit >= dist; // 아이템이 교차점보다 가까우면 가시
+      occluder.cameraPosition = cam;
+      return occluder.isPointVisible(item);
     };
 
     const applyHorizonOcclusion = () => {
