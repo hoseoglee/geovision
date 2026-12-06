@@ -54,6 +54,9 @@ html, body, #root {
   bottom: 64px !important;
 }
 
+.cesium-credit-expand-link { font-size: 0 !important; }
+.cesium-credit-expand-link::after { content: '데이터 출처'; font-size: 11px; }
+
 /* 스크롤바 스타일 */
 .scrollbar-thin::-webkit-scrollbar {
   width: 4px;

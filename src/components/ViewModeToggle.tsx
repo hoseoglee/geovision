@@ -3,10 +3,10 @@ import { useAppStore } from '@/store/useAppStore';
 type ViewMode = 'google3d' | 'aerial' | 'label' | 'road';
 
 const MODES: { id: ViewMode; label: string }[] = [
-  { id: 'google3d', label: 'GOOGLE 3D' },
-  { id: 'aerial', label: 'AERIAL' },
-  { id: 'label', label: 'LABEL' },
-  { id: 'road', label: 'ROAD' },
+  { id: 'google3d', label: '3D' },
+  { id: 'aerial', label: '위성' },
+  { id: 'label', label: '지명' },
+  { id: 'road', label: '도로' },
 ];
 
 export default function ViewModeToggle() {
@@ -15,7 +15,7 @@ export default function ViewModeToggle() {
 
   return (
     <div className="flex items-center gap-1 pointer-events-auto bg-zinc-900/70 border border-white/10 rounded-md p-1" role="group" aria-label="지도 보기 방식">
-      <span className="text-zinc-500 text-[9px] tracking-wider px-1">VIEW</span>
+      <span className="text-zinc-500 text-[9px] tracking-wider px-1">보기</span>
       {MODES.map(({ id, label }) => {
         const active = viewMode === id;
         return (
