@@ -25,6 +25,8 @@ const CORE_LAYERS: { id: string; label: string }[] = [
   { id: 'gdacs', label: '재난' },
   { id: 'outages', label: '인터넷 끊김' },
   { id: 'newsSpikes', label: '보도 급증' },
+  { id: 'chokepointFlow', label: '해협 통항' },
+  { id: 'outbreaks', label: '감염병' },
   { id: 'mil', label: '군용기' },
   { id: 'flights', label: '항공기' },
   { id: 'ships', label: '선박' },

@@ -46,3 +46,23 @@ export const GDACS_TYPE_KO: Record<string, string> = {
   EQ: '지진', TC: '열대성 저기압', FL: '홍수', VO: '화산', WF: '산불', DR: '가뭄',
 };
 export const GDACS_LEVEL_KO: Record<string, string> = { Red: '적색(심각)', Orange: '주황(주의)', Green: '녹색(경미)' };
+
+/**
+ * 추가 피드 10종 (2026-12-06) — 서버가 공통 모양으로 내려 준다: 한국어 제목·요약·표식 라벨·상세(details).
+ * 키가 없는 피드는 status='needs_key' + 빈 목록(가짜 데이터 없음).
+ */
+export interface ExtraFeedItem {
+  id: string; kind: string; lat: number; lng: number;
+  title: string; summary?: string; time?: number; url?: string;
+  level?: 'critical' | 'warning' | 'info'; label?: string;
+  details?: Record<string, string | number>;
+}
+
+/** 레이어 id → 서버 feed 이름 (추가 피드) */
+export const EXTRA_LAYER_FEED: Record<string, string> = {
+  chokepointFlow: 'chokepoints', conflict: 'conflict', notam: 'notam', grid: 'grid', outbreaks: 'outbreaks',
+  food: 'food', bgp: 'bgp', tsunami: 'tsunami', airraid: 'airraid', fx: 'fx',
+};
+Object.assign(LAYER_FEED, EXTRA_LAYER_FEED);
+
+export const fetchExtraFeed = async (feed: string, ttlMs: number) => valid(await fetchFeed<ExtraFeedItem>(feed, { ttlMs }));

@@ -20,52 +20,65 @@ dns.setDefaultResultOrder('ipv4first');
 net.setDefaultAutoSelectFamily?.(false);
 
 const UA = 'GeoVision/1.0 (situational-awareness dashboard)';
-const MIN = 60_000, HOUR = 3_600_000;
-const log = (...a) => console.log(new Date().toISOString(), '[feeds]', ...a);
+export const MIN = 60_000, HOUR = 3_600_000;
+export const log = (...a) => console.log(new Date().toISOString(), '[feeds]', ...a);
 
 // ── 피드 레지스트리 ──
 export const feeds = {};
-function defFeed(name, source, intervalSec) {
+export function defFeed(name, source, intervalSec) {
   const f = { name, source, intervalSec, ok: false, updatedAt: 0, error: 'not fetched yet', items: [], version: 0, lastAttemptAt: 0 };
   try {
     const s = JSON.parse(fs.readFileSync(path.join(FEED_DIR, `${name}.json`), 'utf8'));
-    if (Array.isArray(s.items)) Object.assign(f, { items: s.items, updatedAt: s.updatedAt || 0, ok: !!s.ok, error: s.error, version: 1, lastAttemptAt: s.lastAttemptAt || s.updatedAt || 0, meta: s.meta });
+    if (Array.isArray(s.items)) Object.assign(f, { items: s.items, updatedAt: s.updatedAt || 0, ok: !!s.ok, error: s.error, version: 1, lastAttemptAt: s.lastAttemptAt || s.updatedAt || 0, meta: s.meta, status: s.status, message: s.message, parts: s.parts });
     if (!s.ok && !s.error) f.error = 'restored';
   } catch { /* 첫 실행 */ }
   feeds[name] = f;
   return f;
 }
-function persist(f) {
+export function persist(f) {
   const file = path.join(FEED_DIR, `${f.name}.json`);
-  const body = JSON.stringify({ updatedAt: f.updatedAt, source: f.source, ok: f.ok, error: f.error, lastAttemptAt: f.lastAttemptAt, meta: f.meta, items: f.items });
+  const body = JSON.stringify({ updatedAt: f.updatedAt, source: f.source, ok: f.ok, error: f.error, status: f.status, message: f.message, parts: f.parts, lastAttemptAt: f.lastAttemptAt, meta: f.meta, items: f.items });
   fs.promises.writeFile(file + '.tmp', body).then(() => fs.promises.rename(file + '.tmp', file)).catch((e) => log('persist', f.name, e.message));
 }
-function setFeed(name, items, meta) {
+// opts.status/message/parts: 여러 원천을 합치는 피드가 "일부 키 대기" 같은 상태를 함께 알리기 위함
+export function setFeed(name, items, meta, opts = {}) {
   const f = feeds[name];
-  Object.assign(f, { items, ok: true, error: undefined, updatedAt: Date.now(), lastAttemptAt: Date.now() });
+  Object.assign(f, { items, ok: true, error: undefined, updatedAt: Date.now(), lastAttemptAt: Date.now(), status: opts.status || 'ok', message: opts.message, parts: opts.parts });
   if (meta !== undefined) f.meta = meta;
   f.version++;
   persist(f);
 }
-function failFeed(name, err) {
+export function failFeed(name, err) {
   const f = feeds[name];
   const cause = err?.cause?.code || err?.cause?.errors?.[0]?.code || err?.cause?.message;
   f.ok = false; f.error = (String(err?.message || err) + (cause ? ` (${cause})` : '')).slice(0, 300); f.lastAttemptAt = Date.now();
+  f.status = 'error'; f.message = undefined;
   f.version++;
   persist(f);
   log(name, 'error:', f.error);
+}
+// 키가 없으면 항목 0개 + needs_key 상태로 둔다 — 자리표시 데이터는 절대 만들지 않는다
+export function needKey(name, vars) {
+  const f = feeds[name];
+  const message = `키 필요: ${vars.join(', ')}`;
+  Object.assign(f, { items: [], ok: false, status: 'needs_key', message, error: message, parts: undefined, lastAttemptAt: Date.now() });
+  f.version++;
+  persist(f);
 }
 export function feedResponse(name) {
   const f = feeds[name];
   const r = { updatedAt: f.updatedAt, source: f.source, ok: f.ok, items: f.items };
   if (f.error) r.error = f.error;
+  if (f.status) r.status = f.status;
+  if (f.message) r.message = f.message;
+  if (f.parts) r.parts = f.parts;
   return r;
 }
 
 // 도커 내장 DNS 가 가끔 EAI_AGAIN 을 내므로 연결 단계 오류는 3초 뒤 1회 재시도
-async function fetchRaw(url, { timeout = 30_000, headers = {} } = {}) {
+export async function fetchRaw(url, { timeout = 30_000, headers = {}, method, body } = {}) {
   for (let i = 0; ; i++) {
-    try { return await fetch(url, { headers: { 'User-Agent': UA, ...headers }, signal: AbortSignal.timeout(timeout) }); }
+    try { return await fetch(url, { method, body, headers: { 'User-Agent': UA, ...headers }, signal: AbortSignal.timeout(timeout) }); }
     catch (e) {
       const code = e?.cause?.code || e?.cause?.errors?.[0]?.code;
       if (i >= 1 || !['EAI_AGAIN', 'ENOTFOUND', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code)) throw e;
@@ -73,7 +86,7 @@ async function fetchRaw(url, { timeout = 30_000, headers = {} } = {}) {
     }
   }
 }
-async function fetchJson(url, opt) {
+export async function fetchJson(url, opt) {
   const r = await fetchRaw(url, opt);
   if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; }
   return r.json();
@@ -81,7 +94,7 @@ async function fetchJson(url, opt) {
 
 // 주기 실행기 — 재시작 직후에도 마지막 시도 시각 기준으로 다음 실행 시점을 잡아 업스트림을 두드리지 않는다.
 // fn 이 숫자(ms)를 반환하면 그만큼 뒤에 다시 실행(백오프·스케줄 조정용).
-function schedule(name, fn, intervalMs, initialDelayMs = 2000) {
+export function schedule(name, fn, intervalMs, initialDelayMs = 2000) {
   const f = feeds[name];
   const last = f?.lastAttemptAt || 0;
   const backoffUntil = f?.meta?.backoffUntil || 0;
@@ -502,8 +515,10 @@ async function writeMetrics() {
 export function feedStatus() {
   const out = {};
   for (const f of Object.values(feeds)) {
-    out[f.name] = { ok: f.ok, updatedAt: f.updatedAt, count: f.items.length, source: f.source, intervalSec: f.intervalSec };
+    out[f.name] = { ok: f.ok, updatedAt: f.updatedAt, count: f.items.length, source: f.source, intervalSec: f.intervalSec, status: f.status || (f.ok ? 'ok' : 'error') };
     if (f.error) out[f.name].error = f.error;
+    if (f.message) out[f.name].message = f.message;
+    if (f.parts) out[f.name].parts = f.parts;
   }
   return out;
 }

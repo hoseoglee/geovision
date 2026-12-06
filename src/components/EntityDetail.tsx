@@ -23,6 +23,16 @@ const TYPE_LABELS: Record<string, string> = {
   news: '보도 급증 (GDELT)',
   mil: '군용기',
   emergency: '비상 신호',
+  chokepointFlow: '해협 통항 (IMF PortWatch)',
+  conflict: '분쟁 사건',
+  airspace: '공역 제한',
+  grid: '전력망',
+  outbreak: '감염병 발생 (WHO)',
+  food: '식량 위기 (FEWS NET)',
+  bgp: '인터넷 경로 (Cloudflare)',
+  tsunami: '쓰나미 (NOAA)',
+  airraid: '우크라이나 경보',
+  fx: '통화 약세',
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -44,6 +54,16 @@ const TYPE_COLORS: Record<string, string> = {
   news: 'text-purple-300',
   mil: 'text-red-300',
   emergency: 'text-red-400',
+  chokepointFlow: 'text-cyan-300',
+  conflict: 'text-red-400',
+  airspace: 'text-yellow-300',
+  grid: 'text-amber-400',
+  outbreak: 'text-green-400',
+  food: 'text-amber-200',
+  bgp: 'text-purple-300',
+  tsunami: 'text-blue-400',
+  airraid: 'text-rose-400',
+  fx: 'text-zinc-200',
 };
 
 const TYPE_BORDER: Record<string, string> = {
@@ -65,6 +85,16 @@ const TYPE_BORDER: Record<string, string> = {
   news: 'border-purple-500/40',
   mil: 'border-red-500/40',
   emergency: 'border-red-500/60',
+  chokepointFlow: 'border-cyan-500/40',
+  conflict: 'border-red-500/40',
+  airspace: 'border-yellow-500/40',
+  grid: 'border-amber-500/40',
+  outbreak: 'border-green-500/40',
+  food: 'border-amber-300/40',
+  bgp: 'border-purple-500/40',
+  tsunami: 'border-blue-500/50',
+  airraid: 'border-rose-500/50',
+  fx: 'border-zinc-400/40',
 };
 
 const LINK_LABELS: Record<string, string> = {
@@ -77,6 +107,16 @@ const LINK_LABELS: Record<string, string> = {
   outage: 'IODA 대시보드 보기',
   gpsjam: 'gpsjam.org 에서 보기',
   news: '대표 기사 열기',
+  chokepointFlow: 'IMF PortWatch 열기',
+  conflict: '출처 열기',
+  airspace: '원문 회보·NOTAM 열기',
+  grid: '출처 열기',
+  outbreak: 'WHO 원문 열기',
+  food: 'FEWS NET 열기',
+  bgp: 'Cloudflare Radar 열기',
+  tsunami: '회보 원문 열기',
+  airraid: 'alerts.in.ua 열기',
+  fx: '출처 열기',
   mil: 'adsb.lol 에서 추적',
   emergency: 'adsb.lol 에서 추적',
 };
