@@ -47,6 +47,13 @@ html, body, #root {
   display: none !important;
 }
 
+/* Google 3D 타일 표기("Data attribution")는 약관상 지울 수 없어, 왼쪽 패널 밑에 깔리지 않게 지도 오른쪽 아래로 옮긴다 */
+.cesium-viewer-bottom {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 64px !important;
+}
+
 /* 스크롤바 스타일 */
 .scrollbar-thin::-webkit-scrollbar {
   width: 4px;

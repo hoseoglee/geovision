@@ -1022,6 +1022,25 @@ export default function Globe() {
     });
     useIntelStore.getState().setSelectedEventId(topEvent.id);
   }, [topEvent]);
+  // 선택한 사건을 지도에서 바로 알아보게: 목록에서 고른(또는 첫 화면 1위) 사건 위치에 링 + 제목 라벨을 늘 보이게 한다
+  const selectedEvent = useIntelStore((s) => s.events.find((e) => e.id === s.selectedEventId) ?? null);
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !selectedEvent || !Number.isFinite(selectedEvent.lat) || !Number.isFinite(selectedEvent.lng)) return;
+    const ent = viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(selectedEvent.lng, selectedEvent.lat),
+      point: { pixelSize: 22, color: Cesium.Color.TRANSPARENT, outlineColor: Cesium.Color.WHITE, outlineWidth: 2.5, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      label: {
+        text: selectedEvent.title.length > 26 ? selectedEvent.title.slice(0, 25) + '…' : selectedEvent.title,
+        font: '600 14px Pretendard, system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+        showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#18181b').withAlpha(0.88),
+        backgroundPadding: new Cesium.Cartesian2(8, 5), pixelOffset: new Cesium.Cartesian2(0, -26),
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    });
+    return () => { if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
+  }, [selectedEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // 위성 데이터 — PointPrimitiveCollection (Entity 대신, 성능 10배↑)
   useEffect(() => {
     const viewer = viewerRef.current;
