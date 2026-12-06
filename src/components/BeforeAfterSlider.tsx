@@ -353,8 +353,8 @@ export function BeforeAfterSlider() {
         transform: 'translateY(-50%)',
         zIndex: 35,
         width: 300,
-        background: 'rgba(10,14,26,0.96)',
-        border: '1px solid rgba(56,189,248,0.25)',
+        background: 'rgba(25,25,27,0.82)',
+        border: '1px solid rgba(255,255,255,0.25)',
         borderRadius: 8,
         boxShadow: '0 8px 32px rgba(0,0,0,0.7)',
         overflow: 'hidden',
@@ -368,11 +368,11 @@ export function BeforeAfterSlider() {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '8px 10px',
-          borderBottom: '1px solid rgba(56,189,248,0.15)',
-          background: 'rgba(56,189,248,0.06)',
+          borderBottom: '1px solid rgba(255,255,255,0.15)',
+          background: 'rgba(255,255,255,0.06)',
         }}
       >
-        <span style={{ color: '#38bdf8', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em' }}>
+        <span style={{ color: '#e4e4e7', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em' }}>
           🛰 BEFORE/AFTER INTEL
         </span>
         <button
@@ -393,7 +393,7 @@ export function BeforeAfterSlider() {
       </div>
 
       {/* Zone selector */}
-      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(56,189,248,0.1)' }}>
+      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
         <label style={{ color: '#94a3b8', fontSize: 10, letterSpacing: '0.08em', display: 'block', marginBottom: 4 }}>
           ZONE
         </label>
@@ -402,8 +402,8 @@ export function BeforeAfterSlider() {
           onChange={(e) => setSelectedZoneId(e.target.value)}
           style={{
             width: '100%',
-            background: 'rgba(30,41,59,0.9)',
-            border: '1px solid rgba(56,189,248,0.2)',
+            background: 'rgba(35,35,37,0.9)',
+            border: '1px solid rgba(255,255,255,0.2)',
             borderRadius: 4,
             color: '#e2e8f0',
             fontSize: 11,
@@ -432,7 +432,7 @@ export function BeforeAfterSlider() {
       </div>
 
       {/* Tile slider */}
-      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(56,189,248,0.1)' }}>
+      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
         <SliderView key={selectedZone.id} zone={selectedZone} />
         <p
           style={{
@@ -462,9 +462,9 @@ export function BeforeAfterSlider() {
               width: 7,
               height: 7,
               borderRadius: '50%',
-              background: '#38bdf8',
+              background: '#e4e4e7',
               display: 'inline-block',
-              boxShadow: '0 0 6px #38bdf8',
+              boxShadow: 'none',
             }}
           />
           <span style={{ color: '#94a3b8', fontSize: 10 }}>Navigate to location</span>
@@ -472,10 +472,10 @@ export function BeforeAfterSlider() {
         <button
           onClick={handleNavigate}
           style={{
-            background: 'rgba(56,189,248,0.12)',
-            border: '1px solid rgba(56,189,248,0.3)',
+            background: 'rgba(255,255,255,0.12)',
+            border: '1px solid rgba(255,255,255,0.3)',
             borderRadius: 4,
-            color: '#38bdf8',
+            color: '#e4e4e7',
             fontSize: 10,
             padding: '3px 8px',
             cursor: 'pointer',
@@ -484,10 +484,10 @@ export function BeforeAfterSlider() {
             transition: 'background 0.15s',
           }}
           onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(56,189,248,0.22)';
+            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.22)';
           }}
           onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(56,189,248,0.12)';
+            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.12)';
           }}
           title="Fly to location"
         >
@@ -521,12 +521,12 @@ export function BeforeAfterToggle({ style }: BeforeAfterToggleProps) {
           justifyContent: 'center',
           width: 32,
           height: 32,
-          background: active ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.85)',
-          border: `1px solid ${active ? 'rgba(56,189,248,0.6)' : 'rgba(56,189,248,0.2)'}`,
+          background: active ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.85)',
+          border: `1px solid ${active ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)'}`,
           borderRadius: 6,
           cursor: 'pointer',
           fontSize: 16,
-          boxShadow: active ? '0 0 10px rgba(56,189,248,0.3)' : 'none',
+          boxShadow: active ? '0 0 10px rgba(255,255,255,0.3)' : 'none',
           transition: 'all 0.15s',
           ...style,
         }}
@@ -569,8 +569,8 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
         transform: 'translateY(-50%)',
         zIndex: 35,
         width: 300,
-        background: 'rgba(10,14,26,0.96)',
-        border: '1px solid rgba(56,189,248,0.25)',
+        background: 'rgba(25,25,27,0.82)',
+        border: '1px solid rgba(255,255,255,0.25)',
         borderRadius: 8,
         boxShadow: '0 8px 32px rgba(0,0,0,0.7)',
         overflow: 'hidden',
@@ -584,11 +584,11 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '8px 10px',
-          borderBottom: '1px solid rgba(56,189,248,0.15)',
-          background: 'rgba(56,189,248,0.06)',
+          borderBottom: '1px solid rgba(255,255,255,0.15)',
+          background: 'rgba(255,255,255,0.06)',
         }}
       >
-        <span style={{ color: '#38bdf8', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em' }}>
+        <span style={{ color: '#e4e4e7', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em' }}>
           🛰 BEFORE/AFTER INTEL
         </span>
         <button
@@ -609,7 +609,7 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
       </div>
 
       {/* Zone selector */}
-      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(56,189,248,0.1)' }}>
+      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
         <label
           style={{
             color: '#94a3b8',
@@ -626,8 +626,8 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
           onChange={(e) => setSelectedZoneId(e.target.value)}
           style={{
             width: '100%',
-            background: 'rgba(30,41,59,0.9)',
-            border: '1px solid rgba(56,189,248,0.2)',
+            background: 'rgba(35,35,37,0.9)',
+            border: '1px solid rgba(255,255,255,0.2)',
             borderRadius: 4,
             color: '#e2e8f0',
             fontSize: 11,
@@ -656,7 +656,7 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
       </div>
 
       {/* Tile slider */}
-      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(56,189,248,0.1)' }}>
+      <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
         <SliderView key={selectedZone.id} zone={selectedZone} />
         <p
           style={{
@@ -686,9 +686,9 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
               width: 7,
               height: 7,
               borderRadius: '50%',
-              background: '#38bdf8',
+              background: '#e4e4e7',
               display: 'inline-block',
-              boxShadow: '0 0 6px #38bdf8',
+              boxShadow: 'none',
             }}
           />
           <span style={{ color: '#94a3b8', fontSize: 10 }}>Navigate to location</span>
@@ -696,10 +696,10 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
         <button
           onClick={handleNavigate}
           style={{
-            background: 'rgba(56,189,248,0.12)',
-            border: '1px solid rgba(56,189,248,0.3)',
+            background: 'rgba(255,255,255,0.12)',
+            border: '1px solid rgba(255,255,255,0.3)',
             borderRadius: 4,
-            color: '#38bdf8',
+            color: '#e4e4e7',
             fontSize: 10,
             padding: '3px 8px',
             cursor: 'pointer',
@@ -708,10 +708,10 @@ function BeforeAfterSliderStandalone({ onClose }: BeforeAfterSliderStandalonePro
             transition: 'background 0.15s',
           }}
           onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(56,189,248,0.22)';
+            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.22)';
           }}
           onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(56,189,248,0.12)';
+            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.12)';
           }}
           title="Fly to location"
         >

@@ -71,7 +71,7 @@ export default function FilterControls() {
 
   return (
     <div className="space-y-1">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-500 mb-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-2">
         Visual Filter
       </h3>
       <div className="grid grid-cols-3 gap-1.5">
@@ -95,7 +95,7 @@ export default function FilterControls() {
               className={`px-2 py-1.5 rounded text-xs font-medium transition-all border
                 ${
                   isActive
-                    ? 'bg-emerald-600/30 border-emerald-500 text-emerald-300 shadow-[0_0_8px_rgba(34,197,94,0.2)]'
+                    ? 'bg-white/10 border-zinc-300/60 text-zinc-50'
                     : 'bg-zinc-800/50 border-zinc-700 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'
                 }`}
             >
@@ -125,7 +125,7 @@ export default function FilterControls() {
                 step={param.step}
                 value={filterParams[param.key] ?? param.default}
                 onChange={(e) => setFilterParam(param.key, parseFloat(e.target.value))}
-                className="flex-1 h-1 accent-emerald-500 bg-zinc-700 rounded-lg appearance-none cursor-pointer"
+                className="flex-1 h-1 accent-zinc-100 bg-zinc-700 rounded-lg appearance-none cursor-pointer"
               />
               <span className="text-[10px] text-zinc-500 w-8 text-right">
                 {(filterParams[param.key] ?? param.default).toFixed(param.step < 0.01 ? 3 : 1)}
@@ -149,7 +149,7 @@ export default function FilterControls() {
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
                 className="w-20 px-1.5 py-0.5 text-[10px] bg-zinc-800/60 border border-zinc-700 rounded
-                  text-zinc-300 placeholder-zinc-600 focus:border-emerald-600 focus:outline-none"
+                  text-zinc-300 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
               />
               <button
                 onClick={() => {
@@ -159,8 +159,8 @@ export default function FilterControls() {
                   }
                 }}
                 disabled={!presetName.trim()}
-                className="px-1.5 py-0.5 text-[10px] bg-emerald-800/40 border border-emerald-700/50 rounded
-                  text-emerald-400 hover:bg-emerald-700/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                className="px-1.5 py-0.5 text-[10px] bg-white/5 border border-white/15 rounded
+                  text-zinc-100 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 Save
               </button>
@@ -173,7 +173,7 @@ export default function FilterControls() {
                     <button
                       onClick={() => loadFilterPreset(name)}
                       className="flex-1 text-left px-1.5 py-0.5 text-[10px] text-zinc-400
-                        hover:text-emerald-300 hover:bg-zinc-800/50 rounded transition-colors truncate"
+                        hover:text-zinc-50 hover:bg-zinc-800/50 rounded transition-colors truncate"
                     >
                       {name}
                     </button>

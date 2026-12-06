@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/useAppStore';
+import { MenuIcon } from './MenuIcon';
 import { getCCTVCount } from '@/providers/CCTVProvider';
 
 const OVERLAYS = [
@@ -51,11 +52,11 @@ export default function OverlaySelector() {
               onClick={() => toggleOverlay(o.id)}
               className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-colors
                 ${active
-                  ? 'bg-emerald-900/40 text-emerald-300 border border-emerald-500/30'
+                  ? 'bg-white/10 text-zinc-50 border border-white/20'
                   : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50 border border-transparent'
                 }`}
             >
-              <span className="text-xs">{o.icon}</span>
+              <MenuIcon id={o.id} size={13} />
               <span className="truncate">
                 {o.label}
                 {(o as any).dynamic && active && (

@@ -1,6 +1,7 @@
 
 
 import { useAppStore } from '@/store/useAppStore';
+import { MenuIcon } from './MenuIcon';
 
 const LAYERS = [
   { id: 'satellites', label: 'Satellites', icon: '🛰' },
@@ -20,7 +21,7 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
 
   return (
     <div className="space-y-1">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-500 mb-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-2">
         Data Layers
       </h3>
       {LAYERS.map((layer) => {
@@ -31,16 +32,16 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
           <label
             key={layer.id}
             className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors
-              ${isActive ? 'bg-emerald-900/30 text-emerald-300' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'}`}
+              ${isActive ? 'bg-white/10 text-zinc-50' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'}`}
           >
             <input
               type="checkbox"
               checked={isActive}
               onChange={() => toggleLayer(layer.id)}
-              className="accent-emerald-500 w-3.5 h-3.5"
+              className="accent-zinc-100 w-3.5 h-3.5"
             />
-            <span className="text-sm flex-1">
-              {layer.icon} {layer.label}
+            <span className="text-sm flex-1 flex items-center gap-2">
+              <MenuIcon id={layer.id} /> {layer.label}
             </span>
             <span className="text-xs tabular-nums text-zinc-500">
               {count.toLocaleString()}

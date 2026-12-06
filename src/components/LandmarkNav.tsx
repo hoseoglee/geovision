@@ -71,7 +71,7 @@ export default function LandmarkNav() {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-500 mb-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-2">
         Landmark Nav
       </h3>
 
@@ -80,7 +80,7 @@ export default function LandmarkNav() {
         value={selectedCityIdx}
         onChange={(e) => handleCityChange(Number(e.target.value))}
         className="w-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-sm rounded px-2 py-1.5
-          focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500/30"
+          focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-white/20"
       >
         {cities.map((c, i) => (
           <option key={c.name} value={i}>
@@ -102,14 +102,14 @@ export default function LandmarkNav() {
               className={`w-full text-left px-2 py-1.5 rounded text-sm transition-colors flex items-center gap-2
                 ${
                   isActive
-                    ? 'bg-emerald-600/30 text-emerald-300'
+                    ? 'bg-white/10 text-zinc-50'
                     : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
                 }`}
             >
               {shortcutKey && (
                 <kbd
                   className={`text-[10px] w-4 h-4 flex items-center justify-center rounded border
-                    ${isActive ? 'border-emerald-500 text-emerald-400' : 'border-zinc-600 text-zinc-500'}`}
+                    ${isActive ? 'border-zinc-300 text-zinc-50' : 'border-zinc-600 text-zinc-500'}`}
                 >
                   {shortcutKey}
                 </kbd>
