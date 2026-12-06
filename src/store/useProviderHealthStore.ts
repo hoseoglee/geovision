@@ -10,39 +10,52 @@ export interface ProviderHealth {
   isSimulated: boolean;
   /** ms since last successful fetch */
   latency: number | null;
+  /** 데이터 자체의 시각 — 서버가 원천에서 마지막으로 받아 온 시각 (클라이언트 수신 시각 아님) */
+  dataUpdatedAt: number | null;
+  /** 원천 이름 (예: OpenSky, USGS) */
+  source: string | null;
 }
 
 export const PROVIDER_KEYS = [
-  'satellites', 'flights', 'ships', 'earthquakes', 'adsb',
+  'satellites', 'flights', 'ships', 'earthquakes', 'adsb', 'emergency',
+  'gdacs', 'outages', 'gpsjam', 'newsSpikes',
   'weather', 'typhoon', 'volcano', 'wildfire', 'cctv',
 ] as const;
 
 export type ProviderKey = typeof PROVIDER_KEYS[number];
 
+/** 사람이 읽는 레이어 이름 (한국어) */
 export const PROVIDER_LABELS: Record<ProviderKey, string> = {
-  satellites: 'CELESTRAK',
-  flights: 'OPENSKY',
-  ships: 'AISSTREAM',
-  earthquakes: 'USGS',
-  adsb: 'ADS-B XCHG',
-  weather: 'OPEN-METEO',
-  typhoon: 'TYPHOON',
-  volcano: 'VOLCANO',
-  wildfire: 'FIRMS',
+  satellites: '위성',
+  flights: '항공기',
+  ships: '선박(AIS)',
+  earthquakes: '지진',
+  adsb: '군용기',
+  emergency: '비상 신호',
+  gdacs: '재난 경보',
+  outages: '인터넷 차단',
+  gpsjam: 'GPS 교란',
+  newsSpikes: '보도 급증',
+  weather: '기상',
+  typhoon: '태풍',
+  volcano: '화산',
+  wildfire: '산불',
   cctv: 'CCTV',
 };
 
+/** 짧은 표기 (상단 점 막대) */
+export const PROVIDER_SHORT: Record<ProviderKey, string> = {
+  satellites: 'SAT', flights: 'FLT', ships: 'AIS', earthquakes: 'EQ', adsb: 'MIL',
+  emergency: 'SOS', gdacs: 'GDACS', outages: 'NET', gpsjam: 'GPS', newsSpikes: 'NEWS',
+  weather: 'WX', typhoon: 'TY', volcano: 'VOL', wildfire: 'FIRE', cctv: 'CAM',
+};
+
+/** MenuIcon id (단색 선 아이콘) */
 export const PROVIDER_ICONS: Record<ProviderKey, string> = {
-  satellites: '🛰',
-  flights: '✈',
-  ships: '🚢',
-  earthquakes: '⚡',
-  adsb: '🎖',
-  weather: '🌤',
-  typhoon: '🌀',
-  volcano: '🌋',
-  wildfire: '🔥',
-  cctv: '📹',
+  satellites: 'satellites', flights: 'flights', ships: 'ships', earthquakes: 'earthquakes',
+  adsb: 'mil', emergency: 'emergency', gdacs: 'gdacs', outages: 'outages', gpsjam: 'gpsjam',
+  newsSpikes: 'newsSpikes', weather: 'weather', typhoon: 'typhoon', volcano: 'volcano',
+  wildfire: 'wildfire', cctv: 'cctv',
 };
 
 const defaultHealth = (): ProviderHealth => ({
@@ -52,6 +65,8 @@ const defaultHealth = (): ProviderHealth => ({
   dataCount: 0,
   isSimulated: false,
   latency: null,
+  dataUpdatedAt: null,
+  source: null,
 });
 
 interface ProviderHealthState {
@@ -60,8 +75,8 @@ interface ProviderHealthState {
   /** Event log entries for status changes */
   events: ProviderHealthEvent[];
 
-  reportSuccess: (key: ProviderKey, count: number, latency: number, simulated?: boolean) => void;
-  reportError: (key: ProviderKey, error: string) => void;
+  reportSuccess: (key: ProviderKey, count: number, latency: number, simulated?: boolean, info?: { dataUpdatedAt?: number | null; source?: string | null }) => void;
+  reportError: (key: ProviderKey, error: string, info?: { dataUpdatedAt?: number | null; source?: string | null }) => void;
   setOffline: (key: ProviderKey) => void;
   toggleDetail: () => void;
 }
@@ -84,7 +99,7 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
   detailOpen: false,
   events: [],
 
-  reportSuccess: (key, count, latency, simulated = false) =>
+  reportSuccess: (key, count, latency, simulated = false, info) =>
     set((state) => {
       const prev = state.health[key];
       const newStatus: ProviderStatus = simulated ? 'simulated' : 'healthy';
@@ -98,8 +113,8 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
           oldStatus: prev.status,
           newStatus,
           message: simulated
-            ? `${PROVIDER_LABELS[key]} switched to simulated data`
-            : `${PROVIDER_LABELS[key]} connection restored`,
+            ? `${PROVIDER_LABELS[key]} 시뮬레이션 데이터`
+            : `${PROVIDER_LABELS[key]} 데이터 수신 정상`,
         });
         // Keep last 50 events
         if (events.length > 50) events.shift();
@@ -116,12 +131,14 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
             dataCount: count,
             isSimulated: simulated,
             latency,
+            dataUpdatedAt: info?.dataUpdatedAt ?? prev.dataUpdatedAt,
+            source: info?.source ?? prev.source,
           },
         },
       };
     }),
 
-  reportError: (key, error) =>
+  reportError: (key, error, info) =>
     set((state) => {
       const prev = state.health[key];
       const newStatus: ProviderStatus = prev.lastSuccess
@@ -136,7 +153,7 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
           provider: key,
           oldStatus: prev.status,
           newStatus,
-          message: `${PROVIDER_LABELS[key]} fetch failed: ${error}`,
+          message: `${PROVIDER_LABELS[key]} 수집 실패: ${error}`,
         });
         if (events.length > 50) events.shift();
       }
@@ -149,6 +166,8 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
             ...prev,
             status: newStatus,
             lastError: error,
+            dataUpdatedAt: info?.dataUpdatedAt ?? prev.dataUpdatedAt,
+            source: info?.source ?? prev.source,
           },
         },
       };
@@ -166,7 +185,7 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
         provider: key,
         oldStatus: prev.status,
         newStatus: 'offline',
-        message: `${PROVIDER_LABELS[key]} layer deactivated`,
+        message: `${PROVIDER_LABELS[key]} 레이어 꺼짐`,
       });
       if (events.length > 50) events.shift();
 

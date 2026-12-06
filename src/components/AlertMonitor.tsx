@@ -1,7 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useAlertStore } from '@/store/useAlertStore';
-import { shallow } from 'zustand/shallow';
+import { useShallow } from 'zustand/react/shallow';
+import { getCachedFeedStatus } from '@/providers/feedClient';
+import { LAYER_FEED } from '@/providers/IntelFeedsProvider';
+
+/** feed 별 원천 갱신 주기(초) — api/feeds/status 가 없을 때의 기본값 */
+const DEFAULT_INTERVAL_SEC: Record<string, number> = { flights: 1200, tle: 86400, gpsjam: 86400, mil: 120, emergency: 120 };
 import { playAlertSound } from '@/utils/alertSound';
 
 /** 뮤트 상태를 항상 최신 값으로 읽는 헬퍼 */
@@ -15,7 +20,7 @@ function playSoundIfNotMuted(severity: 'critical' | 'warning' | 'info') {
  * 알람 모니터 — 백그라운드에서 데이터를 감시하고 특이사항 발생 시 알람 생성
  */
 export default function AlertMonitor() {
-  const dataCounts = useAppStore((s) => s.dataCounts, shallow);
+  const dataCounts = useAppStore(useShallow((s) => s.dataCounts));
   const lastUpdated = useAppStore((s) => s.lastUpdated);
   const fps = useAppStore((s) => s.fps);
   const activeLayers = useAppStore((s) => s.activeLayers);
@@ -45,25 +50,14 @@ export default function AlertMonitor() {
       }
     }
 
-    if (prev.ships && dataCounts.ships) {
-      const drop = (prev.ships - dataCounts.ships) / prev.ships;
-      if (drop > 0.3 && prev.ships > 50) {
-        addAlert({
-          severity: 'warning',
-          category: 'ship',
-          title: 'AIS Signal Loss',
-          message: `Vessel count dropped ${Math.round(drop * 100)}%: ${prev.ships} → ${dataCounts.ships}. Possible dark zone.`,
-        });
-        playSoundIfNotMuted('warning');
-      }
-    }
+    // (2026-12-06) 선박 수 급감 경고 제거 — 선박은 화면 영역(bbox)만 받아 오므로 지도를 옮기기만 해도 수가 줄어 'dark zone' 오경보가 났다.
 
     if (!prev.satellites && dataCounts.satellites && dataCounts.satellites > 0) {
       addAlert({
         severity: 'info',
         category: 'satellite',
         title: 'Satellite Feed Online',
-        message: `CelesTrak TLE data loaded: ${dataCounts.satellites.toLocaleString()} objects tracked.`,
+        message: `SatNOGS TLE loaded: ${dataCounts.satellites.toLocaleString()} objects tracked.`,
       });
       playSoundIfNotMuted('info');
     }
@@ -100,8 +94,13 @@ export default function AlertMonitor() {
       for (const [source, ts] of Object.entries(lastUpdated)) {
         if (!activeLayers.includes(source)) continue;
         const elapsed = now - ts;
+        // lastUpdated 는 서버가 원천에서 받은 시각 — 원천 주기(OpenSky 20분, GPS 교란 하루 등)에 맞춰 판단한다
+        const feed = LAYER_FEED[source];
+        const intervalSec = (feed && (getCachedFeedStatus()?.[feed]?.intervalSec || DEFAULT_INTERVAL_SEC[feed])) || 300;
+        const lostMs = Math.max(120_000, intervalSec * 3000);
+        const delayedMs = Math.max(60_000, intervalSec * 1500);
 
-        if (elapsed > 120000) {
+        if (elapsed > lostMs) {
           addAlert({
             severity: 'critical',
             category: 'system',
@@ -109,7 +108,7 @@ export default function AlertMonitor() {
             message: `No data from ${source} for ${Math.round(elapsed / 60000)} minutes. Connection may be down.`,
           });
           playSoundIfNotMuted('critical');
-        } else if (elapsed > 60000) {
+        } else if (elapsed > delayedMs) {
           addAlert({
             severity: 'warning',
             category: 'system',

@@ -5,6 +5,7 @@ import {
   eciToGeodetic,
   SatRec,
 } from 'satellite.js';
+import { fetchFeed, getFeedMeta } from './feedClient';
 
 export type SensorType = 'optical' | 'radar' | 'sigint' | 'weather' | 'comms';
 
@@ -42,31 +43,10 @@ export const SATELLITE_SENSOR_DB: Record<string, { type: SensorType; halfAngleDe
   '43657': { type: 'sigint',  halfAngleDeg: 45 },  // NROL-71
 };
 
-const TLE_URL =
-  'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle';
-
-let _lastSimulated = false;
-let _lastError: string | null = null;
-let _lastLatency = 0;
+interface TleItem { noradId: string | number; name: string; line1: string; line2: string }
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
-}
-
-/**
- * TLE 텍스트를 파싱하여 [name, line1, line2] 튜플 배열로 변환
- */
-function parseTleText(text: string): [string, string, string][] {
-  const lines = text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-
-  const result: [string, string, string][] = [];
-  for (let i = 0; i + 2 < lines.length; i += 3) {
-    result.push([lines[i], lines[i + 1], lines[i + 2]]);
-  }
-  return result;
+  return getFeedMeta('tle');
 }
 
 /**
@@ -94,49 +74,35 @@ export function propagateSatellite(
   return { lat, lng, alt };
 }
 
+// TLE 는 하루 1회 갱신 — 같은 updatedAt 이면 satrec 을 다시 만들지 않는다
+let satrecCache: { updatedAt: number; list: { name: string; noradId: string; satrec: SatRec }[] } | null = null;
+
 /**
- * CelesTrak에서 TLE 데이터를 가져와 현재 위치를 계산
+ * 서버 feed(api/feeds/tle, 원천 SatNOGS)의 TLE 로 현재 위치를 계산한다 (satellite.js SGP4).
+ * 실패 시 빈 목록.
  */
 export async function fetchSatellites(): Promise<SatelliteData[]> {
-  const _start = Date.now();
-  try {
-    const res = await fetch(TLE_URL);
-    if (!res.ok) {
-      _lastSimulated = false; _lastError = `HTTP ${res.status}`; _lastLatency = Date.now() - _start;
-      return [];
-    }
-
-    const text = await res.text();
-    const tles = parseTleText(text);
-    const now = new Date();
-    const satellites: SatelliteData[] = [];
-
-    for (const [name, line1, line2] of tles) {
+  const res = await fetchFeed<TleItem>('tle', { ttlMs: 6 * 3600_000 });
+  if (!satrecCache || satrecCache.updatedAt !== res.updatedAt || satrecCache.list.length === 0) {
+    const list: { name: string; noradId: string; satrec: SatRec }[] = [];
+    for (const t of res.items) {
+      if (!t?.line1 || !t?.line2) continue;
       try {
-        const satrec = twoline2satrec(line1, line2);
-        const pos = propagateSatellite(satrec, now);
-        if (!pos) continue;
-
-        // NORAD ID: TLE line1의 3~7번째 문자
-        const noradId = line1.substring(2, 7).trim();
-
-        satellites.push({
-          name: name.trim(),
-          noradId,
-          lat: pos.lat,
-          lng: pos.lng,
-          alt: pos.alt,
-          satrec,
-        });
+        const satrec = twoline2satrec(t.line1, t.line2);
+        const noradId = String(t.noradId ?? t.line1.substring(2, 7)).trim();
+        list.push({ name: String(t.name ?? noradId).trim(), noradId, satrec });
       } catch {
-        // 개별 위성 파싱 실패 시 스킵
+        // 개별 TLE 파싱 실패 시 스킵
       }
     }
-
-    _lastSimulated = false; _lastError = null; _lastLatency = Date.now() - _start;
-    return satellites;
-  } catch (e) {
-    _lastError = e instanceof Error ? e.message : String(e); _lastLatency = Date.now() - _start;
-    return [];
+    satrecCache = { updatedAt: res.updatedAt, list };
   }
+  const now = new Date();
+  const satellites: SatelliteData[] = [];
+  for (const { name, noradId, satrec } of satrecCache.list) {
+    const pos = propagateSatellite(satrec, now);
+    if (!pos || !isFinite(pos.lat) || !isFinite(pos.lng) || !isFinite(pos.alt)) continue;
+    satellites.push({ name, noradId, lat: pos.lat, lng: pos.lng, alt: pos.alt, satrec });
+  }
+  return satellites;
 }

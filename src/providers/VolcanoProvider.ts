@@ -8,12 +8,11 @@ export interface VolcanoData {
   lastEruption: string;
 }
 
-let _lastSimulated = false;
 let _lastError: string | null = null;
 let _lastLatency = 0;
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
+  return { simulated: false as const, error: _lastError, latency: _lastLatency, updatedAt: null as number | null, source: 'Smithsonian GVP (정적 목록)' };
 }
 
 /** 활화산 20개 정적 데이터 (Smithsonian GVP 기준) */
@@ -44,6 +43,6 @@ const VOLCANOES: VolcanoData[] = [
  * 정적 활화산 데이터 반환
  */
 export function fetchVolcanoes(): VolcanoData[] {
-  _lastSimulated = false; _lastError = null; _lastLatency = 0;
+  _lastError = null; _lastLatency = 0;
   return VOLCANOES;
 }

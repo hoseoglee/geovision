@@ -11,28 +11,12 @@ export interface WildfireData {
 const FIRMS_URL =
   'https://firms.modaps.eosdis.nasa.gov/api/country/csv/VIIRS_SNPP_NRT/world/1';
 
-let _lastSimulated = false;
 let _lastError: string | null = null;
 let _lastLatency = 0;
+let _updatedAt: number | null = null;
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
-}
-
-function generateSimulationData(): WildfireData[] {
-  const today = new Date().toISOString().split('T')[0];
-  return [
-    { lat: -33.8, lng: 150.2, brightness: 380, confidence: 'high', acq_date: today, acq_time: '0230', satellite: 'VIIRS' },
-    { lat: 37.2, lng: -119.5, brightness: 355, confidence: 'high', acq_date: today, acq_time: '0900', satellite: 'VIIRS' },
-    { lat: 39.5, lng: -121.4, brightness: 342, confidence: 'high', acq_date: today, acq_time: '0845', satellite: 'VIIRS' },
-    { lat: -1.5, lng: 116.0, brightness: 368, confidence: 'high', acq_date: today, acq_time: '0600', satellite: 'VIIRS' },
-    { lat: -15.3, lng: -47.9, brightness: 340, confidence: 'nominal', acq_date: today, acq_time: '1500', satellite: 'VIIRS' },
-    { lat: 62.5, lng: 129.0, brightness: 325, confidence: 'nominal', acq_date: today, acq_time: '0400', satellite: 'VIIRS' },
-    { lat: -19.8, lng: 23.5, brightness: 310, confidence: 'nominal', acq_date: today, acq_time: '1200', satellite: 'VIIRS' },
-    { lat: 38.7, lng: 22.5, brightness: 305, confidence: 'nominal', acq_date: today, acq_time: '1100', satellite: 'VIIRS' },
-    { lat: 56.3, lng: 84.2, brightness: 298, confidence: 'nominal', acq_date: today, acq_time: '0700', satellite: 'VIIRS' },
-    { lat: -8.5, lng: 112.7, brightness: 290, confidence: 'nominal', acq_date: today, acq_time: '0530', satellite: 'VIIRS' },
-  ];
+  return { simulated: false as const, error: _lastError, latency: _lastLatency, updatedAt: _updatedAt, source: 'NASA FIRMS' };
 }
 
 function parseCsv(text: string): WildfireData[] {
@@ -75,18 +59,18 @@ function parseCsv(text: string): WildfireData[] {
 
 /**
  * NASA FIRMS에서 최근 24시간 산불 핫스팟 데이터 조회.
- * CORS 실패 또는 에러 시 시뮬레이션 fallback.
+ * 실패 시 빈 목록 (가짜 열점을 만들지 않는다).
  */
 export async function fetchWildfires(): Promise<WildfireData[]> {
   const _start = Date.now();
   try {
     const res = await fetch(FIRMS_URL, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) { _lastSimulated = true; _lastError = `HTTP ${res.status}`; _lastLatency = Date.now() - _start; return generateSimulationData(); }
+    if (!res.ok) { _lastError = `HTTP ${res.status}`; _lastLatency = Date.now() - _start; return []; }
 
     const text = await res.text();
     const fires = parseCsv(text);
 
-    if (fires.length === 0) { _lastSimulated = true; _lastError = null; _lastLatency = Date.now() - _start; return generateSimulationData(); }
+    if (fires.length === 0) { _lastError = '응답에 열점 데이터 없음'; _lastLatency = Date.now() - _start; return []; }
 
     // confidence 높은 순으로 정렬, 상위 200개만
     fires.sort((a, b) => {
@@ -97,10 +81,10 @@ export async function fetchWildfires(): Promise<WildfireData[]> {
       return b.brightness - a.brightness;
     });
 
-    _lastSimulated = false; _lastError = null; _lastLatency = Date.now() - _start;
+    _lastError = null; _lastLatency = Date.now() - _start; _updatedAt = Date.now();
     return fires.slice(0, 200);
   } catch (e) {
-    _lastSimulated = true; _lastError = e instanceof Error ? e.message : String(e); _lastLatency = Date.now() - _start;
-    return generateSimulationData();
+    _lastError = e instanceof Error ? e.message : String(e); _lastLatency = Date.now() - _start;
+    return [];
   }
 }
