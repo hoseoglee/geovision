@@ -51,14 +51,39 @@ function gdacsEvents() {
     sources: [{ name: 'GDACS', url: g.url }],
   }));
 }
+// 같은 나라의 지역 단위 장애는 나라 하나로 묶는다 — 안 묶으면 상위 10건이 한 나라 지역들로 채워진다(2026-12-06 에티오피아 5건).
+function groupOutages(items) {
+  const countryOf = (o) => (o.entityType === 'country' ? o.name : String(o.name).split(',').pop().trim());
+  const groups = new Map();
+  for (const o of items) {
+    if (o.entityType !== 'country' && o.entityType !== 'region') continue;
+    const k = countryOf(o);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(o);
+  }
+  const out = [];
+  for (const [name, list] of groups) {
+    const country = list.find((o) => o.entityType === 'country');
+    const regions = list.filter((o) => o.entityType === 'region' && o.level === 'critical');
+    if (!country && !regions.length) continue;
+    const head = country || regions[0];
+    const lvl = list.some((o) => o.level === 'critical') ? 'critical' : head.level;
+    out.push({ ...head, level: lvl, entityType: country ? 'country' : 'region', name: country ? name : `${name} 일부 지역`,
+      regionNames: regions.map((r) => String(r.name).split(',')[0].trim()),
+      datasources: [...new Set(list.flatMap((o) => o.datasources || []))],
+      since: Math.min(...list.map((o) => o.since)), recovered: list.every((o) => o.recovered) });
+  }
+  return out;
+}
 function outageEvents() {
-  return feeds.outages.items.filter((o) => o.entityType === 'country' || o.level === 'critical').map((o) => {
+  return groupOutages(feeds.outages.items).map((o) => {
     const country = o.entityType === 'country';
-    const base = (o.level === 'critical' ? (country ? 50 : 35) : (country ? 25 : 15)) + Math.min(10, (o.datasources.length - 1) * 5);
+    const base = (o.level === 'critical' ? (country ? 50 : 35) : (country ? 25 : 15)) + Math.min(10, (o.datasources.length - 1) * 5) + Math.min(10, o.regionNames.length * 2);
     return {
       id: `outage:${o.entityType}:${o.code}:${Math.floor(o.since / 1000)}`, kind: 'outage',
       title: `인터넷 장애${o.recovered ? '(회복)' : ''} — ${o.name}`,
-      summary: `IODA ${o.level}, 신호: ${o.datasources.join(', ')}, ${new Date(o.since).toISOString().slice(0, 16)}Z 부터`,
+      summary: `IODA ${o.level}, 신호: ${o.datasources.join(', ')}, ${new Date(o.since).toISOString().slice(0, 16)}Z 부터`
+        + (o.regionNames.length ? ` · 지역 ${o.regionNames.length}곳(${o.regionNames.slice(0, 4).join(', ')}${o.regionNames.length > 4 ? ' 등' : ''})` : ''),
       lat: o.lat, lng: o.lng, time: o.since, base,
       sources: [{ name: 'IODA', url: `https://ioda.inetintel.cc.gatech.edu/${country ? 'country' : 'region'}/${o.code}` }],
     };
