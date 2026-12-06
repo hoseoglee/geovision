@@ -144,7 +144,12 @@ async function pollFlights() {
   setFeed('flights', items, { backoffUntil: 0, dataTime: (j.time || 0) * 1000 });
 }
 
-// ── 2/3. mil · emergency — adsb.lol ──
+// ── 2/3. mil · emergency — adsb.fi 우선, adsb.lol 예비 ──
+// adsb.lol 은 IP당 하루 500회 한도인데 두 피드만으로 하루 2,880회라 상시 429 였다(2026-12-07 실측) — adsb.fi(초당 1회 제한, 일 한도 없음)를 1순위로
+async function fetchAdsb(pathPart) {
+  try { return await fetchJson(`https://opendata.adsb.fi/api${pathPart}`); }
+  catch (e) { return await fetchJson(`https://api.adsb.lol${pathPart}`); }
+}
 function adsbItem(a) {
   if (!validLatLng(a.lat, a.lon)) return null;
   const ft = a.alt_baro === 'ground' ? 0 : (isNum(a.alt_geom) ? a.alt_geom : a.alt_baro);
@@ -154,18 +159,18 @@ function adsbItem(a) {
     squawk: a.squawk || null,
   };
 }
-defFeed('mil', 'api.adsb.lol/v2/mil', 120);
+defFeed('mil', 'opendata.adsb.fi/v2/mil', 120);
 async function pollMil() {
-  const j = await fetchJson('https://api.adsb.lol/v2/mil');
+  const j = await fetchAdsb('/v2/mil');
   setFeed('mil', (j.ac || []).map(adsbItem).filter(Boolean));
 }
-defFeed('emergency', 'api.adsb.lol/v2/sqk', 120);
+defFeed('emergency', 'opendata.adsb.fi/v2/sqk', 120);
 const SQK_MEANING = { '7500': 'hijack', '7600': 'radio failure', '7700': 'general emergency' };
 async function pollEmergency() {
   const out = new Map(); const errs = [];
   for (const sq of ['7700', '7600', '7500']) {
     try {
-      const j = await fetchJson(`https://api.adsb.lol/v2/sqk/${sq}`);
+      const j = await fetchAdsb(`/v2/sqk/${sq}`);
       for (const a of j.ac || []) {
         const it = adsbItem(a); if (!it) continue;
         it.squawk = it.squawk || sq; it.meaning = SQK_MEANING[it.squawk] || a.emergency || null;
