@@ -66,6 +66,16 @@ const CHOKE_KO = {
   'Mindoro Strait': '민도로 해협', 'Kerch Strait': '케르치 해협',
 };
 const SEASONAL_ICE = new Set(['Bering Strait']);
+// 지도에 이미 있는 해협 관문 표식(src/darkvessel/ChokepointGateManager.ts)과 IMF 측정 지점이 수십 km 어긋나
+// 같은 해협이 점 두 개로 보이던 문제 — 120km 안이면 관문 좌표로 맞춘다 (호르무즈 실측 약 65km 차이)
+const GATES = [[26.56, 56.25], [2.5, 101.0], [30.43, 32.34], [12.58, 43.33], [41.12, 29.05], [35.96, -5.35]];
+function snapGate(lat, lng) {
+  for (const [glat, glng] of GATES) {
+    const dy = (lat - glat) * 111, dx = (lng - glng) * 111 * Math.cos((glat * Math.PI) / 180);
+    if (Math.hypot(dx, dy) <= 120) return { lat: glat, lng: glng };
+  }
+  return { lat: round(lat), lng: round(lng) };
+}
 defFeed('chokepoints', 'portwatch.imf.org (IMF PortWatch)', 43200);
 async function pollChokepoints() {
   const loc = await fetchJson(`${PW}/PortWatch_chokepoints_database/FeatureServer/0/query?where=1%3D1&outFields=portid,portname,lat,lon&returnGeometry=false&f=json`);
@@ -102,7 +112,7 @@ async function pollChokepoints() {
     const drop = !lowTraffic && !seasonal && pct <= -0.25;
     const ko = CHOKE_KO[portname] || portname;
     items.push({
-      id: `chokepoint:${portid}`, kind: 'chokepoint', lat: round(lat), lng: round(lon), portid, name: portname, nameKo: ko,
+      id: `chokepoint:${portid}`, kind: 'chokepoint', ...snapGate(lat, lon), portid, name: portname, nameKo: ko,
       title: `${ko} 통항 ${pctKo(pct)}`,
       summary: `최근 7일 하루 평균 ${avg7.toFixed(1)}척 (직전 90일 평균 ${base90.toFixed(1)}척 대비 ${pctKo(pct)})${tankPct !== null && tank90 >= 1 ? `, 유조선 ${pctKo(tankPct)}` : ''} · ${latest} 기준`,
       time: Date.parse(latest + 'T12:00:00Z'), url: 'https://portwatch.imf.org/',

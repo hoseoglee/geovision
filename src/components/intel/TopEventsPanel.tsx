@@ -65,7 +65,7 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
               <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400">
                 {KIND_META[ev.kind]?.label ?? ev.kind} ·{' '}
                 {stale
-                  ? <span className="italic text-zinc-500" title="진행 중인 상황 — 원본 자료가 주기적으로 늦게 공개됩니다">{stale}</span>
+                  ? <span className="text-zinc-400" title="진행 중인 상황 — 원본 자료가 주기적으로 늦게 공개됩니다">{stale}</span>
                   : when}
                 {' '}· 중요도 {Math.round(ev.score)}
               </p>

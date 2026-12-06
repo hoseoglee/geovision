@@ -37,7 +37,8 @@ function CoreLayers() {
   const toggle = useAppStore((s) => s.toggleLayer);
   return (
     <section aria-labelledby="core-layers-title">
-      <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100 mb-1.5">지도에 표시</h3>
+      <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
+      <p className="text-[11px] text-zinc-500 mb-1.5">눌러서 켜고 끕니다 · 켜진 항목은 흰색과 체크 표시</p>
       <div className="flex flex-wrap gap-1.5">
         {CORE_LAYERS.map((l) => {
           const on = active.includes(l.id);
