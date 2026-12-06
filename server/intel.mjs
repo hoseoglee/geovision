@@ -5,18 +5,20 @@ import { feeds, feedStatus, influxQuery, INFLUX_BUCKET, STATE_DIR } from './feed
 import { COUNTRIES, distKm, nearestCountry, cell1, cell5, isNum } from './geo.mjs';
 import { cleanPlaceName } from './feeds.mjs';
 import { extraEvents, nearbyContext, EXTRA_LAYER_IDS, EXTRA_KIND_LAYERS, EXTRA_KINDS } from './intel-extra.mjs';
+import { krEvents, krNearbyContext, KR_LAYER_IDS, KR_KIND_LAYERS, KR_KINDS } from './intel-kr.mjs';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const HIST_DIR = path.join(STATE_DIR, 'history');
 fs.mkdirSync(HIST_DIR, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString(), '[intel]', ...a);
-export const LAYER_IDS = ['earthquakes', 'gdacs', 'outages', 'gpsjam', 'newsSpikes', 'mil', 'emergency', 'flights', 'ships', ...EXTRA_LAYER_IDS];
+export const LAYER_IDS = ['earthquakes', 'gdacs', 'outages', 'gpsjam', 'newsSpikes', 'mil', 'emergency', 'flights', 'ships', ...EXTRA_LAYER_IDS, ...KR_LAYER_IDS];
 const KIND_LAYERS = {
   quake: ['earthquakes'], disaster: ['gdacs'], outage: ['outages'], gpsjam: ['gpsjam', 'mil'],
-  news: ['newsSpikes'], emergency: ['emergency', 'flights'], ...EXTRA_KIND_LAYERS,
+  news: ['newsSpikes'], emergency: ['emergency', 'flights'], ...EXTRA_KIND_LAYERS, ...KR_KIND_LAYERS,
 };
-const BACKGROUND_KINDS = new Set(['food', 'airspace']);
-const ALL_KINDS = ['quake', 'disaster', 'outage', 'gpsjam', 'news', 'emergency', ...EXTRA_KINDS];
+const BACKGROUND_KINDS = new Set(['food', 'airspace', 'krwarn']);
+const KR_KIND_SET = new Set(KR_KINDS);
+const ALL_KINDS = ['quake', 'disaster', 'outage', 'gpsjam', 'news', 'emergency', ...EXTRA_KINDS, ...KR_KINDS];
 
 /* ── 점수 공식 (0..100, 설명 가능하게) ─────────────────────────────────────────────
  * final = min(100, round(base × recency + crossBoost))
@@ -151,7 +153,7 @@ const SEEN_FILE = path.join(HIST_DIR, 'seen.json');
 try { seen = new Map(Object.entries(JSON.parse(fs.readFileSync(SEEN_FILE, 'utf8')))); } catch { /* 첫 실행 */ }
 
 function computeRanking() {
-  const all = [...quakeEvents(), ...gdacsEvents(), ...outageEvents(), ...gpsjamEvents(), ...newsEvents(), ...emergencyEvents(), ...extraEvents()]
+  const all = [...quakeEvents(), ...gdacsEvents(), ...outageEvents(), ...gpsjamEvents(), ...newsEvents(), ...emergencyEvents(), ...extraEvents(), ...krEvents()]
     .filter((e) => isNum(e.lat) && isNum(e.lng));
   // 상태형 사건(진행 중인 분쟁·공역 제한·식량 위기 등)은 시작 시각이 오래돼도 지금 유효하므로 교차확인 시 현재 시각으로 본다
   const now = Date.now();
@@ -161,7 +163,8 @@ function computeRanking() {
     const kinds = new Set();
     for (const o of all) {
       if (o.kind === e.kind || Math.abs(tOf(o) - tOf(e)) > 2 * DAY) continue;
-      if (distKm(e.lat, e.lng, o.lat, o.lng) > 500) continue;
+      // 한국 피드끼리는 나라 전체가 500km 안이라 서로 무관한 사건이 '교차 확인'되지 않게 150km 로 좁힌다
+      if (distKm(e.lat, e.lng, o.lat, o.lng) > (KR_KIND_SET.has(e.kind) && KR_KIND_SET.has(o.kind) ? 150 : 500)) continue;
       if (e.confirmedBy.length < 5) e.confirmedBy.push({ kind: o.kind, title: o.title, id: o.id });
       kinds.add(o.kind);
     }
@@ -292,7 +295,7 @@ export async function region({ lat, lng, radiusKm = 300 }, llm) {
     .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls }));
   const nearestNews = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= Math.min(radiusKm, 150)).sort((a, b) => distKm(lat, lng, a.lat, a.lng) - distKm(lat, lng, b.lat, b.lng))[0];
   const place = nearestNews?.place || nearestCountry(lat, lng)?.name || null;
-  const nearby = nearbyContext(lat, lng, radiusKm);
+  const nearby = [...nearbyContext(lat, lng, radiusKm), ...krNearbyContext(lat, lng, radiusKm)];
   const counts = { flights: countWithin(feeds.flights.items, lat, lng, radiusKm), ships: countWithin(feeds.ships.items, lat, lng, radiusKm), mil: countWithin(feeds.mil.items, lat, lng, radiusKm) };
   const [weather, cellsH, newsH] = await Promise.allSettled([weatherAt(lat, lng), historyCells({ lat, lng, radiusKm, days: 7 }), newsTrend(lat, lng, radiusKm)]);
   const trend = {

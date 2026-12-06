@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useTrajectoryStore } from '@/store/useTrajectoryStore';
 import BehavioralProfilePanel from '@/components/BehavioralProfile';
+import { MarketImpact } from '@/components/MarketImpact';
 
 // ── 타입별 UI 매핑 ──
 const TYPE_LABELS: Record<string, string> = {
@@ -33,6 +34,9 @@ const TYPE_LABELS: Record<string, string> = {
   tsunami: '쓰나미 (NOAA)',
   airraid: '우크라이나 경보',
   fx: '통화 약세',
+  kralert: '재난문자 (국민재난안전포털)',
+  krwarn: '기상특보 (기상청)',
+  krquake: '국내 지진 (기상청)',
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -64,6 +68,9 @@ const TYPE_COLORS: Record<string, string> = {
   tsunami: 'text-blue-400',
   airraid: 'text-rose-400',
   fx: 'text-zinc-200',
+  kralert: 'text-red-400',
+  krwarn: 'text-orange-300',
+  krquake: 'text-red-300',
 };
 
 const TYPE_BORDER: Record<string, string> = {
@@ -95,6 +102,9 @@ const TYPE_BORDER: Record<string, string> = {
   tsunami: 'border-blue-500/50',
   airraid: 'border-rose-500/50',
   fx: 'border-zinc-400/40',
+  kralert: 'border-red-500/50',
+  krwarn: 'border-orange-500/40',
+  krquake: 'border-red-500/40',
 };
 
 const LINK_LABELS: Record<string, string> = {
@@ -117,6 +127,9 @@ const LINK_LABELS: Record<string, string> = {
   tsunami: '회보 원문 열기',
   airraid: 'alerts.in.ua 열기',
   fx: '출처 열기',
+  kralert: '재난문자 원문 열기',
+  krwarn: '기상청 특보 보기',
+  krquake: '기상청 진도 정보 열기',
   mil: 'adsb.lol 에서 추적',
   emergency: 'adsb.lol 에서 추적',
 };
@@ -295,6 +308,11 @@ export default function EntityDetail() {
           </div>
         ))}
       </div>
+
+      {/* 해협 통항: 같은 기간 시장 지표 */}
+      {(entity.type === 'chokepointFlow' || entity.type === 'chokepoint') && (
+        <div className="px-3 pb-2 shrink-0 font-sans"><MarketImpact /></div>
+      )}
 
       {/* ISS: 라이브 스트림 버튼 */}
       {isISS && (

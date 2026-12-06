@@ -62,6 +62,7 @@ export interface ExtraFeedItem {
 export const EXTRA_LAYER_FEED: Record<string, string> = {
   chokepointFlow: 'chokepoints', conflict: 'conflict', notam: 'notam', grid: 'grid', outbreaks: 'outbreaks',
   food: 'food', bgp: 'bgp', tsunami: 'tsunami', airraid: 'airraid', fx: 'fx',
+  kralert: 'kralert', krwarn: 'krwarn', krquake: 'krquake', krcctv: 'krcctv',
 };
 Object.assign(LAYER_FEED, EXTRA_LAYER_FEED);
 

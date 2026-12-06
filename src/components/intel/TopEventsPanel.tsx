@@ -4,6 +4,7 @@ import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStor
 import {
   KindIcon, KIND_META, SEVERITY_META, timeAgo, staleDataLabel, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
 } from './common';
+import { MarketImpact, MarketStrip } from '@/components/MarketImpact';
 
 const POLL_MS = 2 * 60 * 1000;
 
@@ -98,6 +99,7 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
                 교차 확인: {ev.confirmedBy.map((c) => c.title).join(', ')}
               </p>
             </div>
+            {ev.kind === 'chokepoint' && <MarketImpact />}
             <NearbyCctvButtons lat={ev.lat} lng={ev.lng} />
           </div>
         )}
@@ -209,6 +211,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
           )}
         </>
       )}
+      {!compact && <MarketStrip />}
     </section>
   );
 }

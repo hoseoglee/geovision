@@ -8,6 +8,7 @@ import {
   type CCTVData,
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
+import HlsVideo from './HlsVideo';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
   traffic: 'TRAFFIC',
@@ -128,7 +129,10 @@ export default function CCTVViewer() {
       {/* Video/Image area */}
       {!minimized && (
         <div className="bg-black border border-emerald-500/40 border-t-0 rounded-b overflow-hidden">
-          {hasPlayer ? (
+          {cctv.hlsUrl ? (
+            // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
+            <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${cctv.name}`} />
+          ) : hasPlayer ? (
             // Windy player embed (timelapse)
             <iframe
               key={cctv.id}

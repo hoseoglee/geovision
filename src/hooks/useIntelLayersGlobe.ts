@@ -583,6 +583,10 @@ const EXTRA_SPECS: LayerSpec<ExtraFeedItem>[] = [
   extraSpec('tsunami', { feed: 'tsunami', kind: '쓰나미', css: RED, entityType: 'tsunami', sourceName: 'NOAA tsunami.gov', intervalMs: 2 * 60_000, labelFrom: 'info', ring: true }),
   extraSpec('airraid', { feed: 'airraid', kind: '공습경보', css: '#ff375f', entityType: 'airraid', sourceName: 'alerts.in.ua', intervalMs: 60_000, labelFrom: 'warning' }),
   extraSpec('fx', { feed: 'fx', kind: '통화 약세', css: '#e5e5ea', entityType: 'fx', sourceName: 'ECB·ExchangeRate-API', intervalMs: 60 * 60_000, labelFrom: 'warning' }),
+  // 한국 — 재난문자(빨강: 생명·안전), 기상특보(주황: 생활 차질), 국내 지진(빨강 링)
+  extraSpec('kralert', { feed: 'kralert', kind: '재난문자', css: RED, entityType: 'kralert', sourceName: '국민재난안전포털', intervalMs: 3 * 60_000, labelFrom: 'warning' }),
+  extraSpec('krwarn', { feed: 'krwarn', kind: '기상특보', css: ORANGE, entityType: 'krwarn', sourceName: '기상청', intervalMs: 10 * 60_000, labelFrom: 'warning', ring: true }),
+  extraSpec('krquake', { feed: 'krquake', kind: '국내 지진', css: RED, entityType: 'krquake', sourceName: '기상청', intervalMs: 5 * 60_000, labelFrom: 'info', ring: true }),
 ];
 
 export const INTEL_LAYER_IDS = ['gdacs', 'outages', 'gpsjam', 'newsSpikes', 'emergency', ...EXTRA_SPECS.map((s) => s.id)] as const;
