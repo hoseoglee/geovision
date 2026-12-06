@@ -8,22 +8,30 @@ export default memo(function FpsMonitor() {
   const [history, setHistory] = useState<number[]>(Array(30).fill(60));
   const frameRef = useRef<number>(0);
   const lastRef = useRef(performance.now());
-  const countRef = useRef(0);
 
   useEffect(() => {
     let running = true;
 
+    // 화면이 쉴 때(다시 그릴 게 없을 때)는 프레임이 띄엄띄엄 온다 → 0.1초 넘는 간격은 '쉼'으로 보고 빼고,
+    // 실제로 그리는 동안의 간격만으로 FPS 를 낸다. 쉬는 중엔 마지막 값을 유지 (2026-12-06, 필요할 때만 렌더로 바뀐 뒤)
+    let prev = performance.now();
+    let deltas: number[] = [];
     function measure() {
       if (!running) return;
-      countRef.current++;
       const now = performance.now();
+      const d = now - prev;
+      prev = now;
+      if (d < 100) deltas.push(d);
       if (now - lastRef.current >= 500) {
-        const fps = Math.round(countRef.current / ((now - lastRef.current) / 1000));
-        countRef.current = 0;
         lastRef.current = now;
-        setDisplayFps(fps);
-        setFps(fps);
-        setHistory((prev) => [...prev.slice(1), fps]);
+        if (deltas.length >= 5) {
+          const avg = deltas.reduce((a, x) => a + x, 0) / deltas.length;
+          const fps = Math.min(120, Math.round(1000 / avg));
+          setDisplayFps(fps);
+          setFps(fps);
+          setHistory((h) => [...h.slice(1), fps]);
+        }
+        deltas = [];
       }
       frameRef.current = requestAnimationFrame(measure);
     }

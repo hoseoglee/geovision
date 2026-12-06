@@ -73,7 +73,9 @@ html, body, #root {
 /* 성능(2026-12-06): 지구본(WebGL) 위의 backdrop-filter 는 렌더마다 패널 뒤를 다시 흐려 조작이 버벅였다.
    흐림 없이 거의 불투명한 짙은 판으로 — 보기엔 hermes 패널과 같은 톤. */
 [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-.fixed[class*="bg-zinc-9"], .fixed[class*="bg-black/"], .absolute[class*="bg-zinc-9"], .absolute[class*="bg-black/"] {
+/* 지구본 위 패널(반투명 bg-zinc-900/xx·bg-black/xx) — 밝은 위성사진 위에서도 글자가 읽히게 거의 불투명하게.
+   화면 전체를 덮는 오버레이(inset-0)는 제외 */
+[class*="bg-zinc-900/"]:not(.inset-0), [class*="bg-zinc-950/"]:not(.inset-0), [class*="bg-black/"]:not(.inset-0) {
   background-color: rgba(25, 25, 27, 0.9) !important;
 }
 [class*="bg-zinc-900/"], [class*="bg-zinc-950/"], [class*="bg-black/"] {
