@@ -60,7 +60,7 @@ export default memo(function Legend() {
         <LegendSection title="분쟁 사건" items={[{ color: 'bg-[#ff453a]', label: '점 크기 = 심각도(사망자)' }]} />
       )}
       {has('outbreaks') && (
-        <LegendSection title="감염병 발생" items={[{ color: 'bg-[#ff6961]', label: '나라 중심 표시 — 중증 질환은 크게' }]} />
+        <LegendSection title="감염병 발생" items={[{ color: 'bg-[#e879f9]', label: '나라 중심 표시 — 중증 질환은 크게' }]} />
       )}
       {has('tsunami') && (
         <LegendSection title="쓰나미" items={[{ color: 'border-2 border-[#ff453a] bg-transparent', label: '회보 지역(링)' }]} />
