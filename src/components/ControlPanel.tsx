@@ -18,6 +18,7 @@ import CCTVFilter from './CCTVFilter';
 import { MeasurementControls } from './MeasurementPanel';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import TopEventsPanel from './intel/TopEventsPanel';
+import CyberKevPanel from './intel/CyberKevPanel';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
 const CORE_LAYERS: { id: string; label: string }[] = [
@@ -225,6 +226,7 @@ export default function ControlPanel() {
             <span className="flex-1 text-left">지난 7일 사건 다시 보기</span>
             <ChevronRight size={14} aria-hidden="true" className="text-zinc-500" />
           </button>
+          <CyberKevPanel />
           <div className="border-t border-white/10" />
           <CoreLayers />
           <Legend />

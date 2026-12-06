@@ -33,6 +33,7 @@ const TYPE_LABELS: Record<string, string> = {
   tsunami: '쓰나미 (NOAA)',
   airraid: '우크라이나 경보',
   fx: '통화 약세',
+  sanctionedShip: '제재 선박 (OpenSanctions·OFAC)',
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -64,6 +65,7 @@ const TYPE_COLORS: Record<string, string> = {
   tsunami: 'text-blue-400',
   airraid: 'text-rose-400',
   fx: 'text-zinc-200',
+  sanctionedShip: 'text-red-400',
 };
 
 const TYPE_BORDER: Record<string, string> = {
@@ -95,6 +97,7 @@ const TYPE_BORDER: Record<string, string> = {
   tsunami: 'border-blue-500/50',
   airraid: 'border-rose-500/50',
   fx: 'border-zinc-400/40',
+  sanctionedShip: 'border-red-500/60',
 };
 
 const LINK_LABELS: Record<string, string> = {
@@ -117,6 +120,7 @@ const LINK_LABELS: Record<string, string> = {
   tsunami: '회보 원문 열기',
   airraid: 'alerts.in.ua 열기',
   fx: '출처 열기',
+  sanctionedShip: '제재 목록 원문 열기',
   mil: 'adsb.lol 에서 추적',
   emergency: 'adsb.lol 에서 추적',
 };

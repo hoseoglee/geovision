@@ -182,6 +182,8 @@ async function pollEmergency() {
 // ── 4. ships — aisstream WebSocket 상시 수집(MMSI 별 최신, 60분 지난 것 제거) ──
 defFeed('ships', 'stream.aisstream.io', 30);
 const ships = new Map();
+// AIS 정적 정보(MMSI → IMO·이름·호출부호) — 제재 선박 IMO 일치용(feeds-more.mjs 가 저장·활용)
+export const shipStatic = new Map();
 for (const s of feeds.ships.items) if (Date.now() - s.t < HOUR) ships.set(s.mmsi, s);
 const ais = { connected: false, lastMsgAt: 0, msgs: 0, reconnects: 0 };
 function startAis() {
@@ -194,13 +196,18 @@ function startAis() {
     ws.binaryType = 'arraybuffer';
     const opened = Date.now();
     ws.onopen = () => {
-      ws.send(JSON.stringify({ APIKey: key, BoundingBoxes: [[[-90, -180], [90, 180]]], FilterMessageTypes: ['PositionReport'] }));
+      ws.send(JSON.stringify({ APIKey: key, BoundingBoxes: [[[-90, -180], [90, 180]]], FilterMessageTypes: ['PositionReport', 'ShipStaticData'] }));
       ais.connected = true; log('ais connected');
     };
     ws.onmessage = (ev) => {
       let t = ev.data; if (typeof t !== 'string') t = Buffer.from(t).toString('utf8');
       let m; try { m = JSON.parse(t); } catch { return; }
       if (m.error) { feeds.ships.error = `aisstream: ${m.error}`; return; }
+      if (m.MessageType === 'ShipStaticData') {
+        const sd = m.Message?.ShipStaticData || {}; const id = m.MetaData?.MMSI ?? sd.UserID;
+        if (id) shipStatic.set(id, { imo: sd.ImoNumber || 0, name: String(sd.Name || '').trim(), callsign: String(sd.CallSign || '').trim(), type: sd.Type ?? null, t: Date.now() });
+        ais.lastMsgAt = Date.now(); return;
+      }
       const md = m.MetaData || {}, p = m.Message?.PositionReport || {};
       const lat = p.Latitude ?? md.latitude, lng = p.Longitude ?? md.longitude;
       const mmsi = md.MMSI ?? p.UserID;

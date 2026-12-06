@@ -9,7 +9,7 @@ import type { FlightData } from '@/providers/FlightProvider';
 import type { MilAircraftData } from '@/providers/AdsbProvider';
 import type { ShipData } from '@/providers/ShipProvider';
 import { fetchSatellites } from '@/providers/SatelliteProvider';
-import { fetchFlights } from '@/providers/FlightProvider';
+import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
@@ -590,7 +590,9 @@ export default function Globe() {
                 HEADING: `${d.heading.toFixed(0)}°`,
                 LAT: d.lat.toFixed(4),
                 LNG: d.lng.toFixed(4),
-                출처: `OpenSky · ${getFeedMeta('flights').updatedAt ? new Date(getFeedMeta('flights').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'} 위치`,
+                출처: d.source && d.source !== 'OpenSky'
+                  ? `${d.source} (OpenSky 대체) · 실시간 위치`
+                  : `OpenSky · ${getFeedMeta('flights').updatedAt ? new Date(getFeedMeta('flights').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'} 위치`,
               },
               url: cs ? `https://www.flightradar24.com/${cs}` : undefined,
               newsQuery: cs ? `${cs} flight` : undefined,
@@ -1289,7 +1291,8 @@ export default function Globe() {
     let cancelled = false;
 
     async function updateFlights() {
-      const flights = await fetchFlights();
+      // OpenSky 가 비면 지금 보는 화면 중심 주변을 대체 수집처에서 받는다
+      const flights = await fetchFlights(viewerRef.current ? flightViewCenter(viewerRef.current) : null);
       if (cancelled || !viewerRef.current) return;
 
       // 기존 항공기 billboard 매핑 정리

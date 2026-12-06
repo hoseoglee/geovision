@@ -583,6 +583,8 @@ const EXTRA_SPECS: LayerSpec<ExtraFeedItem>[] = [
   extraSpec('tsunami', { feed: 'tsunami', kind: '쓰나미', css: RED, entityType: 'tsunami', sourceName: 'NOAA tsunami.gov', intervalMs: 2 * 60_000, labelFrom: 'info', ring: true }),
   extraSpec('airraid', { feed: 'airraid', kind: '공습경보', css: '#ff375f', entityType: 'airraid', sourceName: 'alerts.in.ua', intervalMs: 60_000, labelFrom: 'warning' }),
   extraSpec('fx', { feed: 'fx', kind: '통화 약세', css: '#e5e5ea', entityType: 'fx', sourceName: 'ECB·ExchangeRate-API', intervalMs: 60 * 60_000, labelFrom: 'warning' }),
+  // 제재 목록(OpenSanctions·OFAC) × AIS — 선박 아이콘 위에 빨간 링, IMO 일치·MMSI+이름 일치는 critical, MMSI만 일치는 warning
+  extraSpec('sanctionedShips', { feed: 'sanctionships', kind: '제재 선박', css: RED, entityType: 'sanctionedShip', sourceName: 'OpenSanctions·OFAC·AIS', intervalMs: 60_000, labelFrom: 'warning', ring: true }),
 ];
 
 export const INTEL_LAYER_IDS = ['gdacs', 'outages', 'gpsjam', 'newsSpikes', 'emergency', ...EXTRA_SPECS.map((s) => s.id)] as const;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { fetchFeedStatus, type FeedStatusEntry } from '@/providers/feedClient';
 import { LAYER_FEED } from '@/providers/IntelFeedsProvider';
+import { flightSourceFromStatus } from '@/providers/FlightProvider';
 import { MenuIcon } from './MenuIcon';
 
 // 아이콘은 MenuIcon(단색 선 아이콘, 글자색 상속)으로 통일 — 이모지 아이콘 사용 안 함
@@ -40,6 +41,7 @@ const GROUPS: { title: string; layers: LayerDef[] }[] = [
       { id: 'mil', label: '군용기', source: 'adsb.lol', hint: '공개 ADS-B 로 잡히는 군용기, 2분 갱신' },
       { id: 'flights', label: '항공기', source: 'OpenSky', hint: '약 20분 주기 — 실시간 아님' },
       { id: 'ships', label: '선박', source: 'AIS', hint: '화면 영역의 AIS 실시간 위치' },
+      { id: 'sanctionedShips', label: '제재 선박', source: 'OpenSanctions·OFAC', hint: '미국·EU·영국·유엔 등 제재 목록에 오른 배 중 지금 AIS 로 잡히는 것 — IMO·MMSI 로 대조' },
       { id: 'satellites', label: '위성', source: 'SatNOGS', hint: '궤도요소로 현재 위치 계산' },
       { id: 'osint', label: 'OSINT 뉴스', source: 'GDELT·ReliefWeb', hint: '기사 위치' },
     ],
@@ -91,6 +93,9 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
             // 이미 켜져 있으면 끌 수는 있어야 하므로 꺼진 상태에서만 막는다
             const locked = !!hint?.full && !isActive;
             const infoId = `key-info-${layer.id}`;
+            // 항공기는 OpenSky 가 막히면 adsb.fi 대체로 바뀐다 — 출처 칸에 그대로 보여 준다
+            const fsrc = layer.id === 'flights' ? flightSourceFromStatus(status) : null;
+            const source = fsrc ? fsrc.label : layer.source;
             const showInfo = infoOpen === layer.id;
             return (
               <div key={layer.id}>
@@ -129,9 +134,12 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
                       </button>
                     )}
                   </span>
-                  {layer.source && (
-                    <span className="shrink-0 max-w-[84px] truncate text-[10px] text-zinc-500" title={`출처: ${layer.source}`}>
-                      {layer.source}
+                  {source && (
+                    <span
+                      className={`shrink-0 max-w-[84px] truncate text-[10px] ${fsrc?.fallback ? 'text-[#ff9f0a]/90' : 'text-zinc-500'}`}
+                      title={fsrc?.fallback ? `OpenSky 가 응답하지 않아 ${source} 중 — 주요 공항권과 지금 보는 화면 주변만 표시` : `출처: ${source}`}
+                    >
+                      {source}
                     </span>
                   )}
                   {isActive && (

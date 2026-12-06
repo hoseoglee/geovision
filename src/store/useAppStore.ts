@@ -13,7 +13,8 @@ export interface SelectedEntity {
     | 'port' | 'current' | 'sun'
     | 'pipeline' | 'refinery' | 'desalination'
     | 'gdacs' | 'outage' | 'gpsjam' | 'news' | 'mil' | 'emergency'
-    | 'chokepointFlow' | 'conflict' | 'airspace' | 'grid' | 'outbreak' | 'food' | 'bgp' | 'tsunami' | 'airraid' | 'fx';
+    | 'chokepointFlow' | 'conflict' | 'airspace' | 'grid' | 'outbreak' | 'food' | 'bgp' | 'tsunami' | 'airraid' | 'fx'
+    | 'sanctionedShip';
   name: string;
   details: Record<string, string | number>;
   url?: string;

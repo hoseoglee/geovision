@@ -4,7 +4,7 @@ import {
   Moon, Thermometer, Cable, Shield, Radiation, Anchor, Waves, Sun, Eye, CarFront, Wind,
   Tornado, Mountain, Flame, Fuel, Factory, Droplets, Swords, Radar, Circle,
   TriangleAlert, WifiOff, LocateOff, TrendingUp, Siren, Crosshair,
-  Merge, Bomb, Ban, Zap, Biohazard, Wheat, Network, BellRing, TrendingDown,
+  Merge, Bomb, Ban, Zap, Biohazard, Wheat, Network, BellRing, TrendingDown, ShieldAlert,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -20,6 +20,7 @@ const ICONS: Record<string, LucideIcon> = {
   mil: Crosshair, emergency: Siren,
   chokepointFlow: Merge, conflict: Bomb, notam: Ban, grid: Zap, outbreaks: Biohazard, food: Wheat,
   bgp: Network, tsunami: Waves, airraid: BellRing, fx: TrendingDown,
+  sanctionedShips: ShieldAlert,
 };
 
 export function MenuIcon({ id, size = 14 }: { id: string; size?: number }) {
