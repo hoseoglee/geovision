@@ -222,7 +222,10 @@ export default function Globe() {
       fullscreenButton: false,
       infoBox: false,
       selectionIndicator: false,
-      imageryProvider: hasValidToken ? undefined : false as any,
+      // 기본 레이어(Bing)를 만들지 않는다 — 곧바로 viewMode 효과가 베이스맵을 깔기 때문.
+      // 예전엔 기본 레이어를 로딩 중에 빼면서 그 타일들이 '로딩 중' 고아로 남아 tilesLoaded 가 영원히 false →
+      // Cesium 이 매 프레임 다시 그려 조작이 버벅였다 (2026-12-06 측정: 정지 상태 초당 30프레임).
+      baseLayer: false,
       requestRenderMode: true,
       maximumRenderTimeChange: 0.5,
     });
@@ -273,15 +276,8 @@ export default function Globe() {
           console.warn('Google 3D Tiles not available:', e);
         }
       })();
-    } else {
-      const cartoProvider = new Cesium.UrlTemplateImageryProvider({
-        url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-        credit: new Cesium.Credit('© OpenStreetMap contributors © CARTO'),
-        minimumLevel: 0,
-        maximumLevel: 18,
-      });
-      viewer.imageryLayers.addImageryProvider(cartoProvider);
     }
+    // 베이스맵(위성사진/다크맵)은 아래 viewMode 효과가 깐다
 
     // 호버 시 라벨/툴팁 표시 + 마우스 좌표 추적
     const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -953,10 +949,13 @@ export default function Globe() {
     }
 
     const layers = viewer.imageryLayers;
-    if (layers.length > 0) {
-      layers.remove(layers.get(0), false);
+    const hadBase = layers.length > 0;
+    if (hadBase) {
+      layers.remove(layers.get(0), true);
     }
     layers.addImageryProvider(provider, 0);
+    // 로딩 중에 뺀 레이어의 타일이 고아로 남지 않게 타일을 한 번 새로 읽힌다 (끝없는 재렌더 방지)
+    if (hadBase) (viewer.scene.globe as any)._surface?.invalidateAllTiles?.();
     viewer.scene.requestRender();
   }, [viewMode]);
 
