@@ -180,6 +180,7 @@ export default function Globe() {
   const setLastUpdated = useAppStore((s) => s.setLastUpdated);
   const setAreaBriefingTarget = useAppStore((s) => s.setAreaBriefingTarget);
   const viewMode = useAppStore((s) => s.viewMode);
+  const selectedEntity = useAppStore((s) => s.selectedEntity);
 
   // 4D Playback timeline
   const timelineMode = useTimelineStore((s) => s.mode);
