@@ -44,35 +44,10 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
     setResult(null);
 
     try {
-      // Use thumbnailUrl for Windy cams, otherwise no image available for static YouTube cams
+      // 정지 이미지(썸네일)가 있는 카메라만 분석한다. 없으면 분석하지 않는다 — 예전엔 가짜 분석문을 만들어 보여줬다(2026-12-06 제거)
       const imageUrl = cctv.thumbnailUrl;
       if (!imageUrl) {
-        // No thumbnail — request simulated analysis
-        const res = await fetch(import.meta.env.BASE_URL + 'api/ai/analyze-cctv', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageUrl: 'https://placeholder.invalid/no-image.jpg',
-            cameraName: cctv.name,
-            location: `${cctv.city}, ${cctv.country}`,
-          }),
-        });
-
-        if (!res.ok) {
-          // API 서버(server/server.mjs) 없이 vite dev 로 띄운 경우 — 클라이언트 시뮬레이션
-          setResult({
-            analysis: `[SIMULATED] ${cctv.name}: Moderate crowd activity observed. Traffic flow is normal. Weather appears clear with good visibility. No unusual incidents detected.`,
-            crowdDensity: 'medium',
-            trafficLevel: 'normal',
-            weather: 'clear',
-            timestamp: Date.now(),
-            simulated: true,
-          });
-          return;
-        }
-
-        const data = await res.json();
-        setResult(data);
+        setError('이 카메라는 정지 이미지를 얻을 수 없어 AI 분석을 할 수 없습니다.');
         return;
       }
 
@@ -87,30 +62,14 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
       });
 
       if (!res.ok) {
-        // API not available — client-side simulation fallback
-        setResult({
-          analysis: `[SIMULATED] ${cctv.name}: Moderate crowd activity observed. Traffic flow is normal. Weather appears clear with good visibility. No unusual incidents detected.`,
-          crowdDensity: 'medium',
-          trafficLevel: 'normal',
-          weather: 'clear',
-          timestamp: Date.now(),
-          simulated: true,
-        });
+        setError(`분석 서버 응답 오류 (HTTP ${res.status}) — 잠시 후 다시 시도하세요.`);
         return;
       }
 
       const data = await res.json();
       setResult(data);
     } catch {
-      // Network error — client-side simulation
-      setResult({
-        analysis: `[SIMULATED] ${cctv.name}: Moderate crowd activity observed. Traffic flow is normal. Weather appears clear with good visibility. No unusual incidents detected.`,
-        crowdDensity: 'medium',
-        trafficLevel: 'normal',
-        weather: 'clear',
-        timestamp: Date.now(),
-        simulated: true,
-      });
+      setError('분석 서버에 연결할 수 없습니다.');
     } finally {
       setLoading(false);
     }

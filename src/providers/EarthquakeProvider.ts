@@ -1,3 +1,5 @@
+import { fetchFeed, getFeedMeta } from './feedClient';
+
 export interface EarthquakeData {
   id: string;
   magnitude: number;
@@ -6,59 +8,38 @@ export interface EarthquakeData {
   lng: number;
   depth: number;
   time: number;
+  url?: string;
+  tsunami?: number | boolean;
+  alert?: string | null;
 }
 
-// M4.0 이상만 조회 — 사람이 체감할 수 있는 규모의 지진만 표시
-const USGS_URL =
-  'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=100&orderby=time&minmagnitude=4';
-
-let _lastSimulated = false;
-let _lastError: string | null = null;
-let _lastLatency = 0;
+interface QuakeItem {
+  id: string; mag: number; place: string; lat: number; lng: number; depth: number;
+  time: number; url?: string; tsunami?: number | boolean; alert?: string | null;
+}
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
+  return getFeedMeta('quakes');
 }
 
-/**
- * USGS API에서 최근 지진 데이터를 가져옴
- */
+/** 서버 feed(api/feeds/quakes, 원천 USGS M2.5+, 5분 주기) */
 export async function fetchEarthquakes(): Promise<EarthquakeData[]> {
-  const _start = Date.now();
-  try {
-    const res = await fetch(USGS_URL);
-    if (!res.ok) {
-      _lastSimulated = false; _lastError = `HTTP ${res.status}`; _lastLatency = Date.now() - _start;
-      return [];
-    }
-
-    const json = await res.json();
-    const features: any[] = json.features;
-    if (!features) return [];
-
-    const earthquakes: EarthquakeData[] = [];
-
-    for (const feature of features) {
-      const props = feature.properties;
-      const coords = feature.geometry?.coordinates;
-
-      if (!coords || coords.length < 3) continue;
-
-      earthquakes.push({
-        id: feature.id ?? '',
-        magnitude: props.mag ?? 0,
-        place: props.place ?? '',
-        lng: coords[0],
-        lat: coords[1],
-        depth: coords[2],
-        time: props.time ?? 0,
-      });
-    }
-
-    _lastSimulated = false; _lastError = null; _lastLatency = Date.now() - _start;
-    return earthquakes;
-  } catch (e) {
-    _lastError = e instanceof Error ? e.message : String(e); _lastLatency = Date.now() - _start;
-    return [];
+  const res = await fetchFeed<QuakeItem>('quakes', { ttlMs: 120_000 });
+  const out: EarthquakeData[] = [];
+  for (const q of res.items) {
+    if (typeof q?.lat !== 'number' || typeof q?.lng !== 'number') continue;
+    out.push({
+      id: String(q.id ?? ''),
+      magnitude: q.mag ?? 0,
+      place: q.place ?? '',
+      lat: q.lat,
+      lng: q.lng,
+      depth: q.depth ?? 0,
+      time: q.time ?? 0,
+      url: q.url,
+      tsunami: q.tsunami,
+      alert: q.alert ?? null,
+    });
   }
+  return out;
 }

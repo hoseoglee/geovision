@@ -42,6 +42,7 @@ export default function DailyBrief() {
   const [visible, setVisible] = useState(() => !hasSeenToday());
   const [data, setData] = useState<BriefData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const close = useCallback(() => {
     setVisible(false);
@@ -78,20 +79,9 @@ export default function DailyBrief() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (!cancelled) setData(json);
-      } catch {
-        // Fallback: client-side simulated data
-        if (!cancelled) {
-          setData({
-            timestamp: Date.now(),
-            sections: [
-              { level: 'critical', items: ['[SIMULATED] No critical seismic events (M6.0+) detected in the last 24 hours.'] },
-              { level: 'warning', items: ['[SIMULATED] M5.2 earthquake near Tonga Islands.', '[SIMULATED] M5.0 earthquake near Honshu, Japan.'] },
-              { level: 'info', items: ['[SIMULATED] Total tracked entities: ~12,400', '[SIMULATED] Active data sources: 5/7 online'] },
-            ],
-            summary: '[SIMULATED] Global situation normal. No immediate threats detected.',
-            simulated: true,
-          });
-        }
+      } catch (e) {
+        // 가짜 브리핑을 만들지 않는다 (2026-12-06) — 실패를 그대로 알린다
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -144,6 +134,11 @@ export default function DailyBrief() {
             </div>
           )}
 
+          {!loading && !data && error && (
+            <div className="text-center py-6 text-[11px] text-zinc-400">
+              브리핑을 불러오지 못했습니다 ({error}). 서버의 AI 브리핑이 준비되지 않았을 수 있습니다.
+            </div>
+          )}
           {data && data.sections.map((section, idx) => {
             const config = LEVEL_CONFIG[section.level];
             return (

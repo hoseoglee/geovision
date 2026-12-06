@@ -35,12 +35,11 @@ const CITIES: { name: string; lat: number; lng: number }[] = [
 let cache: { data: WeatherData[]; timestamp: number } | null = null;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
-let _lastSimulated = false;
 let _lastError: string | null = null;
 let _lastLatency = 0;
 
 export function getProviderMeta() {
-  return { simulated: _lastSimulated, error: _lastError, latency: _lastLatency };
+  return { simulated: false as const, error: _lastError, latency: _lastLatency, updatedAt: cache?.timestamp ?? null, source: 'Open-Meteo' };
 }
 
 /** weather code → 간단한 설명 (WMO 코드) */
@@ -68,18 +67,6 @@ export function weatherCodeToIcon(code: number): string {
   return '⛈';
 }
 
-function generateSimulationData(): WeatherData[] {
-  return CITIES.map((c) => ({
-    city: c.name,
-    lat: c.lat,
-    lng: c.lng,
-    temperature: Math.round((Math.random() * 40 - 10) * 10) / 10,
-    windSpeed: Math.round(Math.random() * 30 * 10) / 10,
-    precipitation: Math.round(Math.random() * 5 * 10) / 10,
-    weatherCode: [0, 1, 2, 3, 51, 61, 71, 80, 95][Math.floor(Math.random() * 9)],
-  }));
-}
-
 /**
  * Open-Meteo API에서 20개 주요 도시의 현재 기상 데이터 조회
  */
@@ -96,7 +83,7 @@ export async function fetchWeather(): Promise<WeatherData[]> {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,wind_speed_10m,precipitation,weather_code`;
 
     const res = await fetch(url);
-    if (!res.ok) { _lastSimulated = true; _lastError = `HTTP ${res.status}`; _lastLatency = Date.now() - _start; return fallback(); }
+    if (!res.ok) { _lastError = `HTTP ${res.status}`; _lastLatency = Date.now() - _start; return cache?.data ?? []; }
 
     const json = await res.json();
     // Open-Meteo returns array when multiple coordinates
@@ -117,19 +104,14 @@ export async function fetchWeather(): Promise<WeatherData[]> {
       });
     }
 
-    if (weather.length === 0) { _lastSimulated = true; _lastError = null; _lastLatency = Date.now() - _start; return fallback(); }
+    if (weather.length === 0) { _lastError = '응답에 기상 데이터 없음'; _lastLatency = Date.now() - _start; return cache?.data ?? []; }
 
     cache = { data: weather, timestamp: Date.now() };
-    _lastSimulated = false; _lastError = null; _lastLatency = Date.now() - _start;
+    _lastError = null; _lastLatency = Date.now() - _start;
     return weather;
   } catch (e) {
-    _lastSimulated = true; _lastError = e instanceof Error ? e.message : String(e); _lastLatency = Date.now() - _start;
-    return fallback();
+    _lastError = e instanceof Error ? e.message : String(e); _lastLatency = Date.now() - _start;
+    // 실패 시: 직전에 받은 진짜 값이 있으면 그것, 없으면 빈 목록 (무작위 값 금지)
+    return cache?.data ?? [];
   }
-}
-
-function fallback(): WeatherData[] {
-  const data = generateSimulationData();
-  cache = { data, timestamp: Date.now() };
-  return data;
 }

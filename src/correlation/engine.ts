@@ -6,6 +6,8 @@ import { TemporalBuffer } from './TemporalBuffer';
 import { AnomalyDetector, type AnomalyResult } from './AnomalyDetector';
 import { type CorrelationRule, type CorrelationContext, type CorrelationAlert } from './rules';
 import { compileDSL, BUILTIN_RULES_DSL, type RuleDSL } from './ruleDSL';
+
+const ROUTE_DEVIATION_RULE_IDS = new Set(['ship-route-deviation', 'adsb-route-deviation']);
 import { ruleStorage } from './ruleStorage';
 import { CHOKEPOINTS } from '@/data/chokepoints';
 import { NUCLEAR_PLANTS } from '@/data/overlayData';
@@ -37,7 +39,10 @@ export class CorrelationEngine {
   private recompileRules(): void {
     this.rules = [];
     for (const dsl of this.dslRules.values()) {
-      if (dsl.enabled) this.rules.push(compileDSL(dsl));
+      // 경로 이탈 규칙은 evaluateRouteDeviations 가 방위 이력으로 따로 판단한다.
+      // 일반 규칙으로도 컴파일하면 '자기 자신이 반경 10km 안에 1대' 조건이 항상 참이라
+      // 군용기·선박이 보이기만 하면 'ROUTE DEVIATION' 가짜 경보가 났다 (2026-12-06 수정).
+      if (dsl.enabled && !ROUTE_DEVIATION_RULE_IDS.has(dsl.id)) this.rules.push(compileDSL(dsl));
     }
   }
 

@@ -11,7 +11,8 @@ import type { ShipData } from '@/providers/ShipProvider';
 import { fetchSatellites } from '@/providers/SatelliteProvider';
 import { fetchFlights } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
-import { fetchShips, connectAISStream, disconnectAISStream, isAISConnected } from '@/providers/ShipProvider';
+import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
+import { getFeedMeta } from '@/providers/feedClient';
 import { fetchCCTVs, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
@@ -46,6 +47,7 @@ import { useTrajectoryStore } from '@/store/useTrajectoryStore';
 import { behavioralProfiler } from '@/behavioral';
 import { useDarkVesselStore, CHOKEPOINT_GATES } from '@/store/useDarkVesselStore';
 import { useInfoWarfareGlobe } from '@/hooks/useInfoWarfareGlobe';
+import { useIntelLayersGlobe, getIntelPick, nearestIntel, type OcclusionColl } from '@/hooks/useIntelLayersGlobe';
 
 const FILTER_SHADERS: Record<string, string> = {
   crt: crtShader,
@@ -70,6 +72,9 @@ const ISS_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www
 // 선박 아이콘 — 밝은 파란색 삼각형 (위를 향하는 뱃머리)
 const SHIP_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><polygon points="10,2 4,16 10,13 16,16" fill="#4DA6FF" stroke="#FFF" stroke-width="0.8"/></svg>`)}`;
 
+// 군용기 — 일반 항공기(노랑)와 구분되는 산호색
+const MIL_COLOR = Cesium.Color.fromCssColorString('#ff6b6b');
+
 const SHIP_TYPE_COLORS: Record<string, Cesium.Color> = {
   cargo: Cesium.Color.fromCssColorString('#4DA6FF'),
   tanker: Cesium.Color.fromCssColorString('#FF8C00'),
@@ -93,6 +98,9 @@ type BillboardMeta = {
   type: 'adsb';
   data: MilAircraftData;
 };
+
+/** 지진 이름 → USGS 상세 페이지 (클릭 상세에서 'USGS 에서 보기' 링크) */
+const quakeUrlByName = new Map<string, string | undefined>();
 
 interface TooltipState {
   x: number;
@@ -136,6 +144,8 @@ export default function Globe() {
   // CCTV 카메라 이동 리스너 해제 함수
   const cctvCameraListenerRef = useRef<(() => void) | null>(null);
   const adsbPrimitiveRef = useRef<Cesium.BillboardCollection | null>(null);
+  // 신규 인텔 레이어(useIntelLayersGlobe)의 점·라벨 — 지평선 가림 처리 대상
+  const intelOcclusionRef = useRef<Set<OcclusionColl>>(new Set());
   const adsbLabelCollRef = useRef<Cesium.LabelCollection | null>(null);
 
   // Phase 1 — 데이터 강화 레이어
@@ -294,7 +304,7 @@ export default function Globe() {
       const nowPick = performance.now();
       if (dragging || nowPick - lastPickMs < 60) return;
       lastPickMs = nowPick;
-      viewer.scene.canvas.style.cursor = nearestCctv(movement.endPosition) ? 'pointer' : '';
+      viewer.scene.canvas.style.cursor = (nearestCctv(movement.endPosition) || nearestIntel(viewer.scene, movement.endPosition, 10)) ? 'pointer' : '';
       // 이전 라벨 숨기기
       if (lastPicked?.label) {
         lastPicked.label.show = new Cesium.ConstantProperty(false);
@@ -383,18 +393,12 @@ export default function Globe() {
             ];
             // 항공기 항적 그리기 (heading 기반 전방 투영)
             const headRad = (d.heading || 0) * Math.PI / 180;
-            const spdKmPerMin = (d.velocity || 250) * 0.06; // m/s → km/min
+            const spdKmPerMin = (d.velocity || 0) * 0.06; // m/s → km/min
             const trailPoints: Cesium.Cartesian3[] = [];
             const futurePoints: Cesium.Cartesian3[] = [];
-            // 후방 항적 (5분)
-            for (let m = -5; m <= 0; m++) {
-              const dist = spdKmPerMin * m; // negative = backward
-              const dlat = (dist * Math.cos(headRad)) / 111;
-              const dlng = (dist * Math.sin(headRad)) / (111 * Math.cos(d.lat * Math.PI / 180));
-              trailPoints.push(Cesium.Cartesian3.fromDegrees(d.lng + dlng, d.lat + dlat, d.altitude || 10000));
-            }
-            // 전방 투영 (10분)
-            for (let m = 0; m <= 10; m++) {
+            // 후방 '항적'은 실제 이력이 아니라 직선 역산이라 그리지 않는다 (2026-12-06, 가짜 항적 제거)
+            // 전방 투영 (10분) — 현재 속도·방위 기준 추정선. 속도 정보가 없으면 그리지 않음
+            for (let m = 0; m <= (spdKmPerMin > 0 ? 10 : -1); m++) {
               const dist = spdKmPerMin * m;
               const dlat = (dist * Math.cos(headRad)) / 111;
               const dlng = (dist * Math.sin(headRad)) / (111 * Math.cos(d.lat * Math.PI / 180));
@@ -430,24 +434,17 @@ export default function Globe() {
             lines = [
               `🚢 ${d.name}`,
               `MMSI: ${d.mmsi}`,
-              `TYPE: ${d.shipType.toUpperCase()}`,
               `SPD: ${d.speed.toFixed(1)} kn`,
+              ...(d.t ? [`AIS: ${Math.max(0, Math.round((Date.now() - d.t) / 60000))}분 전 수신`] : []),
               `HDG: ${d.heading.toFixed(0)}°`,
             ];
             // 선박 항적 그리기 (heading 기반)
             const headRad = (d.heading || 0) * Math.PI / 180;
-            const spdKmPerMin = (d.speed || 10) * 1.852 / 60; // knots → km/min
+            const spdKmPerMin = (d.speed || 0) * 1.852 / 60; // knots → km/min
             const trailPoints: Cesium.Cartesian3[] = [];
             const futurePoints: Cesium.Cartesian3[] = [];
-            // 후방 항적 (15분)
-            for (let m = -15; m <= 0; m++) {
-              const dist = spdKmPerMin * m;
-              const dlat = (dist * Math.cos(headRad)) / 111;
-              const dlng = (dist * Math.sin(headRad)) / (111 * Math.cos(d.lat * Math.PI / 180));
-              trailPoints.push(Cesium.Cartesian3.fromDegrees(d.lng + dlng, d.lat + dlat, 0));
-            }
-            // 전방 투영 (30분)
-            for (let m = 0; m <= 30; m++) {
+            // 후방 '항적'은 직선 역산(가짜)이라 그리지 않는다. 전방 30분 추정선만 — 정박(0.5kn 미만)이면 생략
+            for (let m = 0; m <= (spdKmPerMin > 0.015 ? 30 : -1); m++) {
               const dist = spdKmPerMin * m;
               const dlat = (dist * Math.cos(headRad)) / 111;
               const dlng = (dist * Math.sin(headRad)) / (111 * Math.cos(d.lat * Math.PI / 180));
@@ -530,6 +527,10 @@ export default function Globe() {
     handler.setInputAction((click: { position: Cesium.Cartesian2 }) => {
       const picked = viewer.scene.pick(click.position);
 
+      // 인텔 레이어(재난 경보·인터넷 차단·GPS 교란·보도 급증·비상 신호) — 점/라벨 직접 클릭
+      const intel = getIntelPick(picked);
+      if (intel) { setSelectedEntity(intel); return; }
+
       // CCTV Billboard 클릭 — BillboardCollection 기반 카메라
       if (Cesium.defined(picked) && picked.primitive) {
         const cctvData = cctvBillboardDataRef.current.get(picked.primitive);
@@ -545,6 +546,8 @@ export default function Globe() {
       if (!meaningful) {
         const near = nearestCctv(click.position);
         if (near) { setSelectedCCTV(near); return; }
+        const nearIntel = nearestIntel(viewer.scene, click.position);
+        if (nearIntel) { setSelectedEntity(nearIntel); return; }
       }
 
       // Billboard 클릭 (위성, 항공기, 선박)
@@ -582,6 +585,7 @@ export default function Globe() {
                 HEADING: `${d.heading.toFixed(0)}°`,
                 LAT: d.lat.toFixed(4),
                 LNG: d.lng.toFixed(4),
+                출처: `OpenSky · ${getFeedMeta('flights').updatedAt ? new Date(getFeedMeta('flights').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'} 위치`,
               },
               url: cs ? `https://www.flightradar24.com/${cs}` : undefined,
               newsQuery: cs ? `${cs} flight` : undefined,
@@ -593,8 +597,9 @@ export default function Globe() {
               name: d.name,
               details: {
                 MMSI: d.mmsi,
-                TYPE: d.shipType.toUpperCase(),
                 SPEED: `${d.speed.toFixed(1)} kn`,
+                ...(d.t ? { 'AIS 수신': new Date(d.t).toLocaleString('ko-KR') } : {}),
+                출처: 'AIS (서버 수집)',
                 HEADING: `${d.heading.toFixed(0)}°`,
                 LAT: d.lat.toFixed(4),
                 LNG: d.lng.toFixed(4),
@@ -613,15 +618,15 @@ export default function Globe() {
                 CALLSIGN: d.callsign || 'N/A',
                 HEX: d.hex,
                 ALTITUDE: `FL${Math.round(d.altitude / 100)} (${d.altitude.toLocaleString()} ft)`,
-                SPEED: `${d.speed} kn (${Math.round(d.speed * 1.852)} km/h)`,
+                ...(typeof d.speed === 'number' ? { SPEED: `${d.speed} kn (${Math.round(d.speed * 1.852)} km/h)` } : {}),
                 HEADING: `${d.heading.toFixed(0)}°`,
                 SQUAWK: d.squawk || 'N/A',
-                CATEGORY: d.category || 'N/A',
+                출처: `adsb.lol · ${getFeedMeta('mil').updatedAt ? new Date(getFeedMeta('mil').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'}`,
                 TRAIL: `${trailCount} points`,
                 LAT: d.lat.toFixed(4),
                 LNG: d.lng.toFixed(4),
               },
-              url: d.hex ? `https://globe.adsbexchange.com/?icao=${d.hex}` : undefined,
+              url: d.hex ? `https://globe.adsb.lol/?icao=${d.hex}` : undefined,
               newsQuery: `${d.callsign || d.hex} military aircraft`,
             });
           }
@@ -773,13 +778,25 @@ export default function Globe() {
               LOCATION: place,
               DEPTH: depth.replace('Depth: ', ''),
               TIME: time.replace('Time: ', ''),
+              출처: `USGS · ${getFeedMeta('quakes').updatedAt ? new Date(getFeedMeta('quakes').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'} 수집`,
             },
-            url: `https://www.google.com/search?q=${encodeURIComponent(name)}`,
+            url: quakeUrlByName.get(name) || `https://earthquake.usgs.gov/earthquakes/map/`,
             newsQuery: `earthquake ${place || name}`,
           });
         }
       } else {
         setSelectedEntity(null);
+        // 빈 곳(지표·3D 실사 타일) 클릭 → 그 지점 지역 브리핑. 드래그는 Cesium 이 LEFT_CLICK 으로 보내지 않는다.
+        const emptySpot = !Cesium.defined(picked)
+          || picked instanceof Cesium.Cesium3DTileFeature
+          || picked.primitive instanceof Cesium.Cesium3DTileset;
+        if (emptySpot) {
+          const cartesian = viewer.camera.pickEllipsoid(click.position, viewer.scene.globe.ellipsoid);
+          if (cartesian) {
+            const carto = Cesium.Cartographic.fromCartesian(cartesian);
+            setAreaBriefingTarget({ lat: Cesium.Math.toDegrees(carto.latitude), lng: Cesium.Math.toDegrees(carto.longitude) });
+          }
+        }
       }
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
@@ -896,6 +913,15 @@ export default function Globe() {
         }
       }
 
+      // 인텔 레이어 점·라벨 (깊이 검사를 끄고 그리므로 뒷면은 여기서 숨긴다)
+      for (const coll of intelOcclusionRef.current) {
+        const n = coll.length;
+        for (let i = 0; i < n; i++) {
+          const it = (coll as Cesium.PointPrimitiveCollection).get(i) as { position: Cesium.Cartesian3; show: boolean };
+          if (it.position) it.show = isHorizonVisible(cam, it.position);
+        }
+      }
+
       // Entity 기반 아이템: 지진, 화산, OSINT 마커
       for (const entityList of [
         earthquakeEntitiesRef.current,
@@ -985,6 +1011,8 @@ export default function Globe() {
   useMeasurementGlobe(viewerRef);
   // InfoWarfare visualization
   useInfoWarfareGlobe(viewerRef);
+  // 재난 경보·인터넷 차단·GPS 교란·보도 급증·비상 신호 레이어
+  useIntelLayersGlobe(viewerRef, intelOcclusionRef);
   // 위성 데이터 — PointPrimitiveCollection (Entity 대신, 성능 10배↑)
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -1264,7 +1292,8 @@ export default function Globe() {
       viewer.scene.primitives.add(billboards);
       flightPrimitiveRef.current = billboards;
       setDataCounts('flights', count);
-      setLastUpdated('flights', Date.now());
+      setLastUpdated('flights', getFeedMeta('flights').updatedAt ?? Date.now());
+      viewer!.scene.requestRender();
 
       // Record ALL flight positions for 4D playback
       const now = Date.now();
@@ -1290,54 +1319,61 @@ export default function Globe() {
       }
     }
 
-    // 초기 로드 + 15초마다 갱신
+    // 초기 로드 + 60초마다 (서버 원천 OpenSky 가 20분 주기라 더 자주 볼 필요 없음)
     updateFlights();
-    const interval = setInterval(updateFlights, 15000);
+    const interval = setInterval(updateFlights, 60_000);
 
     return () => { cancelled = true; clearInterval(interval); };
   }, [activeLayers, setDataCounts, timelineMode]);
 
-  // 선박(AIS) — Billboard + heading 회전 + WebSocket 실시간 업데이트
+  // 선박(AIS) — 서버 feed(api/feeds/ships) 를 현재 화면 영역(bbox)으로 30초마다 폴링 (2026-12-06)
+  // 예전: 브라우저가 aisstream WebSocket 에 직접 붙고, 키가 없거나 데이터가 모이기 전엔 '시뮬레이션 선박'을 그렸다 → 제거.
+  const shipsActive = activeLayers.includes('ships');
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer) return;
 
-    // 4D Playback 모드에서는 playback effect가 렌더링 담당
-    if (timelineMode === 'playback') {
-      if (shipPrimitiveRef.current) {
-        viewer.scene.primitives.remove(shipPrimitiveRef.current);
-        shipPrimitiveRef.current = null;
-      }
-      disconnectAISStream();
-      setDataCounts('ships', 0);
-      return;
-    }
-
-    if (!activeLayers.includes('ships')) {
-      if (shipPrimitiveRef.current) {
-        viewer.scene.primitives.remove(shipPrimitiveRef.current);
-        shipPrimitiveRef.current = null;
-      }
-      disconnectAISStream();
-      setDataCounts('ships', 0);
-      return;
-    }
-
-    let cancelled = false;
-    let refreshInterval: ReturnType<typeof setInterval>;
-
-    function renderShips(ships: import('@/providers/ShipProvider').ShipData[]) {
-      if (cancelled || !viewerRef.current) return;
-      // 기존 선박 billboard 매핑 정리
+    const removeShips = () => {
       if (shipPrimitiveRef.current) {
         for (let i = 0; i < shipPrimitiveRef.current.length; i++) {
           billboardDataMap.current.delete(shipPrimitiveRef.current.get(i));
         }
         viewer.scene.primitives.remove(shipPrimitiveRef.current);
+        shipPrimitiveRef.current = null;
       }
+    };
 
-      const billboards = new Cesium.BillboardCollection({ scene: viewer.scene });
-      for (const ship of ships) {
+    // 4D Playback 모드에서는 playback effect가 렌더링 담당
+    if (timelineMode === 'playback' || !shipsActive) {
+      removeShips();
+      setDataCounts('ships', 0);
+      return;
+    }
+
+    let cancelled = false;
+
+    /** 현재 화면 영역. 멀리서 지구 전체를 볼 때(또는 지평선이 보일 때)는 null → 전체 중 최근 수신 SHIP_RENDER_CAP 척 */
+    function currentBBox(): ShipBBox | null {
+      const v = viewerRef.current;
+      if (!v) return null;
+      if (v.camera.positionCartographic.height > 3_000_000) return null;
+      const rect = v.camera.computeViewRectangle(v.scene.globe.ellipsoid);
+      if (!rect) return null;
+      const west = Cesium.Math.toDegrees(rect.west), east = Cesium.Math.toDegrees(rect.east);
+      if (east < west) return null; // 날짜변경선 걸침 — 전체로
+      return {
+        minLat: Cesium.Math.toDegrees(rect.south), minLng: west,
+        maxLat: Cesium.Math.toDegrees(rect.north), maxLng: east,
+      };
+    }
+
+    function renderShips(ships: import('@/providers/ShipProvider').ShipData[]) {
+      if (cancelled || !viewerRef.current) return;
+      removeShips();
+
+      const billboards = new Cesium.BillboardCollection({ scene: viewer!.scene });
+      const list = ships.length > SHIP_RENDER_CAP ? ships.slice(0, SHIP_RENDER_CAP) : ships;
+      for (const ship of list) {
         const color = SHIP_TYPE_COLORS[ship.shipType] || Cesium.Color.fromCssColorString('#4DA6FF');
         const bb = billboards.add({
           position: Cesium.Cartesian3.fromDegrees(ship.lng, ship.lat, 0),
@@ -1351,22 +1387,23 @@ export default function Globe() {
         });
         billboardDataMap.current.set(bb, { type: 'ship', data: ship });
       }
-      viewer.scene.primitives.add(billboards);
+      viewer!.scene.primitives.add(billboards);
       shipPrimitiveRef.current = billboards;
-      setDataCounts('ships', ships.length);
-      setLastUpdated('ships', Date.now());
+      setDataCounts('ships', list.length);
+      setLastUpdated('ships', getFeedMeta('ships').updatedAt ?? Date.now());
+      viewer!.scene.requestRender();
 
-      // Record ALL ship positions for 4D playback
+      // Record ship positions for 4D playback — 서버가 준 실제 수신 시각(t)으로
       const now = Date.now();
       const posRecords: PositionRecord[] = [];
       const activeTrajs = useTrajectoryStore.getState().activeTrajectories;
-      for (const s of ships) {
+      for (const s of list) {
         const eid = `ship-${s.mmsi}`;
         trajectoryEntityMapRef.current.set(eid, {
           lat: s.lat, lng: s.lng, altitude: 0,
           heading: s.heading || 0, speed: s.speed || 0, entityType: 'ship',
         });
-        posRecords.push({ entityId: eid, entityType: 'ship', lat: s.lat, lng: s.lng, altitude: 0, heading: s.heading || 0, speed: s.speed || 0, timestamp: now });
+        posRecords.push({ entityId: eid, entityType: 'ship', lat: s.lat, lng: s.lng, altitude: 0, heading: s.heading || 0, speed: s.speed || 0, timestamp: s.t ?? now });
       }
       if (posRecords.length) {
         trajectoryDB.addPositions(posRecords);
@@ -1377,34 +1414,35 @@ export default function Globe() {
         }
       }
 
-      // Dark vessel & chokepoint passage tracking
+      // Dark vessel & chokepoint passage tracking — AIS 끊김은 서버의 실제 수신 시각(t)으로 판단
       const dvStore = useDarkVesselStore.getState();
-      for (const s of ships) {
-        dvStore.updateShip(s.mmsi, s.name || `MMSI ${s.mmsi}`, s.shipType || 'cargo', s.lat, s.lng, s.heading || 0, s.speed || 0);
+      for (const s of list) {
+        dvStore.updateShip(s.mmsi, s.name || `MMSI ${s.mmsi}`, s.shipType, s.lat, s.lng, s.heading || 0, s.speed || 0, s.t);
       }
     }
 
-    // 초기 로드
-    (async () => {
-      const ships = await fetchShips();
+    const update = async () => {
+      const ships = await fetchShips(currentBBox());
       renderShips(ships);
-    })();
+    };
 
-    // AIS WebSocket 연결 시 10초마다 갱신
-    const apiKey = import.meta.env.VITE_AISSTREAM_KEY;
-    if (apiKey && apiKey !== 'placeholder') {
-      connectAISStream(apiKey);
-      refreshInterval = setInterval(async () => {
-        const ships = await fetchShips();
-        renderShips(ships);
-      }, 5000);
-    }
+    update();
+    const refreshInterval = setInterval(update, 30_000);
+    // 카메라 이동이 끝나면 새 영역으로 다시 (1.2초 디바운스)
+    let moveTimer: ReturnType<typeof setTimeout> | null = null;
+    const onMoveEnd = () => {
+      if (moveTimer) clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => { if (!cancelled) update(); }, 1200);
+    };
+    viewer.camera.moveEnd.addEventListener(onMoveEnd);
 
     return () => {
       cancelled = true;
       clearInterval(refreshInterval);
+      if (moveTimer) clearTimeout(moveTimer);
+      if (!viewer.isDestroyed()) viewer.camera.moveEnd.removeEventListener(onMoveEnd);
     };
-  }, [activeLayers, setDataCounts, timelineMode]);
+  }, [shipsActive, setDataCounts, setLastUpdated, timelineMode]);
 
   // Dark vessel gap polylines
   useEffect(() => {
@@ -1547,7 +1585,7 @@ export default function Globe() {
     }
 
     let cancelled = false;
-    (async () => {
+    const updateQuakes = async () => {
       const quakes = await fetchEarthquakes();
       if (cancelled || !viewerRef.current) return;
 
@@ -1563,6 +1601,7 @@ export default function Globe() {
         const quakeName = `M${q.magnitude.toFixed(1)} - ${q.place}`;
         const quakeTime = new Date(q.time).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
         const quakeDesc = `<b>M${q.magnitude}</b><br/>${q.place}<br/>Depth: ${q.depth} km<br/>Time: ${quakeTime}`;
+        quakeUrlByName.set(quakeName, q.url);
         const entity = viewer.entities.add({
           name: quakeName,
           position: pos,
@@ -1604,11 +1643,16 @@ export default function Globe() {
         }
       }
       setDataCounts('earthquakes', quakes.length);
-      setLastUpdated('earthquakes', Date.now());
-    })();
+      setLastUpdated('earthquakes', getFeedMeta('quakes').updatedAt ?? Date.now());
+      viewer.scene.requestRender();
+    };
+    updateQuakes();
+    // USGS feed 는 서버에서 5분 주기 — 켜져 있는 동안 5분마다 다시 읽는다
+    const quakeTimer = setInterval(updateQuakes, 5 * 60_000);
 
     return () => {
       cancelled = true;
+      clearInterval(quakeTimer);
       cancelAnimationFrame(quakeAnimFrameRef.current);
     };
   }, [activeLayers, clearEntities, setDataCounts]);
@@ -2596,229 +2640,8 @@ export default function Globe() {
       };
     }
 
-    // 14. God Mode — 모든 감지 오버레이 활성화 (panoptic detection)
-    if (activeOverlays.includes('godMode')) {
-      // 감시 그리드 — 전 세계를 격자로 표시
-      for (let lat = -60; lat <= 60; lat += 30) {
-        for (let lng = -180; lng < 180; lng += 30) {
-          const north = Math.min(lat + 30, 89.9);
-          const south = Math.max(lat, -89.9);
-          const entity = viewer.entities.add({
-            rectangle: {
-              coordinates: Cesium.Rectangle.fromDegrees(lng, south, lng + 30, north),
-              material: Cesium.Color.LIME.withAlpha(0.03),
-              outline: true,
-              outlineColor: Cesium.Color.LIME.withAlpha(0.15),
-              outlineWidth: 1,
-            },
-          });
-          overlayEntitiesRef.current.push(entity);
-        }
-      }
-      // 감시 노드 — 주요 도시에 스캐닝 포인트
-      const godModeNodes = [
-        { lat: 40.7128, lng: -74.006 }, { lat: 51.5074, lng: -0.1278 },
-        { lat: 35.6762, lng: 139.6503 }, { lat: 48.8566, lng: 2.3522 },
-        { lat: 37.5665, lng: 126.978 }, { lat: 39.9042, lng: 116.4074 },
-        { lat: 55.7558, lng: 37.6173 }, { lat: 28.6139, lng: 77.209 },
-        { lat: -33.8688, lng: 151.2093 }, { lat: 1.3521, lng: 103.8198 },
-        { lat: 25.2048, lng: 55.2708 }, { lat: 34.0522, lng: -118.2437 },
-        { lat: -23.5505, lng: -46.6333 }, { lat: 31.2304, lng: 121.4737 },
-        { lat: 52.52, lng: 13.405 }, { lat: 41.9028, lng: 12.4964 },
-      ];
-      for (const node of godModeNodes) {
-        // 스캐닝 링
-        const ringEntity = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(node.lng, node.lat, 500),
-          ellipse: {
-            semiMinorAxis: 80000,
-            semiMajorAxis: 80000,
-            material: Cesium.Color.LIME.withAlpha(0.08),
-            outline: true,
-            outlineColor: Cesium.Color.LIME.withAlpha(0.4),
-            outlineWidth: 2,
-            height: 0,
-          },
-        });
-        overlayEntitiesRef.current.push(ringEntity);
-        // 내부 링
-        const innerRing = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(node.lng, node.lat, 500),
-          ellipse: {
-            semiMinorAxis: 30000,
-            semiMajorAxis: 30000,
-            material: Cesium.Color.LIME.withAlpha(0.05),
-            outline: true,
-            outlineColor: Cesium.Color.LIME.withAlpha(0.6),
-            outlineWidth: 1,
-            height: 0,
-          },
-        });
-        overlayEntitiesRef.current.push(innerRing);
-        // 라벨
-        const labelEntity = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(node.lng, node.lat, 1000),
-          label: {
-            text: 'SCANNING',
-            font: '9px monospace',
-            fillColor: Cesium.Color.LIME.withAlpha(0.7),
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            scaleByDistance: new Cesium.NearFarScalar(5e5, 1.0, 1e7, 0.3),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8e6),
-          },
-        });
-        overlayEntitiesRef.current.push(labelEntity);
-      }
-    }
-
-    // 15. Vehicle Detection — 주요 도시 도로에 차량 감지 오버레이
-    if (activeOverlays.includes('vehicles')) {
-      const vehicleCities = [
-        { name: 'New York', lat: 40.7580, lng: -73.9855, roads: [
-          [[40.748, -73.998], [40.758, -73.985], [40.768, -73.972]],
-          [[40.753, -73.995], [40.753, -73.980], [40.753, -73.965]],
-        ]},
-        { name: 'London', lat: 51.5074, lng: -0.1278, roads: [
-          [[51.500, -0.140], [51.507, -0.128], [51.515, -0.115]],
-          [[51.503, -0.135], [51.508, -0.125], [51.513, -0.115]],
-        ]},
-        { name: 'Tokyo', lat: 35.6762, lng: 139.6503, roads: [
-          [[35.670, 139.640], [35.676, 139.650], [35.682, 139.660]],
-          [[35.672, 139.645], [35.678, 139.655], [35.684, 139.665]],
-        ]},
-        { name: 'Seoul', lat: 37.5665, lng: 126.978, roads: [
-          [[37.560, 126.970], [37.567, 126.978], [37.574, 126.986]],
-          [[37.563, 126.973], [37.570, 126.981], [37.577, 126.989]],
-        ]},
-        { name: 'Paris', lat: 48.8566, lng: 2.3522, roads: [
-          [[48.850, 2.340], [48.857, 2.352], [48.864, 2.364]],
-          [[48.853, 2.345], [48.860, 2.357], [48.867, 2.369]],
-        ]},
-      ];
-
-      for (const city of vehicleCities) {
-        // 도시별 감지 영역 표시
-        const areaEntity = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(city.lng, city.lat, 200),
-          ellipse: {
-            semiMinorAxis: 2000,
-            semiMajorAxis: 2000,
-            material: Cesium.Color.ORANGE.withAlpha(0.06),
-            outline: true,
-            outlineColor: Cesium.Color.ORANGE.withAlpha(0.3),
-            height: 0,
-          },
-        });
-        overlayEntitiesRef.current.push(areaEntity);
-
-        // 도로별 차량 흐름 표시 (폴리라인)
-        for (const road of city.roads) {
-          const positions = road.map(([lat, lng]) =>
-            Cesium.Cartesian3.fromDegrees(lng, lat, 50)
-          );
-          const roadEntity = viewer.entities.add({
-            polyline: {
-              positions,
-              width: 4,
-              material: new Cesium.PolylineGlowMaterialProperty({
-                glowPower: 0.3,
-                color: Cesium.Color.ORANGE.withAlpha(0.8),
-              }),
-              clampToGround: true,
-            },
-          });
-          overlayEntitiesRef.current.push(roadEntity);
-
-          // 차량 포인트 (도로 위에 점으로 표시)
-          for (const [lat, lng] of road) {
-            // 도로 위에 여러 차량 시뮬레이션
-            for (let offset = 0; offset < 3; offset++) {
-              const jitter = (Math.random() - 0.5) * 0.002;
-              const vEntity = viewer.entities.add({
-                position: Cesium.Cartesian3.fromDegrees(
-                  lng + jitter, lat + jitter * 0.7, 30
-                ),
-                point: {
-                  pixelSize: 4,
-                  color: Cesium.Color.YELLOW,
-                  outlineColor: Cesium.Color.ORANGE,
-                  outlineWidth: 1,
-                  scaleByDistance: new Cesium.NearFarScalar(1e3, 2.0, 5e5, 0.5),
-                  distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3e5),
-                },
-              });
-              overlayEntitiesRef.current.push(vEntity);
-            }
-          }
-        }
-
-        // 감지 라벨
-        const label = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(city.lng, city.lat + 0.008, 500),
-          label: {
-            text: `VEHICLE DETECT: ${city.name}`,
-            font: '9px monospace',
-            fillColor: Cesium.Color.ORANGE,
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.3),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3e5),
-          },
-        });
-        overlayEntitiesRef.current.push(label);
-      }
-    }
-
-    // 16. Military Aircraft (ADS-B) — 군용기 추적 마커
-    if (activeOverlays.includes('adsb')) {
-      // 주요 군사 공역 표시
-      const milAirspace = [
-        { name: 'PACAF', lat: 36.0, lng: 138.0, radius: 500000 },
-        { name: 'EUCOM', lat: 50.0, lng: 10.0, radius: 600000 },
-        { name: 'CENTCOM', lat: 30.0, lng: 50.0, radius: 700000 },
-        { name: 'INDOPACOM', lat: 15.0, lng: 115.0, radius: 500000 },
-        { name: 'NORTHCOM', lat: 38.0, lng: -98.0, radius: 800000 },
-        { name: 'AFRICOM', lat: 5.0, lng: 20.0, radius: 600000 },
-        { name: 'SOUTHCOM', lat: -10.0, lng: -60.0, radius: 500000 },
-      ];
-
-      for (const airspace of milAirspace) {
-        // 공역 범위 표시
-        const areaEntity = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(airspace.lng, airspace.lat, 10000),
-          ellipse: {
-            semiMinorAxis: airspace.radius,
-            semiMajorAxis: airspace.radius,
-            material: Cesium.Color.RED.withAlpha(0.04),
-            outline: true,
-            outlineColor: Cesium.Color.RED.withAlpha(0.2),
-            outlineWidth: 1,
-            height: 0,
-          },
-        });
-        overlayEntitiesRef.current.push(areaEntity);
-        // 라벨
-        const label = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(airspace.lng, airspace.lat, 15000),
-          label: {
-            text: `MIL AIRSPACE: ${airspace.name}`,
-            font: '10px monospace',
-            fillColor: Cesium.Color.RED.withAlpha(0.8),
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            scaleByDistance: new Cesium.NearFarScalar(5e5, 1.0, 1e7, 0.4),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1.5e7),
-          },
-        });
-        overlayEntitiesRef.current.push(label);
-      }
-
-      // 군용기 — 별도 useEffect에서 30초 자동 갱신으로 처리
-    }
+    // (2026-12-06 제거) 14 God Mode 감시 격자·'SCANNING' 노드, 15 Vehicle Detect 무작위 차량 점,
+    // 16 'MIL AIRSPACE' 임의 반경 원 — 실제 데이터가 아닌 장식/가짜 표시라 삭제. 군용기는 'mil' 레이어(실데이터).
 
     // 11. 분쟁/군사 이벤트 오버레이
     if (activeOverlays.includes('conflicts')) {
@@ -2894,6 +2717,8 @@ export default function Globe() {
   const adsbTrailRef = useRef<Map<string, Cesium.Cartesian3[]>>(new Map());
   const adsbTrailEntitiesRef = useRef<Cesium.Entity[]>([]);
 
+  // 군용기 — 'mil' 레이어(신규) 또는 예전 'adsb' 오버레이. 데이터는 서버 feed(api/feeds/mil, adsb.lol)
+  const milActive = activeLayers.includes('mil') || activeOverlays.includes('adsb');
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer) return;
@@ -2914,7 +2739,7 @@ export default function Globe() {
       return;
     }
 
-    if (!activeOverlays.includes('adsb')) {
+    if (!milActive) {
       // ADS-B 비활성 시 정리
       if (adsbPrimitiveRef.current) {
         viewer.scene.primitives.remove(adsbPrimitiveRef.current);
@@ -2930,6 +2755,7 @@ export default function Globe() {
       adsbTrailEntitiesRef.current = [];
       adsbTrailRef.current.clear();
       setDataCounts('adsb', 0);
+      setDataCounts('mil', 0);
       return;
     }
 
@@ -2961,24 +2787,25 @@ export default function Globe() {
 
       for (const ac of aircraft) {
         const altMeters = ac.altitude * 0.3048;
-        const pos = Cesium.Cartesian3.fromDegrees(ac.lng, ac.lat, altMeters * 100);
+        const pos = Cesium.Cartesian3.fromDegrees(ac.lng, ac.lat, altMeters);
 
         const bb = adsbBillboards.add({
           position: pos,
           image: AIRPLANE_SVG,
           width: 24,
           height: 24,
-          color: Cesium.Color.RED,
+          color: MIL_COLOR,
           rotation: -Cesium.Math.toRadians(ac.heading),
+          alignedAxis: Cesium.Cartesian3.UNIT_Z,
           scaleByDistance: new Cesium.NearFarScalar(1e5, 1.5, 1e7, 0.4),
         });
         billboardDataMap.current.set(bb, { type: 'adsb', data: ac });
 
         adsbLabels.add({
           position: pos,
-          text: `${ac.callsign}\n${ac.type}\nFL${Math.round(ac.altitude / 100)}`,
+          text: `${ac.callsign || ac.hex}\n${ac.type}\nFL${Math.round(ac.altitude / 100)}`,
           font: '9px monospace',
-          fillColor: Cesium.Color.RED,
+          fillColor: MIL_COLOR,
           outlineColor: Cesium.Color.BLACK,
           outlineWidth: 2,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
@@ -3018,7 +2845,9 @@ export default function Globe() {
       adsbPrimitiveRef.current = adsbBillboards;
       adsbLabelCollRef.current = adsbLabels;
       setDataCounts('adsb', aircraft.length);
-      setLastUpdated('adsb', Date.now());
+      setDataCounts('mil', aircraft.length);
+      setLastUpdated('mil', getFeedMeta('mil').updatedAt ?? Date.now());
+      v.scene.requestRender();
 
       // Record ALL ADSB positions for 4D playback
       const now = Date.now();
@@ -3042,15 +2871,15 @@ export default function Globe() {
       }
     }
 
-    // 초기 로드 + 30초마다 갱신
+    // 초기 로드 + 60초마다 갱신 (서버 원천 2분 주기)
     updateAdsb();
-    const interval = setInterval(updateAdsb, 30000);
+    const interval = setInterval(updateAdsb, 60_000);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [activeOverlays, setDataCounts, setLastUpdated, timelineMode]);
+  }, [milActive, setDataCounts, setLastUpdated, timelineMode]);
 
   // ── Weather 오버레이 — 주요 도시 현재 기상 (10분 갱신) ──
   useEffect(() => {
@@ -3546,7 +3375,8 @@ export default function Globe() {
           return data.filter((f) => !f.onGround).map((f) => ({ lat: f.lat, lng: f.lng }));
         },
         ships: async () => {
-          const data = await fetchShips();
+          // 선박은 화면 영역 폴링 결과를 재사용 (전 세계 수만 척을 10초마다 다시 받지 않도록)
+          const data = getLastShips();
           return data.map((s) => ({ lat: s.lat, lng: s.lng }));
         },
         earthquakes: async () => {
@@ -3703,21 +3533,21 @@ export default function Globe() {
         }));
         correlationEngine.updateLayer('earthquakes', quakeEntities);
 
-        // 선박 데이터
-        const ships = await fetchShips();
+        // 선박 데이터 — 마지막 화면 영역 폴링 결과 재사용
+        const ships = getLastShips();
         const shipEntities: SpatialEntity[] = ships.map((s) => ({
           id: `ship-${s.mmsi}`,
           layer: 'ships',
           lat: s.lat,
           lng: s.lng,
-          data: { name: s.name, mmsi: s.mmsi, shipType: s.shipType, speed: s.speed },
+          data: { name: s.name, mmsi: s.mmsi, shipType: s.shipType, speed: s.speed, heading: s.heading },
         }));
         correlationEngine.updateLayer('ships', shipEntities);
 
         // 항공기 데이터
         const flights = await fetchFlights();
         const flightEntities: SpatialEntity[] = flights.filter((f) => !f.onGround).map((f) => ({
-          id: `flight-${f.callsign || Math.random().toString(36).slice(2, 8)}`,
+          id: `flight-${f.icao24 || f.callsign}`,
           layer: 'flights',
           lat: f.lat,
           lng: f.lng,
@@ -3732,7 +3562,7 @@ export default function Globe() {
           layer: 'adsb',
           lat: ac.lat,
           lng: ac.lng,
-          data: { callsign: ac.callsign, type: ac.type, altitude: ac.altitude, hex: ac.hex },
+          data: { callsign: ac.callsign, type: ac.type, altitude: ac.altitude, hex: ac.hex, heading: ac.heading },
         }));
         correlationEngine.updateLayer('adsb', adsbEntities);
       } catch {
@@ -4050,7 +3880,7 @@ export default function Globe() {
       }
 
       // --- ADSB 군용기 ---
-      if (activeOverlays.includes('adsb')) {
+      if (activeLayers.includes('mil') || activeOverlays.includes('adsb')) {
         if (adsbPrimitiveRef.current) {
           for (let i = 0; i < adsbPrimitiveRef.current.length; i++) {
             billboardDataMap.current.delete(adsbPrimitiveRef.current.get(i));

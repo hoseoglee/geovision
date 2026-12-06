@@ -1,18 +1,10 @@
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
-import { isAISConnected } from '@/providers/ShipProvider';
 import { getCCTVCount } from '@/providers/CCTVProvider';
 
 /** 우측 미니 통계 패널 — 위협 레벨 + 데이터 파이프라인 + 엔티티 카운트 */
 export default memo(function MiniStats() {
   const dataCounts = useAppStore((s) => s.dataCounts);
-  const [aisLive, setAisLive] = useState(false);
-
-  useEffect(() => {
-    const id = setInterval(() => setAisLive(isAISConnected()), 3000);
-    return () => clearInterval(id);
-  }, []);
-
   const threatLevel = dataCounts.earthquakes > 50 ? 'ELEVATED' : 'NORMAL';
   const threatColor = threatLevel === 'ELEVATED' ? 'text-yellow-400' : 'text-emerald-400';
 

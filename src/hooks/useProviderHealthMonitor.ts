@@ -1,23 +1,31 @@
 import { useEffect } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useProviderHealthStore, type ProviderKey } from '@/store/useProviderHealthStore';
-import { getProviderMeta as getSatMeta } from '@/providers/SatelliteProvider';
-import { getProviderMeta as getFlightMeta } from '@/providers/FlightProvider';
-import { getProviderMeta as getShipMeta } from '@/providers/ShipProvider';
-import { getProviderMeta as getEqMeta } from '@/providers/EarthquakeProvider';
-import { getProviderMeta as getAdsbMeta } from '@/providers/AdsbProvider';
+import { getFeedMeta, fetchFeedStatus, type FeedMeta } from '@/providers/feedClient';
 import { getProviderMeta as getWeatherMeta } from '@/providers/WeatherProvider';
 import { getProviderMeta as getTyphoonMeta } from '@/providers/TyphoonProvider';
 import { getProviderMeta as getVolcanoMeta } from '@/providers/VolcanoProvider';
 import { getProviderMeta as getWildfireMeta } from '@/providers/WildfireProvider';
 import { getProviderMeta as getCctvMeta } from '@/providers/CCTVProvider';
 
-const META_GETTERS: Record<ProviderKey, () => { simulated: boolean; error: string | null; latency: number }> = {
-  satellites: getSatMeta,
-  flights: getFlightMeta,
-  ships: getShipMeta,
-  earthquakes: getEqMeta,
-  adsb: getAdsbMeta,
+type Meta = Pick<FeedMeta, 'error' | 'latency' | 'updatedAt' | 'source'>;
+
+/** 서버 feed 를 쓰는 레이어 → feed 이름 (api/feeds/status 의 키) */
+const SERVER_FEED: Partial<Record<ProviderKey, string>> = {
+  satellites: 'tle',
+  flights: 'flights',
+  ships: 'ships',
+  earthquakes: 'quakes',
+  adsb: 'mil',
+  emergency: 'emergency',
+  gdacs: 'gdacs',
+  outages: 'outages',
+  gpsjam: 'gpsjam',
+  newsSpikes: 'news',
+};
+
+/** 브라우저가 직접 원천을 부르는 레이어 */
+const CLIENT_META: Partial<Record<ProviderKey, () => Meta>> = {
   weather: getWeatherMeta,
   typhoon: getTyphoonMeta,
   volcano: getVolcanoMeta,
@@ -25,64 +33,64 @@ const META_GETTERS: Record<ProviderKey, () => { simulated: boolean; error: strin
   cctv: getCctvMeta,
 };
 
-// Which providers are activated by activeLayers vs activeOverlays
-const LAYER_PROVIDERS: ProviderKey[] = ['satellites', 'flights', 'ships', 'earthquakes'];
-const OVERLAY_PROVIDERS: ProviderKey[] = ['adsb', 'weather', 'typhoon', 'volcano', 'wildfire', 'cctv'];
-
-/**
- * Monitors provider health by polling meta from each provider module.
- * Call this once in App or Globe.
- */
-export function useProviderHealthMonitor() {
-  const { reportSuccess, reportError, setOffline } = useProviderHealthStore.getState();
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const { activeLayers, activeOverlays, dataCounts, lastUpdated } = useAppStore.getState();
-      const { reportSuccess, reportError, setOffline } = useProviderHealthStore.getState();
-
-      for (const key of LAYER_PROVIDERS) {
-        const isActive = activeLayers.includes(key);
-        if (!isActive) {
-          setOffline(key);
-          continue;
-        }
-        syncHealth(key, dataCounts, lastUpdated, reportSuccess, reportError);
-      }
-
-      for (const key of OVERLAY_PROVIDERS) {
-        const isActive = activeOverlays.includes(key);
-        if (!isActive) {
-          setOffline(key);
-          continue;
-        }
-        syncHealth(key, dataCounts, lastUpdated, reportSuccess, reportError);
-      }
-    }, 3000); // Poll every 3 seconds
-
-    return () => clearInterval(interval);
-  }, []);
+/** 레이어가 켜져 있는지 — 레이어(activeLayers) 또는 오버레이(activeOverlays) */
+function isActive(key: ProviderKey, layers: string[], overlays: string[]): boolean {
+  switch (key) {
+    case 'adsb': return layers.includes('mil') || overlays.includes('adsb');
+    case 'satellites': case 'flights': case 'ships': case 'earthquakes':
+    case 'emergency': case 'gdacs': case 'outages': case 'gpsjam': case 'newsSpikes':
+      return layers.includes(key);
+    default: return overlays.includes(key);
+  }
 }
 
-function syncHealth(
-  key: ProviderKey,
-  dataCounts: Record<string, number>,
-  lastUpdated: Record<string, number>,
-  reportSuccess: (key: ProviderKey, count: number, latency: number, simulated?: boolean) => void,
-  reportError: (key: ProviderKey, error: string) => void,
-) {
-  const meta = META_GETTERS[key]();
-  const count = dataCounts[key] || 0;
-  const ts = lastUpdated[key];
+const KEYS = [...Object.keys(SERVER_FEED), ...Object.keys(CLIENT_META)] as ProviderKey[];
 
-  if (meta.error) {
-    reportError(key, meta.error);
-    return;
-  }
+/**
+ * 레이어별 수집 상태를 감시한다 (App 에서 1회 호출).
+ * - 서버 feed 레이어: api/feeds/status 의 출처·updatedAt(원천 수집 시각) + 브라우저 fetch 오류
+ * - 브라우저 직접 레이어: 각 provider 의 meta
+ * 시뮬레이션 데이터는 더 이상 없으므로 'simulated' 상태는 나오지 않는다.
+ */
+export function useProviderHealthMonitor() {
+  useEffect(() => {
+    let stopped = false;
 
-  // If we have a timestamp (data was fetched), report success
-  if (ts) {
-    reportSuccess(key, count, meta.latency, meta.simulated);
-  }
-  // else: no data yet, remain in current state (probably offline→offline)
+    const tick = async () => {
+      const { activeLayers, activeOverlays, dataCounts, lastUpdated } = useAppStore.getState();
+      const anyServerActive = KEYS.some((k) => SERVER_FEED[k] && isActive(k, activeLayers, activeOverlays));
+      const status = anyServerActive ? await fetchFeedStatus(60_000) : null;
+      if (stopped) return;
+      const { reportSuccess, reportError, setOffline } = useProviderHealthStore.getState();
+
+      for (const key of KEYS) {
+        if (!isActive(key, activeLayers, activeOverlays)) { setOffline(key); continue; }
+        const feed = SERVER_FEED[key];
+        const meta: Meta = feed ? getFeedMeta(feed) : CLIENT_META[key]!();
+        const st = feed ? status?.[feed] : undefined;
+        const info = {
+          dataUpdatedAt: st?.updatedAt || meta.updatedAt || null,
+          source: st?.source || meta.source || null,
+        };
+        const count = dataCounts[key === 'adsb' ? 'mil' : key] ?? dataCounts[key] ?? 0;
+        // 원천 주기의 3배 넘게 갱신이 없으면 '정상'이 아니라 지연으로 표시
+        const interval = st?.intervalSec ?? 0;
+        const stale = interval > 0 && info.dataUpdatedAt && Date.now() - info.dataUpdatedAt > interval * 3000
+          ? `원천 데이터 지연 (${Math.round((Date.now() - info.dataUpdatedAt) / 60000)}분 전)` : null;
+        const err = meta.error || (st && !st.ok ? (st.error || '원천 수집 실패') : null);
+        if (err) {
+          reportError(key, err, info);
+        } else if (stale) {
+          if (useProviderHealthStore.getState().health[key].dataCount !== count) reportSuccess(key, count, meta.latency, false, info);
+          reportError(key, stale, info, true);
+        } else if (meta.updatedAt || st || meta.latency || lastUpdated[key]) {
+          reportSuccess(key, count, meta.latency, false, info);
+        }
+      }
+    };
+
+    tick();
+    const interval = setInterval(tick, 5000);
+    return () => { stopped = true; clearInterval(interval); };
+  }, []);
 }

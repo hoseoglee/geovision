@@ -17,6 +17,12 @@ const TYPE_LABELS: Record<string, string> = {
   port: 'MAJOR PORT',
   current: 'OCEAN CURRENT',
   sun: 'SUN POSITION',
+  gdacs: '재난 경보 (GDACS)',
+  outage: '인터넷 차단 (IODA)',
+  gpsjam: 'GPS 교란',
+  news: '보도 급증 (GDELT)',
+  mil: '군용기',
+  emergency: '비상 신호',
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -32,6 +38,12 @@ const TYPE_COLORS: Record<string, string> = {
   port: 'text-sky-400',
   current: 'text-teal-400',
   sun: 'text-yellow-300',
+  gdacs: 'text-orange-400',
+  outage: 'text-red-400',
+  gpsjam: 'text-yellow-300',
+  news: 'text-purple-300',
+  mil: 'text-red-300',
+  emergency: 'text-red-400',
 };
 
 const TYPE_BORDER: Record<string, string> = {
@@ -47,14 +59,26 @@ const TYPE_BORDER: Record<string, string> = {
   port: 'border-sky-500/40',
   current: 'border-teal-500/40',
   sun: 'border-yellow-500/40',
+  gdacs: 'border-orange-500/40',
+  outage: 'border-red-500/40',
+  gpsjam: 'border-yellow-500/40',
+  news: 'border-purple-500/40',
+  mil: 'border-red-500/40',
+  emergency: 'border-red-500/60',
 };
 
 const LINK_LABELS: Record<string, string> = {
   satellite: 'TRACK ON N2YO',
   flight: 'VIEW ON FLIGHTRADAR24',
   ship: 'VIEW ON MARINETRAFFIC',
-  earthquake: 'SEARCH ON GOOGLE',
-  adsb: 'TRACK ON ADS-B EXCHANGE',
+  earthquake: 'USGS 에서 보기',
+  adsb: 'adsb.lol 에서 추적',
+  gdacs: 'GDACS 상세 보기',
+  outage: 'IODA 대시보드 보기',
+  gpsjam: 'gpsjam.org 에서 보기',
+  news: '대표 기사 열기',
+  mil: 'adsb.lol 에서 추적',
+  emergency: 'adsb.lol 에서 추적',
 };
 
 // ── 뉴스 검색 유틸리티 ──
@@ -220,7 +244,14 @@ export default function EntityDetail() {
         {Object.entries(entity.details).map(([key, val]) => (
           <div key={key} className="flex justify-between items-center text-[10px] gap-2">
             <span className="text-zinc-500 uppercase shrink-0">{key}</span>
-            <span className="text-zinc-300 text-right truncate">{val}</span>
+            {typeof val === 'string' && /^https?:\/\//.test(val) ? (
+              <a href={val} target="_blank" rel="noopener noreferrer" title={val}
+                className="text-sky-300 hover:text-sky-200 underline text-right truncate">
+                {val.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40)} ↗
+              </a>
+            ) : (
+              <span className="text-zinc-300 text-right truncate" title={String(val)}>{val}</span>
+            )}
           </div>
         ))}
       </div>
