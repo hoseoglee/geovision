@@ -863,6 +863,8 @@ export default function Globe() {
     // EllipsoidalOccluder 는 런타임에 export 되지만 타입 정의에서 빠져 있다
     const occluder = new (Cesium as any).EllipsoidalOccluder(Cesium.Ellipsoid.WGS84, viewer.camera.position);
 
+    const occludedSet = new WeakSet<object>();
+
     const isHorizonVisible = (cam: Cesium.Cartesian3, item: Cesium.Cartesian3): boolean => {
       occluder.cameraPosition = cam;
       return occluder.isPointVisible(item);
@@ -877,64 +879,45 @@ export default function Globe() {
       lastOcclusionMs = now;
       lastOcclusionCam = Cesium.Cartesian3.clone(cam, lastOcclusionCam);
 
-      // BillboardCollection 기반 프리미티브 (위성, 항공기, 선박, 군용기, 태풍, 날씨)
-      const billboardColls: (Cesium.BillboardCollection | null)[] = [
-        satPrimitiveRef.current instanceof Cesium.BillboardCollection
-          ? satPrimitiveRef.current
-          : null,
-        flightPrimitiveRef.current,
-        shipPrimitiveRef.current,
-        adsbPrimitiveRef.current,
-        typhoonBillboardRef.current,
-        weatherBillboardRef.current,
-      ];
-      for (const coll of billboardColls) {
-        if (!coll) continue;
-        for (let i = 0; i < coll.length; i++) {
-          const bb = coll.get(i);
-          if (bb.position) {
-            bb.show = isHorizonVisible(cam, bb.position);
+      // 2026-12-06: 예전엔 레이어 목록(위성·항공기·CCTV…)을 손으로 나열해 빠진 레이어(기지·원전·해협·측정 등)가
+      // 지구 반대편에서 비쳐 보였다. 화면의 모든 점·아이콘·라벨을 훑어 일괄 처리한다.
+      // 다른 코드가 일부러 숨긴 것은 건드리지 않도록 '가림으로 숨긴 것'만 기록해 되돌린다.
+      const occlude = (it: { show: boolean }, pos: Cesium.Cartesian3 | undefined) => {
+        if (!pos) return;
+        const vis = isHorizonVisible(cam, pos);
+        if (!vis && it.show) { it.show = false; occludedSet.add(it); }
+        else if (vis && occludedSet.has(it)) { it.show = true; occludedSet.delete(it); }
+      };
+      const walk = (coll: any) => {
+        if (!coll || coll.isDestroyed?.() || coll.show === false) return;
+        if (coll instanceof Cesium.BillboardCollection || coll instanceof Cesium.PointPrimitiveCollection
+          || coll instanceof Cesium.LabelCollection) {
+          const n = coll.length;
+          for (let i = 0; i < n; i++) {
+            const it = coll.get(i) as any;
+            // Entity 가 만든 아이콘은 Entity 쪽에서 처리(여기서 바꾸면 매 프레임 되돌려짐)
+            if (it.id instanceof Cesium.Entity) continue;
+            occlude(it, it.position);
           }
+        } else if (coll instanceof Cesium.PrimitiveCollection) {
+          for (let i = 0; i < coll.length; i++) walk(coll.get(i));
         }
-      }
+      };
+      walk(viewer.scene.primitives);
 
-      // PointPrimitiveCollection 기반 프리미티브 (CCTV, 산불)
-      const pointColls: (Cesium.PointPrimitiveCollection | null)[] = [
-        cctvPrimitiveRef.current,
-        wildfirePointsRef.current,
-      ];
-      for (const coll of pointColls) {
-        if (!coll) continue;
-        for (let i = 0; i < coll.length; i++) {
-          const pt = coll.get(i);
-          if (pt.position) {
-            pt.show = isHorizonVisible(cam, pt.position);
-          }
+      // Entity: 점·아이콘·라벨만 (선·면은 깊이 검사로 지구에 정상적으로 가려진다)
+      const time = viewer.clock.currentTime;
+      const sweepEntities = (list: Cesium.Entity[]) => {
+        for (const e of list) {
+          if (!e.position || e.polyline || e.polygon || e.ellipse || e.corridor || e.wall) continue;
+          if (!e.billboard && !e.point && !e.label) continue;
+          occlude(e, e.position.getValue(time));
         }
-      }
-
-      // 인텔 레이어 점·라벨 (깊이 검사를 끄고 그리므로 뒷면은 여기서 숨긴다)
-      for (const coll of intelOcclusionRef.current) {
-        const n = coll.length;
-        for (let i = 0; i < n; i++) {
-          const it = (coll as Cesium.PointPrimitiveCollection).get(i) as { position: Cesium.Cartesian3; show: boolean };
-          if (it.position) it.show = isHorizonVisible(cam, it.position);
-        }
-      }
-
-      // Entity 기반 아이템: 지진, 화산, OSINT 마커
-      for (const entityList of [
-        earthquakeEntitiesRef.current,
-        volcanoEntitiesRef.current,
-        osintEntitiesRef.current,
-      ]) {
-        for (const entity of entityList) {
-          if (!entity.position) continue;
-          const pos = entity.position.getValue(viewer.clock.currentTime);
-          if (pos) {
-            entity.show = isHorizonVisible(cam, pos);
-          }
-        }
+      };
+      sweepEntities(viewer.entities.values);
+      for (let i = 0; i < viewer.dataSources.length; i++) {
+        const ds = viewer.dataSources.get(i);
+        if (ds.show) sweepEntities(ds.entities.values);
       }
     };
 
