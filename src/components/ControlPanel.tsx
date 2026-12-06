@@ -39,7 +39,8 @@ function CoreLayers() {
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
       <p className="text-[11px] text-zinc-500 mb-1.5">눌러서 켜고 끕니다 · 켜진 항목은 흰색과 체크 표시</p>
-      <div className="flex flex-wrap gap-1.5">
+      {/* 9개 칩이 3줄로 고르게 — flex-wrap 은 마지막 줄에 칩 하나만 남겨 균형이 깨졌다 */}
+      <div className="grid grid-cols-3 gap-1.5">
         {CORE_LAYERS.map((l) => {
           const on = active.includes(l.id);
           return (
@@ -48,7 +49,7 @@ function CoreLayers() {
               type="button"
               aria-pressed={on}
               onClick={() => toggle(l.id)}
-              className={`px-2.5 py-1 rounded-full text-[12px] border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+              className={`px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                 ${on ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'bg-white/[0.04] text-zinc-300 border-white/15 hover:bg-white/10'}`}
             >
               <span className="inline-flex items-center gap-1">
