@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { feeds, feedStatus, influxQuery, INFLUX_BUCKET, STATE_DIR } from './feeds.mjs';
 import { COUNTRIES, distKm, nearestCountry, cell1, cell5, isNum } from './geo.mjs';
+import { cleanPlaceName } from './feeds.mjs';
 import { extraEvents, nearbyContext, EXTRA_LAYER_IDS, EXTRA_KIND_LAYERS, EXTRA_KINDS } from './intel-extra.mjs';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -126,7 +127,7 @@ function newsEvents() {
   const day = new Date().toISOString().slice(0, 10);
   const t = feeds.news.meta?.latestSlot ? feeds.news.meta.latestSlot + 15 * 60_000 : feeds.news.updatedAt;
   return feeds.news.items.filter((n) => n.spike).map((n) => ({
-    id: `news:${n.cell}:${day}`, kind: 'news', title: `보도 급증 — ${n.place}`,
+    id: `news:${n.cell}:${day}`, kind: 'news', title: `보도 급증 — ${cleanPlaceName(n.place) || n.place}`,
     summary: `최근 2시간 보도 ${n.count2h}건(평소 ${n.baseline2h}건, ${n.ratio}배), 분쟁성 ${(n.conflict * 100).toFixed(0)}%`,
     lat: n.lat, lng: n.lng, time: t, base: Math.min(65, 20 + 10 * Math.log2(n.ratio)) + 15 * n.conflict,
     sources: n.topUrls.map((u) => { let h = 'GDELT'; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { /* */ } return { name: h, url: u }; }),
