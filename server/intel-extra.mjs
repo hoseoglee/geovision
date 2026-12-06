@@ -30,7 +30,7 @@ export const EXTRA_KINDS = Object.keys(EXTRA_KIND_LAYERS);
 
 function chokepointEvents() {
   return F('chokepoints').filter((c) => c.drop).map((c) => ({
-    id: `chokepoint:${c.portid}:${c.latestDate}`, kind: 'chokepoint', title: c.title, summary: c.summary, lat: c.lat, lng: c.lng, time: c.time,
+    id: `chokepoint:${c.portid}:${c.latestDate}`, kind: 'chokepoint', ongoing: true, title: c.title, summary: c.summary, lat: c.lat, lng: c.lng, time: c.time,
     base: clamp(30 + (-c.pctChange * 100 - 25), 30, 70), sources: src('IMF PortWatch', c.url),
   }));
 }
