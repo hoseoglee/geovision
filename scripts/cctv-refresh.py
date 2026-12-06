@@ -166,7 +166,52 @@ def pick_replacement(old_title: str, lives: list[tuple[str, str]], taken: set[st
     return (vid, t, round(s, 2)) if s >= threshold else None
 
 
+LLM_URL = os.environ.get("HERMES_LLM_URL", "http://localhost:3001/api/llm/complete")
+
+
+def same_place(pairs: list[tuple[str, str]]) -> list[bool | None]:
+    """두 영상 제목이 같은 장소를 비추는 카메라인지 구독 LLM 으로 판정 (None = 판정 실패).
+    왜: 같은 채널(EXPLORE.org 등)은 제목 형식이 비슷해 '박쥐 캠 → 독수리 캠' 같은 엉뚱한 교체가 생겼다(2026-12-06)."""
+    if not pairs:
+        return []
+    prompt = ("각 줄은 [번호, 옛 영상 제목, 새 영상 제목] 이다. 두 영상이 같은 장소(같은 도시의 같은 지점·시설)를 비추는 "
+              "웹캠이면 true, 다른 장소·다른 동물 서식지·다른 시설이면 false. 출력은 오직 JSON 배열 [true,false,...] (순서 유지).\n"
+              + "\n".join(json.dumps([i, a, b], ensure_ascii=False) for i, (a, b) in enumerate(pairs)))
+    try:
+        req = urllib.request.Request(LLM_URL, headers={"Content-Type": "application/json"}, data=json.dumps(
+            {"prompt": prompt, "system": "출력은 오직 JSON.", "timeout": 180, "session_key": "geovision-cctv",
+             "fresh_context": True}).encode())
+        text = json.loads(urllib.request.urlopen(req, timeout=240).read().decode()).get("text", "")
+        arr = json.loads(text[text.index("["): text.rindex("]") + 1])
+        return [bool(x) if isinstance(x, bool) else None for x in arr][:len(pairs)] + [None] * (len(pairs) - len(arr))
+    except Exception as e:
+        print(f"[cctv-refresh] 같은 장소 판정 실패: {e}")
+        return [None] * len(pairs)
+
+
+def verify_all() -> int:
+    """이미 교체된 항목 전수 재확인 — 다른 장소로 교체된 것은 되돌리고 다시 고르지 않게 rejected 에 기록."""
+    state = json.loads(STATE.read_text())
+    ents = state["cameras"]
+    rep = [(k, e) for k, e in ents.items() if e.get("ok") and e.get("useId") != e.get("origId")]
+    bad = 0
+    for i in range(0, len(rep), 30):
+        chunk = rep[i:i + 30]
+        verdict = same_place([(e.get("origTitle", ""), e.get("replacedTitle") or "") for _, e in chunk])
+        for (k, e), v in zip(chunk, verdict):
+            if v is False:
+                e.setdefault("rejected", []).append(e["useId"])
+                e.update(ok=False, live=False, useId=e["origId"], replacedTitle=None, match=None)
+                bad += 1
+        print(f"[verify] {min(i + 30, len(rep))}/{len(rep)} · 되돌림 {bad}", flush=True)
+    STATE.write_text(json.dumps(state, ensure_ascii=False))
+    print(f"[verify] 교체 {len(rep)}건 중 다른 장소 {bad}건 되돌림")
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "verify":
+        return verify_all()
     started = time.time()
     cams = load_cameras()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
@@ -213,7 +258,13 @@ def main() -> int:
             if cid and orig_title:
                 if cid not in channel_cache:
                     channel_cache[cid] = channel_lives(cid)
-                rep = pick_replacement(orig_title, channel_cache[cid], taken - {first})
+                rejected = set(prev.get("rejected") or [])
+                rep = pick_replacement(orig_title, channel_cache[cid], (taken - {first}) | rejected)
+                if rep and same_place([(orig_title, rep[1])])[0] is not True and rep[2] < 0.9:
+                    rec["rejected"] = sorted(rejected | {rep[0]})
+                    rep = None
+            if prev.get("rejected"):
+                rec.setdefault("rejected", prev["rejected"])
             if rep:
                 vid, t, sim = rep
                 taken.add(vid)
