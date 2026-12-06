@@ -13,7 +13,7 @@ const TYPE_COLORS = {
   satellite: 'text-cyan-400',
   flight: 'text-yellow-400',
   earthquake: 'text-red-400',
-  system: 'text-emerald-400',
+  system: 'text-zinc-400',
 };
 
 const TYPE_PREFIX = {
@@ -92,9 +92,9 @@ export default memo(function DataTicker() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none" style={{ contain: 'layout style paint' }}>
-      <div className="bg-zinc-950/80 backdrop-blur-sm border-t border-emerald-900/50 px-4 py-1.5">
+      <div className="bg-zinc-950/80 backdrop-blur-sm border-t border-white/10 px-4 py-1.5">
         <div className="flex items-center gap-3">
-          <span className="text-emerald-500 text-[10px] font-mono font-bold tracking-wider flex-shrink-0 animate-pulse">
+          <span className="text-zinc-300 text-[10px] font-semibold tracking-wider flex-shrink-0">
             LIVE
           </span>
           <div className="overflow-hidden flex-1">

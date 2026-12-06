@@ -24,7 +24,7 @@ export default memo(function NetworkStatus() {
   }
 
   return (
-    <div className="fixed top-[430px] right-4 z-30 pointer-events-none" style={{ contain: 'layout style paint' }}>
+    <div className="pointer-events-none" style={{ contain: 'layout style paint' }}>
       <div className="bg-zinc-900/60 backdrop-blur-sm border border-zinc-700/30 rounded px-3 py-2 font-mono">
         <div className="text-zinc-500 text-[9px] tracking-widest mb-1">NETWORK STATUS</div>
         {SOURCES.map((src) => {

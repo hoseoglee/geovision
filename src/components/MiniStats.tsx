@@ -17,7 +17,7 @@ export default memo(function MiniStats() {
   const threatColor = threatLevel === 'ELEVATED' ? 'text-yellow-400' : 'text-emerald-400';
 
   return (
-    <div className="fixed top-20 right-4 z-30 w-44 pointer-events-none" style={{ contain: 'layout style paint' }}>
+    <div className="w-44 pointer-events-none" style={{ contain: 'layout style paint' }}>
       <div className="bg-zinc-900/70 backdrop-blur-sm border border-zinc-700/40 rounded p-2.5 font-mono space-y-2">
         {/* 위협 레벨 */}
         <div>
@@ -27,17 +27,6 @@ export default memo(function MiniStats() {
 
         <div className="border-t border-zinc-700/40" />
 
-        {/* 데이터 파이프라인 */}
-        <div>
-          <div className="text-zinc-500 text-[9px] tracking-widest mb-1">DATA PIPELINE</div>
-          <PipelineRow label="CELESTRAK" value="SYNC" ok />
-          <PipelineRow label="OPENSKY" value="LIVE" ok />
-          <PipelineRow label="USGS" value="POLL" ok />
-          <PipelineRow label="AIS" value={aisLive ? 'LIVE' : 'SIM'} ok />
-          <PipelineRow label="SIGINT" value="N/A" ok={false} />
-        </div>
-
-        <div className="border-t border-zinc-700/40" />
 
         {/* 레이어 통계 */}
         <div>

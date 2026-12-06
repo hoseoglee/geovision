@@ -24,6 +24,9 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
       <h3 className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-2">
         Data Layers
       </h3>
+      {activeLayers.length === 0 && (
+        <p className="text-[11px] text-zinc-500 px-2 pb-1">Turn on a layer to show live data on the globe.</p>
+      )}
       {LAYERS.map((layer) => {
         const isActive = activeLayers.includes(layer.id);
         const count = dataCounts[layer.id] ?? 0;

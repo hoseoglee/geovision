@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
-import HudOverlay from './components/HudOverlay';
 import ScanLine from './components/ScanLine';
 import Crosshair from './components/Crosshair';
 import AlertMonitor from './components/AlertMonitor';
@@ -83,23 +82,29 @@ export default function App() {
       <ScanLine />
       <Crosshair />
       <ControlPanel />
-      <HudOverlay />
       <ProviderHealthDots />
       <SimulatedDataBanner />
       <AlertMonitor />
       <InfoWarfareMonitor />
 
       <Suspense fallback={null}>
-        <MiniStats />
-        <WorldClock />
-        <FpsMonitor />
-        <NetworkStatus />
+        {/* 오른쪽 위 정보 패널 — 고정 top 좌표 대신 한 줄로 쌓아 서로 겹치지 않게 */}
+        <div className="fixed top-20 right-4 z-30 flex flex-col items-end gap-2 pointer-events-none max-h-[calc(100vh-27rem)] overflow-hidden">
+          <MiniStats />
+          <WorldClock />
+          <FpsMonitor />
+          <NetworkStatus />
+        </div>
         <CursorInfo />
         <EntityDetail />
-        <EventLog />
+        {/* 오른쪽 아래 — CORR · 보기 방식 · 이벤트 로그를 한 스택으로 */}
+        <div className="fixed bottom-10 right-4 z-30 flex flex-col items-end gap-2">
+          <CorrelationPanel />
+          <ViewModeToggle />
+          <EventLog />
+        </div>
         <SunPositionHUD />
         <AlertPanel />
-        <CorrelationPanel />
         <EventTimeline />
         <TimelineBar />
         <GeofenceEventPanel />
@@ -116,7 +121,6 @@ export default function App() {
         <ExportModal />
         <NewsClusterTimelapse />
         <AreaBriefingPanel />
-        <ViewModeToggle />
         <ChokepointAnalyticsPanel />
         <DarkVesselPanel />
         <OilPricePanel />

@@ -52,7 +52,7 @@ export default function OverlaySelector() {
               onClick={() => toggleOverlay(o.id)}
               className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-colors
                 ${active
-                  ? 'bg-white/10 text-zinc-50 border border-white/20'
+                  ? 'bg-zinc-100 text-zinc-950 border border-zinc-100'
                   : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50 border border-transparent'
                 }`}
             >

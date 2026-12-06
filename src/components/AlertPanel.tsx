@@ -1,26 +1,28 @@
 import { useState } from 'react';
+import { Siren, TriangleAlert, Info, Check } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useAlertStore, type Alert, type AlertSeverity } from '@/store/useAlertStore';
 
-const SEVERITY_STYLE: Record<AlertSeverity, { bg: string; border: string; text: string; icon: string; pulse: string }> = {
+const SEVERITY_STYLE: Record<AlertSeverity, { bg: string; border: string; text: string; icon: LucideIcon; pulse: string }> = {
   critical: {
-    bg: 'bg-red-950/80',
-    border: 'border-red-500/60',
+    bg: 'bg-zinc-900/80',
+    border: 'border-red-500/50',
     text: 'text-red-400',
-    icon: '🚨',
+    icon: Siren,
     pulse: 'animate-pulse',
   },
   warning: {
-    bg: 'bg-yellow-950/60',
-    border: 'border-yellow-500/40',
+    bg: 'bg-zinc-900/80',
+    border: 'border-yellow-500/30',
     text: 'text-yellow-400',
-    icon: '⚠️',
+    icon: TriangleAlert,
     pulse: '',
   },
   info: {
-    bg: 'bg-blue-950/40',
-    border: 'border-blue-500/30',
-    text: 'text-blue-400',
-    icon: 'ℹ️',
+    bg: 'bg-zinc-900/80',
+    border: 'border-white/10',
+    text: 'text-zinc-200',
+    icon: Info,
     pulse: '',
   },
 };
@@ -87,14 +89,14 @@ function AlertBadge({ count, hasCritical, onClick }: { count: number; hasCritica
   return (
     <button
       onClick={onClick}
-      className={`fixed top-8 left-[155px] z-50 flex items-center gap-1.5 px-2.5 py-1
+      className={`fixed top-3 left-[160px] z-50 flex items-center gap-1.5 px-2 py-0.5
         rounded font-mono text-xs backdrop-blur-sm transition-all
         ${hasCritical
-          ? 'bg-red-900/80 border border-red-500/60 text-red-400 animate-pulse'
-          : 'bg-yellow-900/60 border border-yellow-500/40 text-yellow-400'
+          ? 'bg-zinc-900/80 border border-red-500/50 text-red-400'
+          : 'bg-zinc-900/80 border border-yellow-500/30 text-yellow-400'
         }`}
     >
-      <span>{hasCritical ? '🚨' : '⚠️'}</span>
+      {hasCritical ? <Siren size={13} aria-hidden="true" /> : <TriangleAlert size={13} aria-hidden="true" />}
       <span className="font-bold">{count}</span>
       <span className="text-[9px] opacity-70">ALERT{count > 1 ? 'S' : ''}</span>
     </button>
@@ -117,15 +119,23 @@ export default function AlertPanel() {
     <>
       <AlertBadge count={unacknowledgedCount} hasCritical={hasCritical} onClick={() => setExpanded(!expanded)} />
 
-      {/* 최신 미확인 알람 토스트 (최대 3개) */}
+      {/* 최신 미확인 알람 토스트 (1개 + 나머지 개수) */}
       {!expanded && (
         <div className="fixed top-16 left-[300px] z-40 space-y-1.5 pointer-events-auto" style={{ width: '360px' }}>
           {alerts
             .filter((a) => !a.acknowledged)
-            .slice(0, 3)
+            .slice(0, 1)
             .map((alert) => (
               <AlertToast key={alert.id} alert={alert} onAck={() => acknowledgeAlert(alert.id)} />
             ))}
+          {unacknowledgedCount > 1 && (
+            <button
+              onClick={() => setExpanded(true)}
+              className="text-[10px] text-zinc-400 hover:text-zinc-50 px-2 py-0.5 rounded bg-zinc-900/70 border border-white/10"
+            >
+              +{unacknowledgedCount - 1} more alerts ›
+            </button>
+          )}
         </div>
       )}
 
@@ -198,7 +208,7 @@ function AlertToast({ alert, onAck }: { alert: Alert; onAck: () => void }) {
       flex items-start gap-2 shadow-lg transition-all ${url ? 'cursor-pointer hover:brightness-125' : ''}`}
       onClick={handleClick}
     >
-      <span className="text-sm mt-0.5">{style.icon}</span>
+      <style.icon size={15} strokeWidth={1.75} className={`mt-0.5 shrink-0 ${style.text}`} aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-center">
           <span className={`text-[10px] font-bold ${style.text}`}>
@@ -209,8 +219,8 @@ function AlertToast({ alert, onAck }: { alert: Alert; onAck: () => void }) {
         <p className="text-zinc-400 text-[10px] mt-0.5 leading-snug">{alert.message}</p>
         {url && <span className="text-zinc-600 text-[8px] mt-0.5">↗ CLICK TO VIEW</span>}
       </div>
-      <button onClick={(e) => { e.stopPropagation(); onAck(); }} className="text-zinc-600 hover:text-emerald-400 text-[10px] mt-0.5 shrink-0" title="Acknowledge">
-        ✓
+      <button onClick={(e) => { e.stopPropagation(); onAck(); }} className="text-zinc-500 hover:text-zinc-50 mt-0.5 shrink-0" title="Acknowledge" aria-label="확인 처리">
+        <Check size={13} aria-hidden="true" />
       </button>
     </div>
   );
@@ -231,7 +241,7 @@ function AlertRow({ alert, onAck }: { alert: Alert; onAck: () => void }) {
       ${url ? 'cursor-pointer hover:brightness-125' : ''}`}
       onClick={handleClick}
     >
-      <span className="text-xs mt-0.5">{style.icon}</span>
+      <style.icon size={13} strokeWidth={1.75} className={`mt-0.5 shrink-0 ${alert.acknowledged ? 'text-zinc-600' : style.text}`} aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-center">
           <span className={`text-[10px] font-bold ${alert.acknowledged ? 'text-zinc-600' : style.text}`}>

@@ -14,19 +14,20 @@ export default function ViewModeToggle() {
   const setViewMode = useAppStore((s) => s.setViewMode);
 
   return (
-    <div className="fixed bottom-12 right-4 z-30 flex flex-col items-end gap-1">
-      <span className="text-zinc-600 text-[8px] tracking-widest font-mono mb-0.5">VIEW MODE</span>
+    <div className="flex items-center gap-1 pointer-events-auto bg-zinc-900/70 border border-white/10 rounded-md p-1" role="group" aria-label="지도 보기 방식">
+      <span className="text-zinc-500 text-[9px] tracking-wider px-1">VIEW</span>
       {MODES.map(({ id, label }) => {
         const active = viewMode === id;
         return (
           <button
             key={id}
             onClick={() => setViewMode(id)}
+            aria-pressed={active}
             className={[
-              'font-mono text-[9px] tracking-widest border px-2 py-1 rounded cursor-pointer transition-colors',
+              'text-[10px] tracking-wide border px-2 py-0.5 rounded cursor-pointer transition-colors',
               active
-                ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-400'
-                : 'bg-zinc-900/60 border-zinc-700/30 text-zinc-500 hover:text-zinc-300',
+                ? 'bg-zinc-100 border-zinc-100 text-zinc-950 font-medium'
+                : 'bg-transparent border-transparent text-zinc-400 hover:text-zinc-100 hover:bg-white/5',
             ].join(' ')}
           >
             {label}

@@ -66,7 +66,7 @@ export default function CorrelationPanel() {
 
   if (!expanded) {
     return (
-      <button onClick={() => setExpanded(true)} className={`fixed bottom-20 right-4 z-50 flex items-center gap-1.5 px-2.5 py-1.5 rounded font-mono text-xs backdrop-blur-sm transition-all border ${criticalCount > 0 ? 'bg-red-900/80 border-red-500/60 text-red-400 animate-pulse' : isRunning ? 'bg-cyan-900/60 border-cyan-500/40 text-cyan-400' : 'bg-zinc-800/60 border-zinc-600/40 text-zinc-500'}`}>
+      <button onClick={() => setExpanded(true)} className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 rounded font-mono text-xs backdrop-blur-sm transition-all border ${criticalCount > 0 ? 'bg-red-900/80 border-red-500/60 text-red-400 animate-pulse' : isRunning ? 'bg-cyan-900/60 border-cyan-500/40 text-cyan-400' : 'bg-zinc-800/60 border-zinc-600/40 text-zinc-500'}`}>
         <span className="text-[10px]">{isRunning ? '\u25C9' : '\u25CB'}</span>
         <span className="font-bold tracking-wider">CORR</span>
         {activeCount > 0 && <span className={`text-[9px] px-1 py-0.5 rounded-full font-bold ${criticalCount > 0 ? 'bg-red-600/80 text-white' : 'bg-cyan-600/80 text-white'}`}>{activeCount}</span>}

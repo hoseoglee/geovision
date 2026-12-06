@@ -15,7 +15,7 @@ const TYPE_COLORS: Record<string, string> = {
   'ADS-B': 'text-yellow-400',
   AIS: 'text-blue-400',
   SEISMIC: 'text-red-400',
-  SYS: 'text-emerald-400',
+  SYS: 'text-zinc-400',
 };
 
 const SEVERITY_BG: Record<string, string> = {
@@ -116,7 +116,7 @@ export default memo(function EventLog() {
   }, [healthEvents]);
 
   return (
-    <div className="fixed bottom-10 right-4 z-30 w-52 pointer-events-none" style={{ contain: 'layout style paint' }}>
+    <div className="w-52 pointer-events-none" style={{ contain: 'layout style paint' }}>
       <div className="bg-zinc-900/70 backdrop-blur-sm border border-zinc-700/30 rounded font-mono">
         <div className="px-3 py-1.5 border-b border-zinc-700/30">
           <div className="text-zinc-500 text-[9px] tracking-widest">EVENT LOG</div>

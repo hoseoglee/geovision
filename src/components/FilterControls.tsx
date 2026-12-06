@@ -95,7 +95,7 @@ export default function FilterControls() {
               className={`px-2 py-1.5 rounded text-xs font-medium transition-all border
                 ${
                   isActive
-                    ? 'bg-white/10 border-zinc-300/60 text-zinc-50'
+                    ? 'bg-zinc-100 border-zinc-100 text-zinc-950'
                     : 'bg-zinc-800/50 border-zinc-700 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'
                 }`}
             >

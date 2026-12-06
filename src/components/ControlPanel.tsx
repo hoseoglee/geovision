@@ -110,7 +110,7 @@ function DarkVesselControls() {
 }
 
 export default function ControlPanel() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1100);
   const dataCounts = useAppStore((s) => s.dataCounts);
 
   return (
