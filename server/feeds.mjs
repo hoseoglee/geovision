@@ -2,6 +2,7 @@
 // 각 스냅샷을 /state/feeds/<name>.json 에도 저장해 재시작 시 곧바로 응답(웜 스타트)한다.
 // 원칙: 업스트림에 예의(주기 준수·재시작해도 주기 유지), 타임아웃 30s, 실패해도 죽지 않고 status 에 오류 기록,
 // 실패 시 마지막 정상 스냅샷은 유지한다.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -25,19 +26,30 @@ export const log = (...a) => console.log(new Date().toISOString(), '[feeds]', ..
 
 // ── 피드 레지스트리 ──
 export const feeds = {};
+// 서버 코드가 바뀌면(배포) 저장된 결과를 그대로 믿지 않고 곧바로 다시 받는다 —
+// 하루 1회 갱신 피드(식량 등)가 옛 라벨·옛 규칙을 최대 24시간 보여 주던 문제(2026-12-06)
+const CODE_REV = (() => {
+  try {
+    const dir = path.dirname(new URL(import.meta.url).pathname);
+    const h = crypto.createHash('sha1');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.mjs')).sort()) h.update(fs.readFileSync(path.join(dir, f)));
+    return h.digest('hex').slice(0, 12);
+  } catch { return 'unknown'; }
+})();
 export function defFeed(name, source, intervalSec) {
   const f = { name, source, intervalSec, ok: false, updatedAt: 0, error: 'not fetched yet', items: [], version: 0, lastAttemptAt: 0 };
   try {
     const s = JSON.parse(fs.readFileSync(path.join(FEED_DIR, `${name}.json`), 'utf8'));
     if (Array.isArray(s.items)) Object.assign(f, { items: s.items, updatedAt: s.updatedAt || 0, ok: !!s.ok, error: s.error, version: 1, lastAttemptAt: s.lastAttemptAt || s.updatedAt || 0, meta: s.meta, status: s.status, message: s.message, parts: s.parts });
     if (!s.ok && !s.error) f.error = 'restored';
+    if (s.codeRev !== CODE_REV) f.lastAttemptAt = 0; // 코드가 바뀌었으면 즉시 재수집(표시는 새 결과가 올 때까지 옛 값 유지)
   } catch { /* 첫 실행 */ }
   feeds[name] = f;
   return f;
 }
 export function persist(f) {
   const file = path.join(FEED_DIR, `${f.name}.json`);
-  const body = JSON.stringify({ updatedAt: f.updatedAt, source: f.source, ok: f.ok, error: f.error, status: f.status, message: f.message, parts: f.parts, lastAttemptAt: f.lastAttemptAt, meta: f.meta, items: f.items });
+  const body = JSON.stringify({ codeRev: CODE_REV, updatedAt: f.updatedAt, source: f.source, ok: f.ok, error: f.error, status: f.status, message: f.message, parts: f.parts, lastAttemptAt: f.lastAttemptAt, meta: f.meta, items: f.items });
   fs.promises.writeFile(file + '.tmp', body).then(() => fs.promises.rename(file + '.tmp', file)).catch((e) => log('persist', f.name, e.message));
 }
 // opts.status/message/parts: 여러 원천을 합치는 피드가 "일부 키 대기" 같은 상태를 함께 알리기 위함
