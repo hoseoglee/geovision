@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { useAppStore } from './useAppStore';
 
 // 서버 계약: /private/.../intel/API_CONTRACT.md — api/events/top, api/region, api/ask, api/history/events
-export type EventKind = 'quake' | 'disaster' | 'outage' | 'gpsjam' | 'news' | 'emergency';
+export type EventKind = 'quake' | 'disaster' | 'outage' | 'gpsjam' | 'news' | 'emergency'
+  | 'chokepoint' | 'conflict' | 'airspace' | 'grid' | 'outbreak' | 'food' | 'bgp' | 'tsunami' | 'airraid' | 'fx';
 export type Severity = 'critical' | 'warning' | 'info';
 
 export interface IntelEvent {
@@ -38,6 +39,16 @@ export const ALT_BY_KIND: Record<EventKind, number> = {
   gpsjam: 1200,
   news: 1500,
   emergency: 400,
+  chokepoint: 600,
+  conflict: 900,
+  airspace: 2500,
+  grid: 2500,
+  outbreak: 3000,
+  food: 3000,
+  bgp: 3000,
+  tsunami: 3000,
+  airraid: 1500,
+  fx: 4000,
 };
 
 type FlyTarget = { lat: number; lng: number; altKm?: number };

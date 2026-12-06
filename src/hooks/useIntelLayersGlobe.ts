@@ -12,8 +12,8 @@ import type { FeedResponse } from '@/providers/feedClient';
 import { fmtTimeKo } from '@/providers/feedClient';
 import {
   fetchGdacs, fetchOutages, fetchGpsJam, fetchNewsSpikes,
-  GDACS_TYPE_KO, GDACS_LEVEL_KO,
-  type GdacsItem, type OutageItem, type GpsJamItem, type NewsSpikeItem,
+  GDACS_TYPE_KO, GDACS_LEVEL_KO, fetchExtraFeed,
+  type GdacsItem, type OutageItem, type GpsJamItem, type NewsSpikeItem, type ExtraFeedItem,
 } from '@/providers/IntelFeedsProvider';
 import { fetchFeed } from '@/providers/feedClient';
 import { SQUAWK_MEANING_KO } from '@/providers/AdsbProvider';
@@ -335,7 +335,80 @@ const emergencySpec: LayerSpec<EmergencyItem> = {
   },
 };
 
-export const INTEL_LAYER_IDS = ['gdacs', 'outages', 'gpsjam', 'newsSpikes', 'emergency'] as const;
+/* ── 추가 피드 10종: 서버가 같은 모양(title·summary·level·label·details)으로 주므로 렌더러 하나로 그린다 ── */
+interface ExtraStyle {
+  feed: string; css: string; entityType: SelectedEntity['type']; sourceName: string; intervalMs: number;
+  /** 라벨을 붙일 최소 단계 — 항목이 많은 레이어는 심각한 것만 */
+  labelFrom: 'critical' | 'warning' | 'info';
+  ring?: boolean;
+}
+const LEVEL_ORDER = { info: 0, warning: 1, critical: 2 } as const;
+const LEVEL_SIZE = { info: 7, warning: 11, critical: 15 } as const;
+const LEVEL_FAR = { info: 5e6, warning: 1.2e7, critical: 2.5e7 } as const;
+
+function extraSpec(id: string, st: ExtraStyle): LayerSpec<ExtraFeedItem> {
+  return {
+    id,
+    intervalMs: st.intervalMs,
+    fetch: () => fetchExtraFeed(st.feed, Math.min(st.intervalMs, 5 * 60_000) - 5_000),
+    render: (items, ctx) => {
+      // 덜 중요한 것을 먼저 그려 심각한 점이 위에 오게, 라벨은 심각한 것부터 자리를 차지하게
+      const sorted = [...items].sort((a, b) => LEVEL_ORDER[b.level ?? 'info'] - LEVEL_ORDER[a.level ?? 'info']);
+      for (const it of sorted) {
+        const lvl = it.level ?? 'info';
+        const entity: SelectedEntity = {
+          type: st.entityType,
+          name: it.title,
+          details: {
+            ...(it.summary ? { 요약: it.summary } : {}),
+            ...(it.details ?? {}),
+            위도: it.lat.toFixed(3),
+            경도: it.lng.toFixed(3),
+            ...sourceDetails(ctx, st.sourceName),
+          },
+          url: it.url,
+          newsQuery: it.title.replace(/^[^—]*—\s*/, ''),
+        };
+        const idTag = tag(entity);
+        const p = pos(it.lng, it.lat);
+        ctx.points.add(st.ring ? {
+          position: p, id: idTag,
+          pixelSize: LEVEL_SIZE[lvl] + 8,
+          color: color(st.css, 0.1),
+          outlineColor: color(st.css, lvl === 'info' ? 0.6 : 0.95),
+          outlineWidth: 2.5,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        } : {
+          position: p, id: idTag,
+          pixelSize: LEVEL_SIZE[lvl],
+          color: color(st.css, lvl === 'info' ? 0.55 : 0.9),
+          outlineColor: lvl === 'critical' ? Cesium.Color.WHITE : color(st.css, 0.4),
+          outlineWidth: lvl === 'critical' ? 2 : 1,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        });
+        if (it.label && LEVEL_ORDER[lvl] >= LEVEL_ORDER[st.labelFrom]) {
+          addLabel(ctx, p, it.label, st.css, idTag, { far: LEVEL_FAR[lvl], offsetY: st.ring ? -16 : -12 });
+        }
+      }
+      return items.length;
+    },
+  };
+}
+
+const EXTRA_SPECS: LayerSpec<ExtraFeedItem>[] = [
+  extraSpec('chokepointFlow', { feed: 'chokepoints', css: '#40c8e0', entityType: 'chokepointFlow', sourceName: 'IMF PortWatch', intervalMs: 30 * 60_000, labelFrom: 'info' }),
+  extraSpec('conflict', { feed: 'conflict', css: '#ff453a', entityType: 'conflict', sourceName: 'ACLED·UCDP', intervalMs: 15 * 60_000, labelFrom: 'critical' }),
+  extraSpec('notam', { feed: 'notam', css: '#ffd60a', entityType: 'airspace', sourceName: 'EASA·FAA', intervalMs: 15 * 60_000, labelFrom: 'warning', ring: true }),
+  extraSpec('grid', { feed: 'grid', css: '#f5a524', entityType: 'grid', sourceName: 'ENTSO-E·EIA', intervalMs: 10 * 60_000, labelFrom: 'warning' }),
+  extraSpec('outbreaks', { feed: 'outbreaks', css: '#30d158', entityType: 'outbreak', sourceName: 'WHO', intervalMs: 30 * 60_000, labelFrom: 'warning' }),
+  extraSpec('food', { feed: 'food', css: '#d4a373', entityType: 'food', sourceName: 'FEWS NET', intervalMs: 60 * 60_000, labelFrom: 'warning', ring: true }),
+  extraSpec('bgp', { feed: 'bgp', css: '#bf5af2', entityType: 'bgp', sourceName: 'Cloudflare Radar', intervalMs: 15 * 60_000, labelFrom: 'warning' }),
+  extraSpec('tsunami', { feed: 'tsunami', css: '#0a84ff', entityType: 'tsunami', sourceName: 'NOAA tsunami.gov', intervalMs: 2 * 60_000, labelFrom: 'info', ring: true }),
+  extraSpec('airraid', { feed: 'airraid', css: '#ff375f', entityType: 'airraid', sourceName: 'alerts.in.ua', intervalMs: 60_000, labelFrom: 'warning' }),
+  extraSpec('fx', { feed: 'fx', css: '#e5e5ea', entityType: 'fx', sourceName: 'ECB·ExchangeRate-API', intervalMs: 60 * 60_000, labelFrom: 'warning' }),
+];
+
+export const INTEL_LAYER_IDS = ['gdacs', 'outages', 'gpsjam', 'newsSpikes', 'emergency', ...EXTRA_SPECS.map((s) => s.id)] as const;
 
 function useFeedLayer<T>(
   viewerRef: MutableRefObject<Cesium.Viewer | null>,
@@ -408,4 +481,6 @@ export function useIntelLayersGlobe(
   useFeedLayer(viewerRef, occlusionColls, newsSpec);
   useFeedLayer(viewerRef, occlusionColls, gdacsSpec);
   useFeedLayer(viewerRef, occlusionColls, emergencySpec);
+  // 스펙 배열은 모듈 상수라 호출 순서·개수가 고정 — 훅 규칙에 어긋나지 않는다
+  for (const spec of EXTRA_SPECS) useFeedLayer(viewerRef, occlusionColls, spec);
 }

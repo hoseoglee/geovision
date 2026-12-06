@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore, type KeyboardEvent } from 'react';
 import {
   Activity, CloudLightning, WifiOff, Satellite, Newspaper, Plane, Video, ChevronRight, ExternalLink,
+  Merge, Bomb, Ban, Zap, Biohazard, Wheat, Network, Waves, BellRing, TrendingDown,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { getAllCCTVs, subscribeAllCCTVs, setSelectedCCTV, type CCTVData } from '@/providers/CCTVProvider';
@@ -13,6 +14,16 @@ export const KIND_META: Record<EventKind, { icon: LucideIcon; label: string }> =
   gpsjam: { icon: Satellite, label: 'GPS 교란' },
   news: { icon: Newspaper, label: '보도 급증' },
   emergency: { icon: Plane, label: '항공기 비상' },
+  chokepoint: { icon: Merge, label: '해협 통항' },
+  conflict: { icon: Bomb, label: '분쟁' },
+  airspace: { icon: Ban, label: '공역 제한' },
+  grid: { icon: Zap, label: '전력망' },
+  outbreak: { icon: Biohazard, label: '감염병' },
+  food: { icon: Wheat, label: '식량 위기' },
+  bgp: { icon: Network, label: '인터넷 경로' },
+  tsunami: { icon: Waves, label: '쓰나미' },
+  airraid: { icon: BellRing, label: '공습경보' },
+  fx: { icon: TrendingDown, label: '통화 약세' },
 };
 
 export const SEVERITY_META: Record<Severity, { bar: string; text: string; label: string }> = {

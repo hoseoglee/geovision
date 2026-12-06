@@ -12,7 +12,8 @@ export interface SelectedEntity {
     | 'chokepoint' | 'cable' | 'military_base' | 'nuclear_plant'
     | 'port' | 'current' | 'sun'
     | 'pipeline' | 'refinery' | 'desalination'
-    | 'gdacs' | 'outage' | 'gpsjam' | 'news' | 'mil' | 'emergency';
+    | 'gdacs' | 'outage' | 'gpsjam' | 'news' | 'mil' | 'emergency'
+    | 'chokepointFlow' | 'conflict' | 'airspace' | 'grid' | 'outbreak' | 'food' | 'bgp' | 'tsunami' | 'airraid' | 'fx';
   name: string;
   details: Record<string, string | number>;
   url?: string;

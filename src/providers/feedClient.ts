@@ -32,6 +32,9 @@ export interface FeedStatusEntry {
   error?: string;
   source: string;
   intervalSec: number;
+  /** ok | error | needs_key | partial — 키가 없는 피드는 needs_key */
+  status?: string;
+  message?: string;
 }
 
 const BASE = `${import.meta.env.BASE_URL}api/`;
