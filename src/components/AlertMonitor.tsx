@@ -71,8 +71,17 @@ export default function AlertMonitor() {
     prevCountsRef.current = { ...dataCounts };
   }, [dataCounts]);
 
-  // FPS 감시
+  // FPS 감시 — 시작 직후(지구본·타일 로딩) 15초는 건너뛰고, 회복(25fps+)되면 이전 경고를 자동 확인 처리
+  const mountedAtRef = useRef(Date.now());
   useEffect(() => {
+    if (fps >= 25) {
+      const { alerts, acknowledgeAlert } = useAlertStore.getState();
+      alerts
+        .filter((a) => !a.acknowledged && a.title === 'Performance Degradation')
+        .forEach((a) => acknowledgeAlert(a.id));
+      return;
+    }
+    if (Date.now() - mountedAtRef.current < 15000) return;
     if (fps > 0 && fps < 15) {
       addAlert({
         severity: 'warning',
