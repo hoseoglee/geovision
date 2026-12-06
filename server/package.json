@@ -1,0 +1,10 @@
+{
+  "name": "geovision-server",
+  "private": true,
+  "type": "module",
+  "description": "GeoVision runtime server (feeds collectors + intel API)",
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "h3-js": "^4.1.0"
+  }
+}

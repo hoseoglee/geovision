@@ -1,0 +1,344 @@
+// GeoVision 인텔 — 피드들을 하나의 "지금 중요한 사건" 순위로 묶고(교차 확인 포함), 지역 브리핑·자연어 질의·이력 재생을 제공한다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { feeds, feedStatus, influxQuery, INFLUX_BUCKET, STATE_DIR } from './feeds.mjs';
+import { COUNTRIES, distKm, nearestCountry, cell1, cell5, isNum } from './geo.mjs';
+
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+const HIST_DIR = path.join(STATE_DIR, 'history');
+fs.mkdirSync(HIST_DIR, { recursive: true });
+const log = (...a) => console.log(new Date().toISOString(), '[intel]', ...a);
+export const LAYER_IDS = ['earthquakes', 'gdacs', 'outages', 'gpsjam', 'newsSpikes', 'mil', 'emergency', 'flights', 'ships'];
+const KIND_LAYERS = {
+  quake: ['earthquakes'], disaster: ['gdacs'], outage: ['outages'], gpsjam: ['gpsjam', 'mil'],
+  news: ['newsSpikes'], emergency: ['emergency', 'flights'],
+};
+
+/* ── 점수 공식 (0..100, 설명 가능하게) ─────────────────────────────────────────────
+ * final = min(100, round(base × recency + crossBoost))
+ *  base(kind별):
+ *   quake     : clamp((M − 4.5) × 20, 0, 70)  [M5=10, M6=30, M7=50, M8=70]
+ *               + PAGER alert(yellow 10 / orange 20 / red 30) + tsunami 15
+ *   disaster  : GDACS Red 70 / Orange 45 / Green(EQ≥M6만) 25, + TC·EQ 등 즉시성 재난 5
+ *   outage    : 국가 critical(진행 중) 50 / 지역 critical 35 / 회복됨(warning) 국가 25·지역 15
+ *               + (데이터소스 수 − 1) × 5 (최대 +10)
+ *   gpsjam    : min(60, 10 + 5 × Σ pctBad)  — 구역(300km 묶음) 내 셀들의 교란 비율 합
+ *   news      : min(65, 20 + 10 × log2(ratio)) + 15 × conflict(분쟁 코드 비율)
+ *   emergency : 7500(납치) 75 / 7700(비상) 50 / 7600(무선 두절) 30
+ *  recency: 사건 시각이 6h 이내 1.0, 이후 48h 까지 선형으로 0.6 까지 감소(그 이상 0.6)
+ *  crossBoost: 500km·48h 안의 "다른 종류" 사건 1종류당 +10 (최대 +20) — 서로 다른 출처가 같은 곳을 가리키면 신뢰↑
+ *  severity: score ≥ 60 critical, ≥ 35 warning, 그 외 info
+ * ─────────────────────────────────────────────────────────────────────────── */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+function recency(t) { const ageH = (Date.now() - t) / HOUR; return ageH <= 6 ? 1 : clamp(1 - (ageH - 6) / 42 * 0.4, 0.6, 1); }
+const ALERT_PTS = { yellow: 10, orange: 20, red: 30 };
+
+function quakeEvents() {
+  return feeds.quakes.items.filter((q) => q.mag >= 5 || q.alert || q.tsunami).map((q) => ({
+    id: `quake:${q.id}`, kind: 'quake', title: `M${q.mag?.toFixed(1)} 지진 — ${q.place || '위치 미상'}`,
+    summary: `규모 ${q.mag?.toFixed(1)}, 깊이 ${q.depth?.toFixed(0)}km${q.tsunami ? ', 쓰나미 정보 발령' : ''}${q.alert ? `, PAGER ${q.alert}` : ''}`,
+    lat: q.lat, lng: q.lng, time: q.time,
+    base: clamp((q.mag - 4.5) * 20, 0, 70) + (ALERT_PTS[q.alert] || 0) + (q.tsunami ? 15 : 0),
+    sources: [{ name: 'USGS', url: q.url }],
+  }));
+}
+function gdacsEvents() {
+  return feeds.gdacs.items.filter((g) => g.alertLevel === 'Red' || g.alertLevel === 'Orange' || (g.alertLevel === 'Green' && g.type === 'EQ' && g.severity >= 6)).map((g) => ({
+    id: `gdacs:${g.id}`, kind: 'disaster', title: `${g.alertLevel} ${g.name}`,
+    summary: `GDACS ${g.type} ${g.alertLevel}${g.severityText ? ` — ${g.severityText}` : ''}${g.country ? ` (${g.country})` : ''}`,
+    lat: g.lat, lng: g.lng, time: g.from || Date.now(),
+    base: ({ Red: 70, Orange: 45, Green: 25 }[g.alertLevel] || 0) + (g.type === 'TC' || g.type === 'EQ' ? 5 : 0),
+    sources: [{ name: 'GDACS', url: g.url }],
+  }));
+}
+function outageEvents() {
+  return feeds.outages.items.filter((o) => o.entityType === 'country' || o.level === 'critical').map((o) => {
+    const country = o.entityType === 'country';
+    const base = (o.level === 'critical' ? (country ? 50 : 35) : (country ? 25 : 15)) + Math.min(10, (o.datasources.length - 1) * 5);
+    return {
+      id: `outage:${o.entityType}:${o.code}:${Math.floor(o.since / 1000)}`, kind: 'outage',
+      title: `인터넷 장애${o.recovered ? '(회복)' : ''} — ${o.name}`,
+      summary: `IODA ${o.level}, 신호: ${o.datasources.join(', ')}, ${new Date(o.since).toISOString().slice(0, 16)}Z 부터`,
+      lat: o.lat, lng: o.lng, time: o.since, base,
+      sources: [{ name: 'IODA', url: `https://ioda.inetintel.cc.gatech.edu/${country ? 'country' : 'region'}/${o.code}` }],
+    };
+  });
+}
+// gpsjam 셀을 300km 구역으로 묶는다(교란 비율 높은 셀부터 씨앗, 씨앗 300km 안의 셀 흡수)
+export function gpsjamZones() {
+  const cells = [...feeds.gpsjam.items].sort((a, b) => b.pctBad - a.pctBad);
+  const used = new Set(), zones = [];
+  for (const s of cells) {
+    if (used.has(s.h3)) continue;
+    const members = cells.filter((c) => !used.has(c.h3) && distKm(s.lat, s.lng, c.lat, c.lng) <= 300);
+    members.forEach((c) => used.add(c.h3));
+    const w = members.reduce((a, c) => a + c.pctBad, 0);
+    zones.push({
+      seed: s.h3, cells: members.length, intensity: w, avgPct: w / members.length,
+      lat: members.reduce((a, c) => a + c.lat * c.pctBad, 0) / w, lng: members.reduce((a, c) => a + c.lng * c.pctBad, 0) / w,
+    });
+  }
+  return zones;
+}
+function gpsjamEvents() {
+  const date = feeds.gpsjam.meta?.date;
+  const t = date ? Date.parse(date + 'T12:00:00Z') : feeds.gpsjam.updatedAt;
+  return gpsjamZones().filter((z) => z.cells >= 2 || z.avgPct >= 0.3).map((z) => {
+    const c = nearestCountry(z.lat, z.lng);
+    return {
+      id: `gpsjam:${date}:${z.seed}`, kind: 'gpsjam', title: `GPS 교란 구역 — ${c?.name || ''} 부근 (${z.cells}셀)`,
+      summary: `${date} 항공기 GNSS 품질 저하 셀 ${z.cells}개, 평균 교란 ${(z.avgPct * 100).toFixed(0)}%`,
+      lat: z.lat, lng: z.lng, time: t, base: Math.min(60, 10 + 5 * z.intensity),
+      sources: [{ name: 'gpsjam.org', url: `https://gpsjam.org/?lat=${z.lat.toFixed(2)}&lon=${z.lng.toFixed(2)}&z=6&date=${date}` }],
+    };
+  });
+}
+function newsEvents() {
+  const day = new Date().toISOString().slice(0, 10);
+  const t = feeds.news.meta?.latestSlot ? feeds.news.meta.latestSlot + 15 * 60_000 : feeds.news.updatedAt;
+  return feeds.news.items.filter((n) => n.spike).map((n) => ({
+    id: `news:${n.cell}:${day}`, kind: 'news', title: `보도 급증 — ${n.place}`,
+    summary: `최근 2시간 보도 ${n.count2h}건(평소 ${n.baseline2h}건, ${n.ratio}배), 분쟁성 ${(n.conflict * 100).toFixed(0)}%`,
+    lat: n.lat, lng: n.lng, time: t, base: Math.min(65, 20 + 10 * Math.log2(n.ratio)) + 15 * n.conflict,
+    sources: n.topUrls.map((u) => { let h = 'GDELT'; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { /* */ } return { name: h, url: u }; }),
+  }));
+}
+function emergencyEvents() {
+  const day = new Date().toISOString().slice(0, 10);
+  return feeds.emergency.items.map((e) => ({
+    id: `emergency:${e.hex}:${e.squawk}:${day}`, kind: 'emergency',
+    title: `스쿽 ${e.squawk} (${e.meaning || 'emergency'}) — ${e.callsign || e.hex}`,
+    summary: `${e.type || '기종 미상'}, 고도 ${e.alt ?? '?'}m`,
+    lat: e.lat, lng: e.lng, time: feeds.emergency.updatedAt,
+    base: { '7500': 75, '7700': 50, '7600': 30 }[e.squawk] || 30,
+    sources: [{ name: 'adsb.lol', url: `https://globe.adsb.lol/?icao=${e.hex}` }],
+  }));
+}
+
+let ranked = { updatedAt: 0, items: [] };
+let seen = new Map(); // id → firstSeen
+const SEEN_FILE = path.join(HIST_DIR, 'seen.json');
+try { seen = new Map(Object.entries(JSON.parse(fs.readFileSync(SEEN_FILE, 'utf8')))); } catch { /* 첫 실행 */ }
+
+function computeRanking() {
+  const all = [...quakeEvents(), ...gdacsEvents(), ...outageEvents(), ...gpsjamEvents(), ...newsEvents(), ...emergencyEvents()]
+    .filter((e) => isNum(e.lat) && isNum(e.lng));
+  for (const e of all) {
+    e.confirmedBy = [];
+    const kinds = new Set();
+    for (const o of all) {
+      if (o.kind === e.kind || Math.abs(o.time - e.time) > 2 * DAY) continue;
+      if (distKm(e.lat, e.lng, o.lat, o.lng) > 500) continue;
+      if (e.confirmedBy.length < 5) e.confirmedBy.push({ kind: o.kind, title: o.title, id: o.id });
+      kinds.add(o.kind);
+    }
+    const boost = Math.min(20, kinds.size * 10);
+    e.score = Math.min(100, Math.round(e.base * recency(e.time) + boost));
+    e.severity = e.score >= 60 ? 'critical' : e.score >= 35 ? 'warning' : 'info';
+    e.layers = [...new Set([...(KIND_LAYERS[e.kind] || []), ...[...kinds].flatMap((k) => KIND_LAYERS[k] || [])])];
+    e.lat = +e.lat.toFixed(4); e.lng = +e.lng.toFixed(4);
+    delete e.base;
+  }
+  all.sort((a, b) => b.score - a.score || b.time - a.time);
+  ranked = { updatedAt: Date.now(), items: all };
+  recordHistory(all);
+}
+
+// 처음 보는 사건을 월별 jsonl 에 적재(타임라인 재생용)
+function recordHistory(items) {
+  const now = Date.now(); const lines = {};
+  for (const e of items) {
+    if (seen.has(e.id)) continue;
+    seen.set(e.id, now);
+    const f = path.join(HIST_DIR, `events-${new Date(now).toISOString().slice(0, 7)}.jsonl`);
+    (lines[f] || (lines[f] = [])).push(JSON.stringify({ firstSeen: now, ...e }));
+  }
+  for (const [f, ls] of Object.entries(lines)) fs.appendFileSync(f, ls.join('\n') + '\n');
+  if (Object.keys(lines).length) {
+    for (const [k, t] of seen) if (now - t > 40 * DAY) seen.delete(k);
+    fs.promises.writeFile(SEEN_FILE, JSON.stringify(Object.fromEntries(seen))).catch(() => {});
+  }
+}
+
+export function startIntel() {
+  setTimeout(() => { try { computeRanking(); } catch (e) { log('rank', e.message); } }, 30_000);
+  setInterval(() => { try { computeRanking(); } catch (e) { log('rank', e.message); } }, 60_000).unref();
+}
+function getRanked() { if (Date.now() - ranked.updatedAt > 60_000) { try { computeRanking(); } catch (e) { log('rank', e.message); } } return ranked; }
+
+export function topEvents(limit = 10) {
+  const r = getRanked();
+  return { updatedAt: r.updatedAt, items: r.items.slice(0, clamp(limit | 0 || 10, 1, 200)) };
+}
+
+// ── 이력 ──
+export function historyEvents({ from, to, kinds }) {
+  from = Number(from) || Date.now() - 7 * DAY; to = Number(to) || Date.now();
+  const ks = kinds ? new Set(String(kinds).split(',').filter(Boolean)) : null;
+  const months = new Set();
+  for (let t = from; t <= to + 31 * DAY; t += 28 * DAY) { const m = new Date(Math.min(t, to)).toISOString().slice(0, 7); months.add(m); }
+  months.add(new Date(to).toISOString().slice(0, 7));
+  const out = [];
+  for (const m of [...months].sort()) {
+    let txt; try { txt = fs.readFileSync(path.join(HIST_DIR, `events-${m}.jsonl`), 'utf8'); } catch { continue; }
+    for (const ln of txt.split('\n')) {
+      if (!ln) continue;
+      let e; try { e = JSON.parse(ln); } catch { continue; }
+      if (e.firstSeen < from || e.firstSeen > to) continue;
+      if (ks && !ks.has(e.kind)) continue;
+      out.push(e);
+    }
+  }
+  out.sort((a, b) => a.firstSeen - b.firstSeen);
+  return { from, to, count: out.length, items: out.slice(-5000) };
+}
+
+const fluxRe = (arr) => arr.map((s) => s.replace(/[^0-9_-]/g, '')).join('|');
+function cellsWithin(lat, lng, radiusKm, step) {
+  // step 크기 격자 중 반경 안(셀 중심 기준 + 셀 반대각 여유)에 드는 키 목록
+  const keyFn = step === 5 ? cell5 : cell1;
+  const out = new Set([keyFn(lat, lng)]);
+  const dLat = radiusKm / 111 + step, dLng = radiusKm / (111 * Math.max(0.1, Math.cos(lat * Math.PI / 180))) + step;
+  for (let a = Math.max(-90, lat - dLat); a <= Math.min(90, lat + dLat); a += step / 2) {
+    for (let b = lng - dLng; b <= lng + dLng; b += step / 2) {
+      const bb = ((b + 540) % 360) - 180;
+      const k = keyFn(a, bb); const [ca, cb] = k.split('_').map(Number);
+      const cLat = step === 5 ? ca + 2.5 : ca, cLng = step === 5 ? cb + 2.5 : cb;
+      if (distKm(lat, lng, cLat, cLng) <= radiusKm + (step === 5 ? 390 : 80)) out.add(k);
+    }
+  }
+  return [...out].slice(0, 400);
+}
+// 시간별 합계: 같은 셀의 한 시간 안 10분 스냅샷들은 평균, 셀들끼리는 합
+export async function historyCells({ lat, lng, radiusKm = 300, days = 7 }) {
+  lat = Number(lat); lng = Number(lng); radiusKm = clamp(Number(radiusKm) || 300, 10, 3000); days = clamp(Number(days) || 7, 1, 90);
+  if (!isNum(lat) || !isNum(lng)) throw Object.assign(new Error('lat,lng required'), { status: 400 });
+  const cells = cellsWithin(lat, lng, radiusKm, 5);
+  const flux = `from(bucket:"${INFLUX_BUCKET}") |> range(start:-${days}d)
+ |> filter(fn:(r)=> r._measurement=="gv_cell" and r.cell =~ /^(${fluxRe(cells)})$/)
+ |> aggregateWindow(every:1h, fn:mean, createEmpty:false)
+ |> group(columns:["_field","_time"]) |> sum() |> group()`;
+  const rows = await influxQuery(flux);
+  const byT = new Map();
+  for (const r of rows) {
+    if (!r._time || !r._field) continue;
+    const t = Date.parse(r._time); const o = byT.get(t) || { t, ships: 0, flights: 0, mil: 0 };
+    o[r._field] = Math.round(Number(r._value) || 0); byT.set(t, o);
+  }
+  return { lat, lng, radiusKm, days, cells: cells.length, items: [...byT.values()].sort((a, b) => a.t - b.t) };
+}
+async function newsTrend(lat, lng, radiusKm, days = 7) {
+  const cells = cellsWithin(lat, lng, radiusKm, 1);
+  const flux = `from(bucket:"${INFLUX_BUCKET}") |> range(start:-${days}d)
+ |> filter(fn:(r)=> r._measurement=="gv_news" and r._field=="count" and r.cell =~ /^(${fluxRe(cells)})$/)
+ |> group(columns:["_time"]) |> sum() |> group()`;
+  const rows = await influxQuery(flux);
+  return rows.filter((r) => r._time).map((r) => ({ t: Date.parse(r._time), v: Math.round(Number(r._value) || 0) })).sort((a, b) => a.t - b.t);
+}
+
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'source'; } };
+// ── 지역 브리핑 ──
+const regionCache = new Map(); // cellKey → {at, summary, citations} | {pending}
+async function weatherAt(lat, lng) {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,wind_speed_10m,weather_code&wind_speed_unit=ms`, { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`open-meteo ${r.status}`);
+  const c = (await r.json()).current || {};
+  return { temp: c.temperature_2m ?? null, wind: c.wind_speed_10m ?? null, weather_code: c.weather_code ?? null, time: c.time || null, units: { temp: '°C', wind: 'm/s' } };
+}
+const countWithin = (list, lat, lng, km) => { let n = 0; for (const x of list) if (Math.abs(x.lat - lat) < km / 100 + 1 && distKm(lat, lng, x.lat, x.lng) <= km) n++; return n; };
+
+export async function region({ lat, lng, radiusKm = 300 }, llm) {
+  lat = Number(lat); lng = Number(lng); radiusKm = clamp(Number(radiusKm) || 300, 10, 3000);
+  if (!isNum(lat) || !isNum(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw Object.assign(new Error('lat,lng required'), { status: 400 });
+  const r = getRanked();
+  const events = r.items.filter((e) => distKm(lat, lng, e.lat, e.lng) <= radiusKm).slice(0, 20);
+  const newsNear = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= radiusKm).sort((a, b) => b.count2h - a.count2h).slice(0, 8)
+    .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls }));
+  const nearestNews = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= Math.min(radiusKm, 150)).sort((a, b) => distKm(lat, lng, a.lat, a.lng) - distKm(lat, lng, b.lat, b.lng))[0];
+  const place = nearestNews?.place || nearestCountry(lat, lng)?.name || null;
+  const counts = { flights: countWithin(feeds.flights.items, lat, lng, radiusKm), ships: countWithin(feeds.ships.items, lat, lng, radiusKm), mil: countWithin(feeds.mil.items, lat, lng, radiusKm) };
+  const [weather, cellsH, newsH] = await Promise.allSettled([weatherAt(lat, lng), historyCells({ lat, lng, radiusKm, days: 7 }), newsTrend(lat, lng, radiusKm)]);
+  const trend = {
+    ships: cellsH.status === 'fulfilled' ? cellsH.value.items.map((x) => ({ t: x.t, v: x.ships })) : [],
+    news: newsH.status === 'fulfilled' ? newsH.value : [],
+  };
+  // 인용 목록: 사건 출처 + 뉴스 상위 URL
+  const citations = [];
+  const cite = (name, url) => { if (!url) return null; let c = citations.find((x) => x.url === url); if (!c) { c = { n: citations.length + 1, name, url }; citations.push(c); } return c.n; };
+  const evLines = events.slice(0, 8).map((e) => { const n = cite(e.sources[0]?.name || e.kind, e.sources[0]?.url); return `- [${n}] ${e.title} (${e.summary}; score ${e.score}, ${new Date(e.time).toISOString().slice(0, 16)}Z)`; });
+  const newsLines = newsNear.slice(0, 5).map((nw) => { const ns = nw.topUrls.slice(0, 2).map((u) => cite(hostOf(u), u)); return `- ${nw.place}: 최근 2h 보도 ${nw.count2h}건 (평소 대비 ${nw.ratio}배) 기사 ${ns.map((n) => `[${n}]`).join('')}`; });
+  const key = `${cell1(lat, lng)}:${Math.round(radiusKm / 100)}`;
+  let summary = null, cached = regionCache.get(key);
+  if (cached?.summary && Date.now() - cached.at < 10 * 60_000) { summary = cached.summary; citations.length = 0; citations.push(...cached.citations); }
+  else if (llm) {
+    const w = weather.status === 'fulfilled' ? weather.value : null;
+    const prompt = `지역: ${place || ''} (위도 ${lat.toFixed(2)}, 경도 ${lng.toFixed(2)}, 반경 ${radiusKm}km)
+현재 관측: 항공기 ${counts.flights}, 선박 ${counts.ships}, 군용기 ${counts.mil}${w ? `, 기온 ${w.temp}°C, 풍속 ${w.wind}m/s, 날씨코드 ${w.weather_code}` : ''}
+주요 사건:
+${evLines.join('\n') || '- 없음'}
+뉴스 동향:
+${newsLines.join('\n') || '- 없음'}
+
+위 자료만 근거로 이 지역의 현재 상황을 한국어 짧은 문장 정확히 3개로 요약하라. 근거가 된 자료의 번호를 [n] 형태로 문장 끝에 붙여라(번호는 위 목록에 있는 것만). 자료가 없으면 "특이 사항 없음"을 분명히 말하라. 요약문만 출력.`;
+    const job = llm({ system: '너는 간결한 상황 분석가다. 주어진 자료 밖의 사실을 지어내지 않는다.', prompt, timeout: 60 })
+      .then((text) => { const s = text.replace(/^["'\s]+|["'\s]+$/g, ''); regionCache.set(key, { at: Date.now(), summary: s, citations: [...citations] }); return s; })
+      .catch((e) => { log('region llm', e.message); regionCache.delete(key); return null; });
+    if (!cached?.pending) regionCache.set(key, { pending: true, at: Date.now() });
+    // 최대 45초만 기다리고, 늦으면 summary=null 로 먼저 응답(백그라운드 완료 후 캐시에 저장 → 다음 호출에 반영)
+    summary = await Promise.race([job, new Promise((res) => setTimeout(() => res(null), 45_000))]);
+  }
+  if (regionCache.size > 500) for (const [k, v] of regionCache) if (Date.now() - v.at > 30 * 60_000) regionCache.delete(k);
+  return {
+    lat, lng, radiusKm, place,
+    weather: weather.status === 'fulfilled' ? weather.value : null,
+    counts, events, news: newsNear, trend,
+    summary, citations: summary ? citations : [],
+    ...(cellsH.status === 'rejected' ? { trendError: cellsH.reason?.message } : {}),
+  };
+}
+
+// ── 자연어 질의 ──
+function parseJsonLoose(text) {
+  const s = text.replace(/```(?:json)?/g, '');
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
+}
+export async function ask(q, llm) {
+  q = String(q || '').trim().slice(0, 500);
+  if (!q) throw Object.assign(new Error('q required'), { status: 400 });
+  const r = getRanked();
+  const top = r.items.slice(0, 25);
+  const ctx = top.map((e) => `${e.id} | ${e.kind} | ${e.title} | ${e.lat.toFixed(2)},${e.lng.toFixed(2)} | score ${e.score} | ${new Date(e.time).toISOString().slice(0, 16)}Z`).join('\n');
+  const st = Object.entries(feedStatus()).map(([k, v]) => `${k}:${v.ok ? 'ok' : 'err'}(${v.count})`).join(', ');
+  const prompt = `사용자 질문: ${q}
+
+현재 시각 ${new Date().toISOString().slice(0, 16)}Z. 지금 시스템이 보고 있는 상위 사건(id | 종류 | 제목 | 좌표 | 점수 | 시각):
+${ctx || '(없음)'}
+
+피드 상태: ${st}
+켤 수 있는 지도 레이어 id: ${LAYER_IDS.join(', ')}
+
+규칙:
+- answer: 한국어 4문장 이하. 위 사건 목록을 근거로 답하고, 근거로 쓴 사건 id 를 괄호로 인용. 목록에 없으면 "현재 수집된 사건 중에는 없음"이라고 말하고 일반 지식으로 짧게 보충 가능.
+- view: 질문이 특정 장소를 가리키면 그 장소를 보여줄 {"lat":숫자,"lng":숫자,"altKm":카메라고도km}. 목록에 없는 장소라도 네가 아는 좌표를 써도 된다. 장소가 없으면 null.
+- layers: 위 레이어 id 중 관련 있는 것만.
+- eventIds: 근거로 쓴 사건 id 목록(위 목록에 있는 것만).
+반드시 다음 형식의 JSON 객체 하나만 출력(설명·코드블록 금지):
+{"answer":"...","view":{"lat":0,"lng":0,"altKm":1500}|null,"layers":[],"eventIds":[]}`;
+  const text = await llm({ system: '너는 세계 상황 인식 대시보드의 분석 보조다. 출력은 오직 JSON.', prompt, timeout: 60 });
+  const j = parseJsonLoose(text);
+  if (!j) return { answer: text.slice(0, 600) || '응답을 해석하지 못했습니다.', view: null, layers: [], eventIds: [], parseError: true };
+  const ids = new Set(r.items.map((e) => e.id));
+  let view = null;
+  if (j.view && isNum(Number(j.view.lat)) && isNum(Number(j.view.lng))) {
+    view = { lat: clamp(Number(j.view.lat), -90, 90), lng: clamp(Number(j.view.lng), -180, 180), altKm: clamp(Number(j.view.altKm) || 1500, 1, 40000) };
+  }
+  return {
+    answer: String(j.answer || '').slice(0, 1200),
+    view,
+    layers: (Array.isArray(j.layers) ? j.layers : []).filter((l) => LAYER_IDS.includes(l)),
+    eventIds: (Array.isArray(j.eventIds) ? j.eventIds : []).filter((id) => ids.has(id)),
+  };
+}
+export { COUNTRIES };
