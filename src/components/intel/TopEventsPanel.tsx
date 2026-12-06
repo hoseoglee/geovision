@@ -65,8 +65,8 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
             <p className="text-[12.5px] leading-[1.35] text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
             <div className="flex items-center gap-1 min-w-0">
               <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400 [word-break:keep-all]">
-                {/* 제목이 이미 유형 이름으로 시작하면("보도 급증 — …") 같은 말을 되풀이하지 않는다 */}
-                {!ev.title.startsWith(KIND_META[ev.kind]?.label ?? ev.kind) && <>{KIND_META[ev.kind]?.label ?? ev.kind} ·{' '}</>}
+                {/* 제목에 이미 유형 이름이 들어 있으면("보도 급증 — …", "호르무즈 해협 통항 −52%") 같은 말을 되풀이하지 않는다 */}
+                {!ev.title.includes(KIND_META[ev.kind]?.label ?? ev.kind) && <>{KIND_META[ev.kind]?.label ?? ev.kind} ·{' '}</>}
                 {stale
                   ? <span className="text-zinc-400" title="진행 중인 상황 — 원본 자료가 주기적으로 늦게 공개됩니다">{stale}</span>
                   : when}
