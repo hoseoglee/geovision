@@ -51,7 +51,9 @@ const GeofenceEventPanel = lazy(() =>
 );
 
 // Financial & Conflict Intelligence
-const OilPricePanel = lazy(() => import('./components/OilPricePanel'));
+const OilPricePanel = lazy(() =>
+  import('./components/OilPricePanel').then((m) => ({ default: m.OilPricePanel }))
+);
 const BeforeAfterToggle = lazy(() =>
   import('./components/BeforeAfterSlider').then((m) => ({ default: m.BeforeAfterToggle }))
 );
