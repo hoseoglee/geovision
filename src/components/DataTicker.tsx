@@ -58,30 +58,6 @@ export default memo(function DataTicker() {
     }
   }, [dataCounts.earthquakes, activeLayers]);
 
-  // 주기적 시뮬레이션 이벤트
-  useEffect(() => {
-    const messages = [
-      { type: 'system' as const, msg: 'Heartbeat OK — all subsystems nominal' },
-      { type: 'system' as const, msg: 'Data pipeline latency: 142ms' },
-      { type: 'satellite' as const, msg: 'ISS (ZARYA) pass detected — elevation 47°' },
-      { type: 'flight' as const, msg: 'High density corridor detected: KJFK-EGLL' },
-      { type: 'earthquake' as const, msg: 'Monitoring Pacific Ring of Fire — normal activity' },
-      { type: 'system' as const, msg: 'Encryption handshake completed — channel secure' },
-      { type: 'satellite' as const, msg: 'Starlink constellation update — 234 new TLEs' },
-      { type: 'flight' as const, msg: 'TCAS advisory: convergence zone detected over Atlantic' },
-      { type: 'system' as const, msg: 'Geospatial index rebuilt — 0.3s' },
-      { type: 'earthquake' as const, msg: 'Cascadia subduction zone — baseline normal' },
-    ];
-
-    let idx = 0;
-    const interval = setInterval(() => {
-      const m = messages[idx % messages.length];
-      addEvent(m.type, m.msg);
-      idx++;
-    }, 5000 + Math.random() * 3000);
-
-    return () => clearInterval(interval);
-  }, []);
 
   function addEvent(type: TickerEvent['type'], message: string) {
     setEvents((prev) => {

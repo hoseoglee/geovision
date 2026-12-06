@@ -23,12 +23,12 @@ export default memo(function CursorInfo() {
   }
 
   return (
-    <div className="fixed bottom-12 left-[300px] z-30 pointer-events-none font-mono" style={{ contain: 'layout style paint' }}>
+    <div className="fixed bottom-12 left-[300px] z-30 w-64 pointer-events-none font-mono" style={{ contain: 'layout style paint' }}>
       <div className="bg-zinc-900/60 backdrop-blur-sm border border-zinc-700/30 rounded px-3 py-2 space-y-1">
         <div className="text-zinc-500 text-[9px] tracking-widest">CURSOR POSITION</div>
         {mouseCoords ? (
           <>
-            <div className="text-emerald-400 text-xs">
+            <div className="text-zinc-100 text-xs">
               {formatDMS(mouseCoords.lat, true)}  {formatDMS(mouseCoords.lng, false)}
             </div>
             <div className="text-zinc-500 text-[10px]">

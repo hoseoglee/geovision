@@ -112,6 +112,7 @@ function DarkVesselControls() {
 export default function ControlPanel() {
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1100);
   const dataCounts = useAppStore((s) => s.dataCounts);
+  const activeLayerCount = useAppStore((s) => s.activeLayers.length);
 
   return (
     <div className="fixed top-0 left-0 h-full z-50 flex">
@@ -188,6 +189,16 @@ export default function ControlPanel() {
           {collapsed ? '▶' : '◀'}
         </span>
       </button>
+      {/* 사이드바가 접혀 있고 켜진 레이어가 없으면 다음 행동을 안내 */}
+      {collapsed && activeLayerCount === 0 && (
+        <button
+          onClick={() => setCollapsed(false)}
+          className="self-start mt-3 ml-2 px-3 h-7 rounded-md bg-zinc-900/85 backdrop-blur-md border border-white/10
+            text-[11px] text-zinc-200 hover:text-zinc-50 hover:bg-zinc-800/90 transition-colors"
+        >
+          Turn on data layers ›
+        </button>
+      )}
     </div>
   );
 }

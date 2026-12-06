@@ -31,11 +31,11 @@ export default memo(function MiniStats() {
         {/* 레이어 통계 */}
         <div>
           <div className="text-zinc-500 text-[9px] tracking-widest mb-1">ENTITY COUNT</div>
-          <StatRow label="SAT" count={dataCounts.satellites || 0} color="text-cyan-400" />
-          <StatRow label="FLT" count={dataCounts.flights || 0} color="text-yellow-400" />
-          <StatRow label="SHIP" count={dataCounts.ships || 0} color="text-blue-400" />
-          <StatRow label="EQ" count={dataCounts.earthquakes || 0} color="text-red-400" />
-          <StatRow label="CCTV" count={getCCTVCount()} color="text-purple-400" />
+          <StatRow label="SAT" count={dataCounts.satellites || 0} color="text-zinc-100" />
+          <StatRow label="FLT" count={dataCounts.flights || 0} color="text-zinc-100" />
+          <StatRow label="SHIP" count={dataCounts.ships || 0} color="text-zinc-100" />
+          <StatRow label="EQ" count={dataCounts.earthquakes || 0} color="text-zinc-100" />
+          <StatRow label="CCTV" count={getCCTVCount()} color="text-zinc-100" />
         </div>
       </div>
     </div>
@@ -55,7 +55,7 @@ function StatRow({ label, count, color }: { label: string; count: number; color:
   return (
     <div className="flex justify-between items-center text-[10px]">
       <span className="text-zinc-500">{label}</span>
-      <span className={color}>{count.toLocaleString()}</span>
+      <span className={count === 0 ? "text-zinc-600" : color}>{count.toLocaleString()}</span>
     </div>
   );
 }

@@ -5,8 +5,8 @@ import { useAlertStore, type Alert, type AlertSeverity } from '@/store/useAlertS
 
 const SEVERITY_STYLE: Record<AlertSeverity, { bg: string; border: string; text: string; icon: LucideIcon; pulse: string }> = {
   critical: {
-    bg: 'bg-zinc-900/80',
-    border: 'border-red-500/50',
+    bg: 'bg-zinc-900/95',
+    border: 'border-red-500/60',
     text: 'text-red-400',
     icon: Siren,
     pulse: 'animate-pulse',
@@ -216,7 +216,7 @@ function AlertToast({ alert, onAck }: { alert: Alert; onAck: () => void }) {
           </span>
           <span className="text-zinc-600 text-[9px] ml-2">{timeAgo(alert.timestamp)}</span>
         </div>
-        <p className="text-zinc-400 text-[10px] mt-0.5 leading-snug">{alert.message}</p>
+        <p className="text-zinc-300 text-[10px] mt-0.5 leading-snug">{alert.message}</p>
         {url && <span className="text-zinc-600 text-[8px] mt-0.5">↗ CLICK TO VIEW</span>}
       </div>
       <button onClick={(e) => { e.stopPropagation(); onAck(); }} className="text-zinc-500 hover:text-zinc-50 mt-0.5 shrink-0" title="Acknowledge" aria-label="확인 처리">
