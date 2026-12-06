@@ -126,6 +126,7 @@ export default function Globe() {
   const overlayImageryRef = useRef<Cesium.ImageryLayer[]>([]);
   const buildingsTilesetRef = useRef<Cesium.Cesium3DTileset | null>(null);
   const cctvPrimitiveRef = useRef<Cesium.PointPrimitiveCollection | null>(null);
+  const cctvListRef = useRef<unknown>(null);
   const cctvLabelCollRef = useRef<Cesium.LabelCollection | null>(null);
   // CCTV LOD: FOV/썸네일 엔티티 (저고도에서만 동적 생성)
   const cctvFovEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -293,6 +294,7 @@ export default function Globe() {
       const nowPick = performance.now();
       if (dragging || nowPick - lastPickMs < 60) return;
       lastPickMs = nowPick;
+      viewer.scene.canvas.style.cursor = nearestCctv(movement.endPosition) ? 'pointer' : '';
       // 이전 라벨 숨기기
       if (lastPicked?.label) {
         lastPicked.label.show = new Cesium.ConstantProperty(false);
@@ -504,6 +506,26 @@ export default function Globe() {
       }
     }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
 
+    // CCTV 는 작은 점이라 정확히 맞히기 어렵다 → 화면에서 반경 안 가장 가까운 CCTV 를 찾는다 (2026-12-06)
+    const CCTV_HIT_PX = 16;
+    const scratchWin = new Cesium.Cartesian2();
+    const nearestCctv = (pos: Cesium.Cartesian2) => {
+      const coll = cctvPrimitiveRef.current;
+      if (!coll || !coll.show) return null;
+      const toWin = ((Cesium.SceneTransforms as any).worldToWindowCoordinates
+        ?? (Cesium.SceneTransforms as any).wgs84ToWindowCoordinates) as (sc: Cesium.Scene, p: Cesium.Cartesian3, r?: Cesium.Cartesian2) => Cesium.Cartesian2 | undefined;
+      let best: CCTVData | null = null;
+      let bestD = CCTV_HIT_PX * CCTV_HIT_PX;
+      for (const [pt, cam] of cctvBillboardDataRef.current) {
+        if (!(pt as any).show) continue;
+        const w = toWin(viewer.scene, (pt as any).position, scratchWin);
+        if (!w) continue;
+        const dx = w.x - pos.x, dy = w.y - pos.y, d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = cam; }
+      }
+      return best;
+    };
+
     // 클릭 → 상세 정보 + 외부 사이트 연결
     handler.setInputAction((click: { position: Cesium.Cartesian2 }) => {
       const picked = viewer.scene.pick(click.position);
@@ -515,6 +537,11 @@ export default function Globe() {
           setSelectedCCTV(cctvData);
           return;
         }
+      }
+      // 아무것도 못 맞혔으면 근처 CCTV
+      if (!Cesium.defined(picked)) {
+        const near = nearestCctv(click.position);
+        if (near) { setSelectedCCTV(near); return; }
       }
 
       // Billboard 클릭 (위성, 항공기, 선박)
@@ -2300,7 +2327,14 @@ export default function Globe() {
 
       const cctvs = fetchCCTVs();
 
-      // ── PointPrimitiveCollection/LabelCollection 재사용 (최초 1회만 생성) ──
+      // ── 같은 목록이면 재사용, 목록이 바뀌면(재생 점검 결과 도착·Windy 추가) 새로 그린다 ──
+      // 예전엔 최초 1회만 만들어 점검 결과(죽은 CCTV 숨김·새 방송 교체)가 지도에 반영되지 않았다 (2026-12-06)
+      if (cctvPrimitiveRef.current && cctvLabelCollRef.current && cctvListRef.current !== cctvs) {
+        viewer.scene.primitives.remove(cctvPrimitiveRef.current);
+        viewer.scene.primitives.remove(cctvLabelCollRef.current);
+        cctvPrimitiveRef.current = null;
+        cctvLabelCollRef.current = null;
+      }
       if (cctvPrimitiveRef.current && cctvLabelCollRef.current) {
         // 이미 생성된 컬렉션이 있으면 show만 복원
         cctvPrimitiveRef.current.show = true;
@@ -2322,12 +2356,14 @@ export default function Globe() {
 
           const pt = cctvPoints.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            pixelSize: 6,
+            // 시인성(2026-12-06): 예전 6px·8,000km 이내만 표시 → 첫 화면(약 12,700km)에선 아예 안 보였다.
+            // 지구 전체에서도 보이게(3만km), 멀리서도 5px 이상, 검은 테두리로 위성사진과 분리.
+            pixelSize: 9,
             color,
-            outlineColor: Cesium.Color.WHITE.withAlpha(0.6),
-            outlineWidth: 1,
-            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.5, 8e6, 0.3),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8e6),
+            outlineColor: Cesium.Color.BLACK.withAlpha(0.85),
+            outlineWidth: 1.5,
+            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.3, 2e7, 0.6),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3e7),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           });
           // Point → CCTVData 매핑 (클릭 핸들링)
@@ -2351,6 +2387,7 @@ export default function Globe() {
 
         viewer.scene.primitives.add(cctvPoints);
         viewer.scene.primitives.add(cctvLabels);
+        cctvListRef.current = cctvs;
         cctvPrimitiveRef.current = cctvPoints;
         cctvLabelCollRef.current = cctvLabels;
         viewer.scene.requestRender();
