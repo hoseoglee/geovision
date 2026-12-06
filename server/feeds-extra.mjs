@@ -476,7 +476,8 @@ async function fetchEia() {
     // 작은 관할은 수치 흔들림이 커서 예측 1GW 이상만 경보
     const t = Date.parse(o.period + ':00:00Z');
     // 6시간보다 오래된 값밖에 없으면(최근 보고 누락) 현재 상태로 보기 어려워 경보하지 않는다
-    const flag = Math.abs(dev) >= 0.1 && Math.abs(prevDev) >= 0.1 && Math.sign(dev) === Math.sign(prevDev) && o.DF >= 1000 && Date.now() - t < 6 * HOUR;
+    // 편차 ±60% 넘는 값은 실제 수요 변화가 아니라 보고 누락(일부 발전소·구역 미집계)인 경우가 대부분 — 경보에서 뺀다
+    const flag = Math.abs(dev) >= 0.1 && Math.abs(dev) <= 0.6 && Math.abs(prevDev) >= 0.1 && Math.sign(dev) === Math.sign(prevDev) && o.DF >= 1000 && Date.now() - t < 6 * HOUR;
     items.push({
       id: `grid:eia:${o.ba}`, kind: 'grid', source: 'EIA', lat, lng, ba: o.ba, baName: nm, demandMW: Math.round(o.D), forecastMW: Math.round(o.DF),
       deviation: round(dev, 3), flag,
