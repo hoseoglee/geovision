@@ -88,7 +88,7 @@ export default function DarkVesselPanel() {
 
   return (
     <div
-      className="fixed bottom-[140px] left-[300px] z-40 w-64 font-mono select-none"
+      className="fixed bottom-[176px] left-[300px] z-40 w-52 font-mono select-none"
       style={{ userSelect: 'none' }}
     >
       {/* ── Header / toggle bar ── */}

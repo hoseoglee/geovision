@@ -23,7 +23,7 @@ export default memo(function CursorInfo() {
   }
 
   return (
-    <div className="fixed bottom-12 left-[300px] z-30 w-64 pointer-events-none font-mono" style={{ contain: 'layout style paint' }}>
+    <div className="fixed bottom-[88px] left-[300px] z-30 w-52 pointer-events-none font-mono" style={{ contain: 'layout style paint' }}>
       <div className="bg-zinc-900/60 backdrop-blur-sm border border-zinc-700/30 rounded px-3 py-2 space-y-1">
         <div className="text-zinc-500 text-[9px] tracking-widest">CURSOR POSITION</div>
         {mouseCoords ? (

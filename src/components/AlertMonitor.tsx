@@ -23,7 +23,6 @@ export default function AlertMonitor() {
 
   const prevCountsRef = useRef<Record<string, number>>({});
   const lastCheckRef = useRef(0);
-  const simIntervalRef = useRef<ReturnType<typeof setInterval>>();
 
   // 데이터 카운트 변화 감시
   useEffect(() => {
@@ -116,109 +115,7 @@ export default function AlertMonitor() {
     return () => clearInterval(checkInterval);
   }, [lastUpdated, activeLayers]);
 
-  // 시뮬레이션 알람
-  useEffect(() => {
-    const SCENARIOS = [
-      {
-        severity: 'critical' as const,
-        category: 'earthquake' as const,
-        title: 'Major Seismic Event',
-        messages: [
-          'M6.2 earthquake detected — 142km SW of Tonga. Tsunami watch issued.',
-          'M6.8 earthquake detected — Northern Japan coast. Depth: 35km.',
-          'M7.1 earthquake detected — Pacific Ring of Fire. Multiple aftershocks expected.',
-        ],
-      },
-      {
-        severity: 'warning' as const,
-        category: 'earthquake' as const,
-        title: 'Seismic Activity',
-        messages: [
-          'M5.3 earthquake — Indonesia region. Monitoring for aftershocks.',
-          'M5.1 earthquake swarm detected — Reykjanes Peninsula, Iceland.',
-          'M5.5 earthquake — Chile coast. No tsunami threat.',
-        ],
-      },
-      {
-        severity: 'critical' as const,
-        category: 'flight' as const,
-        title: 'Transponder Loss',
-        messages: [
-          'Aircraft KE901 transponder lost — last position 34.5°N, 128.9°E. SAR protocol initiated.',
-          'SQUAWK 7700 emergency — UA442 declaring fuel emergency over Atlantic.',
-        ],
-      },
-      {
-        severity: 'warning' as const,
-        category: 'ship' as const,
-        title: 'Maritime Anomaly',
-        messages: [
-          'Tanker EVER FORTUNE dark since 2h — last seen Strait of Hormuz. Possible AIS manipulation.',
-          'Unusual vessel congregation detected — 12 ships within 5nm, South China Sea.',
-          'MAERSK OHIO speed anomaly: 28kt in restricted zone (max 12kt).',
-        ],
-      },
-      {
-        severity: 'warning' as const,
-        category: 'chokepoint' as const,
-        title: 'Chokepoint Alert',
-        messages: [
-          'Strait of Hormuz — traffic density 40% above normal. 3 military vessels detected.',
-          'Suez Canal — vessel grounding reported. Northbound traffic delayed.',
-          'Taiwan Strait — military exercise notification. Commercial rerouting advised.',
-        ],
-      },
-      {
-        severity: 'critical' as const,
-        category: 'nuclear' as const,
-        title: 'Nuclear Facility Alert',
-        messages: [
-          'Zaporizhzhia NPP — seismic activity detected within 50km radius. IAEA monitoring.',
-          'Elevated radiation levels reported near decommissioned facility. Investigation underway.',
-        ],
-      },
-      {
-        severity: 'info' as const,
-        category: 'satellite' as const,
-        title: 'Space Situational Awareness',
-        messages: [
-          'ISS debris avoidance maneuver scheduled — T-45 minutes.',
-          'Starlink deployment: 60 new satellites entering orbit. TLE update pending.',
-          'GPS SVN-74 clock anomaly detected. Backup satellite activated.',
-        ],
-      },
-      {
-        severity: 'warning' as const,
-        category: 'system' as const,
-        title: 'Cyber Threat',
-        messages: [
-          'AIS spoofing detected — 5 phantom vessels near Gibraltar. GPS jamming suspected.',
-          'Anomalous ADS-B signals — possible replay attack detected over Eastern Mediterranean.',
-        ],
-      },
-    ];
-
-    function scheduleNext() {
-      const delay = 15000 + Math.random() * 25000;
-      simIntervalRef.current = setTimeout(() => {
-        const scenario = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
-        const message = scenario.messages[Math.floor(Math.random() * scenario.messages.length)];
-
-        addAlert({
-          severity: scenario.severity,
-          category: scenario.category,
-          title: scenario.title,
-          message,
-        });
-
-        playSoundIfNotMuted(scenario.severity);
-        scheduleNext();
-      }, delay);
-    }
-
-    scheduleNext();
-    return () => { if (simIntervalRef.current) clearTimeout(simIntervalRef.current); };
-  }, []);
+  // 2026-12-06: 무작위 시나리오로 가짜 경고(원전·사이버·트랜스폰더 등)를 띄우던 시뮬레이션 제거 — 실제 데이터 변화에서 나온 경고만 표시
 
   return null;
 }
