@@ -26,9 +26,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SOURCES = [REPO / "src/data/publicCCTVs.ts", REPO / "src/providers/CCTVProvider.ts"]
-STATE = Path(os.environ.get("GV_CCTV_STATE", Path.home() / ".anima/state/geovision_cctv_status.json"))
+STATE = Path(os.environ.get("GV_CCTV_STATE", Path.home() / ".anima/state/geovision/cctv_status.json"))
 RECHECK_SEC = float(os.environ.get("GV_CCTV_RECHECK_H", "20")) * 3600
-GAP_SEC = float(os.environ.get("GV_CCTV_GAP", "1.3"))
+GAP_SEC = float(os.environ.get("GV_CCTV_GAP", "3"))
 MAX_RUN_SEC = float(os.environ.get("GV_CCTV_MAX_RUN_MIN", "150")) * 60
 UA = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
@@ -38,7 +38,11 @@ UA = {
 
 
 class Throttled(Exception):
-    pass
+    """YouTube/Google 이 막음(429 또는 google.com/sorry 확인 페이지) — 이번 실행 중단, 다음 실행이 이어감."""
+
+
+class Unknown(Exception):
+    """응답에서 재생 정보를 못 읽음 — '죽음'으로 기록하지 않고 다음에 다시 본다."""
 
 
 def load_cameras() -> list[tuple[str, str]]:
@@ -58,27 +62,37 @@ _last_req = 0.0
 def get(url: str) -> str:
     """천천히, 429 면 쉬었다 재시도(최대 3회) — 그래도 막히면 Throttled."""
     global _last_req
-    for attempt in range(4):
+    for attempt in range(2):
         wait = GAP_SEC - (time.time() - _last_req)
         if wait > 0:
             time.sleep(wait)
         _last_req = time.time()
         try:
-            return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read().decode("utf-8", "replace")
+            resp = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30)
+            if "/sorry/" in resp.geturl():
+                raise Throttled()
+            body = resp.read().decode("utf-8", "replace")
+            if "unusual traffic" in body[:20000]:
+                raise Throttled()
+            return body
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 3:
-                time.sleep(120 * (attempt + 1))
+            if e.code == 429 and attempt == 0:
+                time.sleep(60)
                 continue
-            if e.code == 429:
+            if e.code == 429 or "/sorry/" in (e.geturl() or ""):
                 raise Throttled() from e
-            raise
+            raise Unknown() from e
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise Unknown() from e
     raise Throttled()
 
 
 def probe(video_id: str) -> dict:
     h = get(f"https://www.youtube.com/watch?v={video_id}&hl=en")
     i = h.find('"playabilityStatus":{')
-    ps = h[i:i + 1500] if i >= 0 else ""
+    if i < 0:
+        raise Unknown()
+    ps = h[i:i + 1500]
     st = re.search(r'"status":"([A-Z_]+)"', ps)
     rs = re.search(r'"reason":"([^"]{0,160})"', ps) or re.search(r'"simpleText":"([^"]{0,160})"', ps)
     ch = re.search(r'"channelId":"(UC[A-Za-z0-9_-]{22})"', h)
@@ -114,8 +128,9 @@ def channel_lives(cid: str) -> list[tuple[str, str]]:
             for v in o:
                 walk(v)
 
-    if m:
-        walk(json.loads(m.group(1)))
+    if not m:
+        raise Unknown()
+    walk(json.loads(m.group(1)))
     seen, uniq = set(), []
     for vid, t in out:
         if vid not in seen:
@@ -155,72 +170,74 @@ def main() -> int:
     started = time.time()
     cams = load_cameras()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
-    entries = state.get("cameras", {})
+    entries: dict = state.get("cameras", {})
     now = time.time()
-    # 오래 안 본 것부터
+    # 오래 안 본 것부터, 최근(RECHECK_SEC 안)에 본 것은 건너뜀
     todo = sorted(cams, key=lambda c: entries.get(c[0], {}).get("checkedAt", 0))
     todo = [c for c in todo if now - entries.get(c[0], {}).get("checkedAt", 0) > RECHECK_SEC]
     channel_cache: dict[str, list[tuple[str, str]]] = {}
     taken = {e.get("useId") for e in entries.values() if e.get("useId") and e.get("useId") != e.get("origId")}
-    done = throttled = 0
 
-    def save():
-        live = sum(1 for e in entries.values() if e.get("ok") and e.get("live"))
-        state.update({
-            "updatedAt": int(time.time()),
-            "summary": {
-                "total": len(cams),
-                "checked": len(entries),
-                "ok": sum(1 for e in entries.values() if e.get("ok")),
-                "live": live,
-                "replaced": sum(1 for e in entries.values() if e.get("ok") and e.get("useId") != e.get("origId")),
-                "dead": sum(1 for e in entries.values() if not e.get("ok")),
-            },
-            "cameras": entries,
-        })
+    def save() -> dict:
+        summary = {
+            "total": len(cams),
+            "checked": len(entries),
+            "ok": sum(1 for e in entries.values() if e.get("ok")),
+            "live": sum(1 for e in entries.values() if e.get("ok") and e.get("live")),
+            "replaced": sum(1 for e in entries.values() if e.get("ok") and e.get("useId") != e.get("origId")),
+            "dead": sum(1 for e in entries.values() if not e.get("ok")),
+        }
+        state.update({"updatedAt": int(time.time()), "summary": summary, "cameras": entries})
         STATE.parent.mkdir(parents=True, exist_ok=True)
         tmp = STATE.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False))
         tmp.replace(STATE)
+        return summary
 
+    def check_one(cam_id: str, orig: str) -> None:
+        prev = entries.get(cam_id, {})
+        # 이전에 교체한 영상이 아직 라이브면 그대로 (요청 1번으로 끝)
+        first = prev["useId"] if prev.get("useId") and prev.get("origId") == orig else orig
+        r = probe(first)
+        orig_title = prev.get("origTitle") or (r["title"] if first == orig else "")
+        rec = {"origId": orig, "useId": first, "checkedAt": int(time.time()), "status": r["status"],
+               "reason": r["reason"][:120], "origTitle": orig_title,
+               "channelId": r["channelId"] or prev.get("channelId")}
+        if r["status"] == "OK" and r["embed"]:
+            rec.update(ok=True, live=r["isLive"])
+            if first != orig:
+                rec.update(replacedTitle=prev.get("replacedTitle"), match=prev.get("match"))
+        else:
+            rep = None
+            cid = rec["channelId"]
+            if cid and orig_title:
+                if cid not in channel_cache:
+                    channel_cache[cid] = channel_lives(cid)
+                rep = pick_replacement(orig_title, channel_cache[cid], taken - {first})
+            if rep:
+                vid, t, sim = rep
+                taken.add(vid)
+                rec.update(ok=True, live=True, useId=vid, replacedTitle=t, match=sim)
+            else:
+                rec.update(ok=False, live=False, useId=orig)
+        entries[cam_id] = rec
+
+    done = 0
+    throttled = False
     try:
         for cam_id, orig in todo:
             if time.time() - started > MAX_RUN_SEC:
                 break
-            prev = entries.get(cam_id, {})
-            # 이전에 교체한 영상이 아직 라이브면 그대로 (요청 1번으로 끝)
-            first = prev.get("useId") if prev.get("useId") and prev.get("origId") == orig else orig
-            r = probe(first)
-            rec = {"origId": orig, "useId": first, "checkedAt": int(time.time()), "status": r["status"],
-                   "reason": r["reason"][:120], "title": r["title"] or prev.get("title", ""),
-                   "channelId": r["channelId"] or prev.get("channelId")}
-            playable = r["status"] == "OK" and r["embed"] is not False
-            if playable:
-                rec.update(ok=True, live=r["isLive"])
-            else:
-                if first != orig:  # 교체본이 끝났으면 원래 제목 기준으로 다시 찾는다
-                    rec["title"] = prev.get("origTitle") or rec["title"]
-                cid = rec["channelId"]
-                rep = None
-                if cid and rec["title"]:
-                    if cid not in channel_cache:
-                        channel_cache[cid] = channel_lives(cid)
-                    rep = pick_replacement(rec["title"], channel_cache[cid], taken - {first})
-                if rep:
-                    vid, t, s = rep
-                    taken.add(vid)
-                    rec.update(ok=True, live=True, useId=vid, replacedTitle=t, match=s)
-                else:
-                    rec.update(ok=False, live=False)
-            rec["origTitle"] = prev.get("origTitle") or (r["title"] if first == orig else prev.get("title", ""))
-            entries[cam_id] = rec
+            try:
+                check_one(cam_id, orig)
+            except Unknown:
+                continue
             done += 1
-            if done % 50 == 0:
+            if done % 25 == 0:
                 save()
     except Throttled:
-        throttled = 1
-    save()
-    s = state["summary"]
+        throttled = True
+    s = save()
     print(f"[cctv-refresh] 이번 실행 {done}건 확인{' (YouTube 차단으로 중단 — 다음 실행에서 이어감)' if throttled else ''} | "
           f"전체 {s['total']} · 확인 {s['checked']} · 재생 가능 {s['ok']}(교체 {s['replaced']}) · 불가 {s['dead']}")
     return 0

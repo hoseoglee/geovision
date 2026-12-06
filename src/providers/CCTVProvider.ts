@@ -554,9 +554,41 @@ const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS];
 // ── External store for all CCTVs (static + windy) ────────────
 let _allCCTVsSnapshot: CCTVData[] = [...ALL_STATIC_CCTVS];
 
-function rebuildSnapshot() {
-  _allCCTVsSnapshot = [...ALL_STATIC_CCTVS, ...windyCams];
+// ── YouTube CCTV 재생 상태 (2026-12-06) ─────────────────────
+// 라이브는 재시작마다 영상 ID 가 바뀌어 옛 ID 는 '실시간 스트림 녹화를 볼 수 없습니다'가 된다.
+// 서버(max cron 점검 결과)가 { id: [ok, 지금 쓸 영상 ID, 라이브 여부] } 를 준다 →
+// 교체된 것은 새 ID 로, 재생 불가는 지구본에서 뺀다. 아직 점검 안 된 것은 그대로 둔다.
+let ytStatus: Record<string, [number, string, number]> = {};
+let ytStatusSummary: { total?: number; ok?: number; dead?: number; replaced?: number; checked?: number } = {};
+
+function applyYtStatus(list: CCTVData[]): CCTVData[] {
+  const out: CCTVData[] = [];
+  for (const c of list) {
+    const s = c.embedUrl?.includes('youtube.com/embed/') ? ytStatus[c.id] : undefined;
+    if (!s) { out.push(c); continue; }
+    const [ok, useId] = s;
+    if (!ok) continue;
+    out.push(c.embedUrl.includes(`/embed/${useId}`) ? c : { ...c, embedUrl: c.embedUrl.replace(/\/embed\/[A-Za-z0-9_-]{11}/, `/embed/${useId}`) });
+  }
+  return out;
 }
+
+export function getYtStatusSummary() { return ytStatusSummary; }
+
+function rebuildSnapshot() {
+  _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams];
+}
+
+(async () => {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/status`);
+    if (!res.ok) return;
+    const body = await res.json();
+    ytStatus = body.cameras || {};
+    ytStatusSummary = body.summary || {};
+    notifyListeners();
+  } catch { /* 점검 결과가 없으면 원래 목록 그대로 */ }
+})();
 
 // Subscribe to windy cam updates
 _listeners.push(() => {
