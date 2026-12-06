@@ -82,11 +82,8 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
               title={ev.confirmedBy.map((c) => c.title).join('\n')}
             >
               <CircleCheck size={10} aria-hidden="true" className="shrink-0" />
-              <span className="truncate">교차 확인: {ev.confirmedBy[0].title}</span>
+              <span className="truncate">교차 확인 {ev.confirmedBy.length}건</span>
             </span>
-            {ev.confirmedBy.length > 1 && (
-              <span className="shrink-0 px-1.5 py-px rounded bg-[#34d399]/10 text-[10.5px] text-[#34d399]">+{ev.confirmedBy.length - 1}</span>
-            )}
             {detailsBtn}
           </div>
         )}
@@ -97,11 +94,9 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
             <div>
               <p className="text-[10.5px] text-zinc-500 mb-0.5">근거</p>
               <SourceLinks sources={ev.sources} />
-              {ev.confirmedBy.length > 1 && (
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  그 밖의 교차 확인: {ev.confirmedBy.slice(1).map((c) => c.title).join(', ')}
-                </p>
-              )}
+              <p className="text-[11px] text-zinc-400 mt-0.5">
+                교차 확인: {ev.confirmedBy.map((c) => c.title).join(', ')}
+              </p>
             </div>
             <NearbyCctvButtons lat={ev.lat} lng={ev.lng} />
           </div>

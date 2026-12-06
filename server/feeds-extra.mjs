@@ -613,7 +613,7 @@ async function pollFood() {
       title: `식량 ${IPC_KO[maxPhase]} — ${c.name} (IPC ${maxPhase}단계)`,
       summary: `${date} 현재 상황: 3단계 이상 ${n3}곳${phaseOf.size ? `/${phaseOf.size}곳` : ''} (기근 ${counts[5]}, 비상 ${counts[4]}, 위기 ${counts[3]})${worst.length ? ` · 최악: ${worst.join(', ')}` : ''}`,
       time: Date.parse(date + 'T00:00:00Z'), url: 'https://fews.net/',
-      level: maxPhase >= 5 ? 'critical' : maxPhase >= 4 ? 'warning' : 'info', label: maxPhase >= 5 ? '기근(5단계)' : `식량 ${IPC_KO[maxPhase]}(${maxPhase}단계)`,
+      level: maxPhase >= 5 ? 'critical' : maxPhase >= 4 ? 'warning' : 'info', label: maxPhase >= 5 ? '기근(IPC 5단계)' : `식량 ${IPC_KO[maxPhase]}(IPC ${maxPhase}단계)`,
       details: { 국가: c.name, '최고 단계': `${maxPhase}단계 (${IPC_KO[maxPhase]})`, '기근(5)': counts[5], '비상(4)': counts[4], '위기(3)': counts[3], '분석 지역 수': phaseOf.size, 기준월: date, ...(worst.length ? { '최악 지역': worst.join(', ') } : {}) },
     });
   }

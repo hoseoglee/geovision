@@ -367,9 +367,11 @@ const slotUrl = (ms) => {
 // GDELT 지명은 UTF-8 로 오지만, 원본 단계에서 ASCII 로 못 옮긴 글자(ḥ·ṣ 등)가 '?' 로, 일부 변형 표기에 '*' 가 박혀 온다
 // (실측 2026-12-06: "Doha, Ad Daw?ah, Qatar", "Elyakim, Ha?afon, Israel"). 디코딩 문제가 아니라 원본 손상이라
 // 손상된 쉼표 구간(대개 주·도 이름)만 빼고 도시·나라를 남긴다 — "Aleppo, ?alab, Syria" → "Aleppo, Syria".
+const ORG_NAMES = /^(hezbollah|hizbollah|hamas|taliban|houthis?|isis|isil|al[- ]qaeda|al[- ]shabaab|boko haram|wagner|idf|irgc|nato|un|united nations)$/i;
 export function cleanPlaceName(name) {
   const segs = String(name || '').normalize('NFC').split(',').map((x) => x.trim()).filter(Boolean);
-  const ok = segs.filter((x) => !/[?*\uFFFD]/.test(x));
+  // GDELT 지오코더가 단체 이름을 지명 구간으로 잘못 붙이는 경우(실측 "Hezbollah, Kerman, Iran")도 뺀다
+  const ok = segs.filter((x) => !/[?*\uFFFD]/.test(x) && !ORG_NAMES.test(x));
   const out = (ok.length ? ok : segs.map((x) => x.replace(/[?*\uFFFD]/g, '').trim()).filter(Boolean))
     .filter((x, i, arr) => arr.indexOf(x) === i);
   return out.join(', ');
