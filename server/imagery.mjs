@@ -25,8 +25,12 @@ const DAILY = ['VIIRS_NOAA20_CorrectedReflectance_TrueColor', 'VIIRS_NOAA21_Corr
 
 const HLS_WINDOW_DAYS = 24; // HLS 재방문 2~5일 + 구름 → 3주 남짓 뒤져야 맑은 날이 하나쯤 나온다
 const DAILY_WINDOW_DAYS = 7;
-const ACCEPT = 0.75; // 이 이상 맑으면 더 뒤지지 않고 채택(가장 가까운 날 우선)
-const MIN_SCORE = 0.3; // 이 아래면 "구름 없는 영상 없음"
+// "맑은 사진" 기준 — 점수(coverage×(1−cloud)) 하나로 보면 구름 30%·전부 촬영 같은 사진이 통과해 비교가 안 된다.
+// 구름과 촬영 범위를 따로 본다. 기준을 넘는 가장 가까운 날을 쓰고, 없으면 창 끝까지 뒤진 뒤 가장 나은 것으로 대체.
+const CLEAR_MAX_CLOUD = 0.25;
+const CLEAR_MIN_COVERAGE = 0.9;
+const isClear = (r) => r.cloud <= CLEAR_MAX_CLOUD && r.coverage >= CLEAR_MIN_COVERAGE;
+const MIN_SCORE = 0.3; // 대체 후보도 이 아래면 "구름 없는 영상 없음"
 const THUMB = 96;
 
 const ymd = (t) => new Date(t).toISOString().slice(0, 10);
@@ -158,7 +162,7 @@ async function probe(layer, date, bbox) {
   return v;
 }
 
-/** to 부터 거꾸로 from 까지 날짜를 훑어 가장 가까운 "충분히 맑은" 날을 찾는다 */
+/** to 부터 거꾸로 from 까지 날짜를 훑어 가장 가까운 맑은 날(isClear)을 찾는다 — 없으면 pick 은 비우고 best 만 */
 async function pickBest(layers, fromT, toT, bbox) {
   const dates = [];
   for (let t = toT; t >= fromT; t -= DAY) dates.push(ymd(t));
@@ -173,10 +177,10 @@ async function pickBest(layers, fromT, toT, bbox) {
     probes += jobs.length;
     for (const r of rs) if (!best || r.score > best.score) best = r;
     // 이번 묶음에서 기준을 넘는 것 중 가장 최근(가까운) 날 채택
-    const ok = rs.filter((r) => r.score >= ACCEPT).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.score - a.score));
-    if (ok.length) return { pick: ok[0], probes, errors };
+    const ok = rs.filter(isClear).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.score - a.score));
+    if (ok.length) return { pick: { ...ok[0], clear: true }, probes, errors, best };
   }
-  return { pick: best && best.score >= MIN_SCORE ? best : null, probes, errors, best };
+  return { pick: null, probes, errors, best: best && best.score >= MIN_SCORE ? { ...best, clear: false } : null };
 }
 
 function describe(p, bbox, size) {
@@ -185,19 +189,21 @@ function describe(p, bbox, size) {
   const q = new URLSearchParams({ layer: p.layer, date: p.date, bbox: bbox.join(','), size: String(size) });
   return {
     date: p.date, layer: p.layer, sensor: meta.sensor, resM: meta.resM, group: meta.group,
-    coverage: p.coverage, cloud: p.cloud, score: p.score, path: `imagery/img?${q}`,
+    coverage: p.coverage, cloud: p.cloud, score: p.score, clear: !!p.clear, path: `imagery/img?${q}`,
   };
 }
 
+/** 우선순위: HLS 맑은 날 → 매일 영상 맑은 날 → (맑은 날이 없으면) HLS 가장 나은 날 → 매일 영상 가장 나은 날.
+ *  구름 낀 30m 사진보다 맑은 375m 사진이 비교에 쓸모 있어서 맑음을 해상도보다 먼저 본다. */
 async function pickSide(fromT, toT, bbox) {
   const tried = [];
   const h = await pickBest(HLS, Math.max(fromT, toT - (HLS_WINDOW_DAYS - 1) * DAY), toT, bbox);
-  tried.push({ group: 'hls', probes: h.probes, errors: h.errors, best: h.pick?.score ?? h.best?.score ?? 0 });
+  tried.push({ group: 'hls', probes: h.probes, errors: h.errors, best: h.best?.score ?? 0, clear: !!h.pick });
   if (h.pick) return { pick: h.pick, tried };
   const d = await pickBest(DAILY, Math.max(fromT, toT - (DAILY_WINDOW_DAYS - 1) * DAY), toT, bbox);
-  tried.push({ group: 'daily', probes: d.probes, errors: d.errors, best: d.pick?.score ?? d.best?.score ?? 0 });
+  tried.push({ group: 'daily', probes: d.probes, errors: d.errors, best: d.best?.score ?? 0, clear: !!d.pick });
   const allFailed = h.errors >= h.probes && d.errors >= d.probes;
-  return { pick: d.pick, tried, allFailed };
+  return { pick: d.pick ?? h.best ?? d.best, tried, allFailed };
 }
 
 const compareCache = new Map(); // key → {at, body}

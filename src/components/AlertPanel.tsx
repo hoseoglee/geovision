@@ -96,6 +96,7 @@ export default function AlertPanel() {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-label={`알림 ${unread.length}건${expanded ? ' 닫기' : ' 열기'}`}
+        data-map-occluder="top"
         className={`fixed top-3 right-4 z-[46] flex items-center gap-1.5 h-10 px-3 rounded-xl backdrop-blur-md border text-[12px]
           focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
           ${hasCritical ? 'bg-zinc-900/90 border-[#ff453a]/60 text-[#ff453a]'

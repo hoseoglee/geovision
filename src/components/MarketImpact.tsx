@@ -51,24 +51,54 @@ export function MarketImpact({ className = '' }: { className?: string }) {
   );
 }
 
-/** 첫 화면 한 줄 시장 요약 — 브렌트·원/달러·컨테이너 운임 */
+/** 첫 화면 한 줄 시장 요약 — 누르면 지표별 값·날짜·출처가 펼쳐진다 */
 export function MarketStrip() {
   const items = useMarket();
+  const [open, setOpen] = useState(false);
   const get = (s: string) => items.find((x) => x.series === s);
   const b = get('brent'), k = get('krw'), w = get('wci');
   if (!b && !k && !w) return null;
-  const part = (label: string, val: string, ch: string, title: string) => (
-    <span className="whitespace-nowrap" title={title}>
-      <span className="text-zinc-500">{label}</span> <span className="text-zinc-200 tabular-nums">{val}</span>
-      {ch && <span className="text-zinc-400 tabular-nums"> {ch}</span>}
-    </span>
-  );
+  // 서버 source 문자열('ECB(Frankfurter)')보다 사용자가 찾아갈 수 있는 이름을 보여 준다
+  const rows = [
+    b && { key: 'brent', label: '브렌트', full: '브렌트유 현물', val: `$${b.value.toFixed(1)}`, ch: pct(b.change7d), chLabel: '7일', date: b.date, src: 'EIA', url: b.url || 'https://www.eia.gov/dnav/pet/hist/RBRTED.htm' },
+    k && { key: 'krw', label: '원/달러', full: '원/달러 환율 (오르면 원화 약세)', val: Math.round(k.value).toLocaleString('ko-KR'), ch: pct(k.change7d), chLabel: '7일', date: k.date, src: 'Frankfurter (ECB 기준환율)', url: k.url || 'https://www.frankfurter.app/' },
+    w && { key: 'wci', label: '운임', full: '컨테이너 운임 (40피트, 상하이 출발 8개 항로)', val: `$${w.value.toLocaleString('en-US')}`, ch: pct(w.changeWeek), chLabel: '전주 대비', date: w.date, src: 'Drewry WCI', url: w.url || 'https://www.drewry.co.uk/' },
+  ].filter(Boolean) as { key: string; label: string; full: string; val: string; ch: string; chLabel: string; date: string; src: string; url: string }[];
+  const detailId = 'market-strip-detail';
   return (
-    <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[11px]" aria-label="시장 지표">
-      {b && part('브렌트', `$${b.value.toFixed(1)}`, pct(b.change7d), `브렌트유 현물(EIA) ${b.date} 기준, 7일 변화`)}
-      {k && part('원/달러', Math.round(k.value).toLocaleString('ko-KR'), pct(k.change7d), `원/달러(ECB 기준환율) ${k.date} 기준, 7일 변화 — 오르면 원화 약세`)}
-      {w && part('운임', `$${w.value.toLocaleString('en-US')}`, pct(w.changeWeek), `Drewry 컨테이너 운임 지수(WCI) ${w.date} 주간, 전주 대비`)}
-      <span className="text-[10px] text-zinc-600">7일·주간 변화</span>
+    <div className="mt-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailId}
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-start gap-1.5 rounded px-1 py-0.5 -mx-1 text-left text-[12px] leading-[1.5] text-zinc-300 hover:bg-white/[0.05] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+      >
+        <span className="flex-1 min-w-0">
+          <span className="text-zinc-400">주간 변화(7일)</span>
+          {rows.map((r) => (
+            <span key={r.key} className="whitespace-nowrap">
+              <span className="text-zinc-500"> · </span>
+              {r.label} <span className="tabular-nums">{r.val}</span>{r.ch && <span className="tabular-nums"> {r.ch}</span>}
+            </span>
+          ))}
+        </span>
+        <span aria-hidden="true" className={`shrink-0 text-zinc-400 transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+        <span className="sr-only">{open ? '시장 지표 자세히 접기' : '시장 지표 자세히 보기'}</span>
+      </button>
+      {/* hidden 으로 두어 aria-controls 가 항상 실제 요소를 가리키게 */}
+      <dl id={detailId} hidden={!open} className="mt-1 rounded border border-white/10 bg-white/[0.03] px-2 py-1.5 space-y-1.5 text-[11.5px]">
+          {rows.map((r) => (
+            <div key={r.key}>
+              <dt className="text-zinc-400">{r.full}</dt>
+              <dd className="text-zinc-300 tabular-nums">
+                {r.val}{r.ch && <> · {r.chLabel} {r.ch}</>} · {r.date} 기준 ·{' '}
+                <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline decoration-zinc-600 underline-offset-2 hover:text-zinc-50">{r.src}</a>
+              </dd>
+            </div>
+          ))}
+          <p className="text-[10.5px] text-zinc-500">공개 수치 그대로입니다. 지도 위 사건과의 인과를 뜻하지는 않습니다.</p>
+        </dl>
     </div>
   );
 }

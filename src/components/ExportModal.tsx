@@ -136,6 +136,7 @@ export default function ExportModal() {
     return (
       <button
         onClick={() => setIsOpen(true)}
+        data-map-occluder="top"
         className="fixed top-3 right-[6.75rem] z-50 hidden md:flex items-center gap-1.5 h-10 px-3 bg-zinc-900/85 backdrop-blur-md border border-white/15 rounded-xl text-zinc-300 text-[12px] hover:text-zinc-50 transition-colors"
         title="데이터 내보내기 [E]" aria-label="데이터 내보내기"
       >

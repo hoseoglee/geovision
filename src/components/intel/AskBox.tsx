@@ -93,7 +93,7 @@ export default function AskBox() {
   const showCard = busy || result || error;
 
   return (
-    <div className="fixed top-3 left-3 right-[5.75rem] z-[45] md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[min(520px,calc(100vw-48rem))] md:min-w-[340px]">
+    <div data-map-occluder="top" className="fixed top-3 left-3 right-[5.75rem] z-[45] md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[min(520px,calc(100vw-48rem))] md:min-w-[340px]">
       <form
         role="search"
         onSubmit={(e) => { e.preventDefault(); submit(); }}
