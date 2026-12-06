@@ -166,7 +166,8 @@ function computeRanking() {
     }
     // 식량 위기·분쟁지역 공역 회보는 수개월 지속되는 배경 상태라 확인 가중치를 절반만 준다
     const boost = Math.min(20, [...kinds].reduce((s, k) => s + (BACKGROUND_KINDS.has(k) ? 5 : 10), 0));
-    e.score = Math.min(100, Math.round(e.base * recency(e.time) + boost));
+    // 상태형(진행 중)은 '지금도 유효'하므로 신선도도 현재 기준 — 1주 늦게 나오는 해협 통계·식량 위기가 묻히지 않게
+    e.score = Math.min(100, Math.round(e.base * recency(tOf(e)) + boost));
     e.severity = e.score >= 60 ? 'critical' : e.score >= 35 ? 'warning' : 'info';
     e.layers = [...new Set([...(KIND_LAYERS[e.kind] || []), ...[...kinds].flatMap((k) => KIND_LAYERS[k] || [])])];
     e.lat = +e.lat.toFixed(4); e.lng = +e.lng.toFixed(4);
