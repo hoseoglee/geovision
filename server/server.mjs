@@ -1,10 +1,13 @@
 // GeoVision 서버 (max) — Vercel(정적 호스팅 + api/*.ts 서버리스)을 대체한다.
 // caddy 가 https://<hermes>/geovision/* 를 hermes 로그인(forward_auth) 뒤에서 이리로 넘긴다.
-// 외부 패키지 없이 Node 내장 모듈만 사용.
+// 피드 수집(feeds.mjs)·인텔(intel.mjs)은 h3-js·fflate 를 쓴다(server/package.json).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
+import { startFeeds, feeds, feedResponse, feedStatus } from './feeds.mjs';
+import { startIntel, topEvents, region, ask, historyEvents, historyCells } from './intel.mjs';
 
 const PORT = Number(process.env.PORT || 8420);
 const BASE = '/geovision';
@@ -23,9 +26,65 @@ const MIME = {
   '.ktx2': 'image/ktx2', '.txt': 'text/plain; charset=utf-8',
 };
 
+// JSON 응답 — 8KB 이상이고 클라이언트가 gzip 을 받으면 압축(선박 수만 척 응답 대비)
 function json(res, status, body, extra = {}) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...extra });
-  res.end(JSON.stringify(body));
+  const raw = typeof body === 'string' ? body : JSON.stringify(body);
+  const gz = raw.length >= 8192 && /\bgzip\b/.test(String(res.req?.headers['accept-encoding'] || ''));
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding', ...extra };
+  if (!gz) { res.writeHead(status, headers); return res.end(raw); }
+  res.writeHead(status, { ...headers, 'Content-Encoding': 'gzip' });
+  res.end(zlib.gzipSync(raw, { level: 5 }));
+}
+
+// ── /api/feeds/* — 수집기 최신 스냅샷. 전체 응답(bbox 없음)은 피드 버전별로 직렬화 결과를 캐시 ──
+const FEED_NAMES = ['flights', 'mil', 'emergency', 'ships', 'tle', 'quakes', 'gdacs', 'outages', 'gpsjam', 'news'];
+const feedCache = new Map(); // name → {version, raw}
+function feedRoute(req, res, url, name) {
+  const bbox = url.searchParams.get('bbox');
+  let raw;
+  if (bbox) {
+    const b = bbox.split(',').map(Number);
+    if (b.length !== 4 || b.some((x) => !Number.isFinite(x))) return json(res, 400, { error: 'bbox=minLat,minLng,maxLat,maxLng' });
+    const [a, c, d, e] = b; const wrap = c > e; // 날짜변경선 걸친 bbox 허용
+    const r = feedResponse(name);
+    r.items = r.items.filter((x) => x.lat >= a && x.lat <= d && (wrap ? (x.lng >= c || x.lng <= e) : (x.lng >= c && x.lng <= e)));
+    raw = JSON.stringify(r);
+  } else {
+    const f = feeds[name]; const c = feedCache.get(name);
+    if (c && c.version === f.version) raw = c.raw;
+    else { raw = JSON.stringify(feedResponse(name)); feedCache.set(name, { version: f.version, raw }); }
+  }
+  return json(res, 200, raw, { 'Cache-Control': 'no-cache' });
+}
+const askRate = new Map();
+function askLimited(ip, n = 12) {
+  const now = Date.now(); const ts = (askRate.get(ip) || []).filter((t) => now - t < 60_000);
+  if (ts.length >= n) return true; ts.push(now); askRate.set(ip, ts); return false;
+}
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
+async function apiIntel(req, res, url, p) {
+  const q = url.searchParams;
+  if (p === '/api/feeds/status') return json(res, 200, { feeds: feedStatus() });
+  if (p.startsWith('/api/feeds/')) {
+    const name = p.slice('/api/feeds/'.length);
+    if (FEED_NAMES.includes(name)) return feedRoute(req, res, url, name);
+    return json(res, 404, { error: 'unknown feed' });
+  }
+  if (p === '/api/events/top') return json(res, 200, topEvents(Number(q.get('limit') || 10)));
+  if (p === '/api/region') {
+    if (askLimited('region:' + clientIp(req), 30)) return json(res, 429, { error: 'rate limited' });
+    return json(res, 200, await region({ lat: q.get('lat'), lng: q.get('lng'), radiusKm: q.get('radiusKm') || 300 }, llm));
+  }
+  if (p === '/api/ask') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+    let body; try { body = JSON.parse(await readBody(req, 20_000) || '{}'); } catch { return json(res, 400, { error: 'invalid JSON' }); }
+    if (askLimited('ask:' + clientIp(req))) return json(res, 429, { error: 'rate limited' });
+    try { return json(res, 200, await ask(body.q, llm)); }
+    catch (e) { return json(res, e.status || 502, { error: e.message, answer: null, view: null, layers: [], eventIds: [] }); }
+  }
+  if (p === '/api/history/events') return json(res, 200, historyEvents({ from: q.get('from'), to: q.get('to'), kinds: q.get('kinds') }));
+  if (p === '/api/history/cells') return json(res, 200, await historyCells({ lat: q.get('lat'), lng: q.get('lng'), radiusKm: q.get('radiusKm'), days: q.get('days') }));
+  return undefined;
 }
 
 function readBody(req, limit = 1_000_000) {
@@ -192,11 +251,18 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ai/daily-brief') return await dailyBrief(req, res);
     if (p === '/api/alerts/critical') return await criticalAlerts(req, res, url);
     if (p === '/api/cctv/status') return await cctvStatus(req, res);
+    if (p.startsWith('/api/feeds/') || p.startsWith('/api/events/') || p.startsWith('/api/history/') || p === '/api/region' || p === '/api/ask') {
+      const r = await apiIntel(req, res, url, p); if (r !== undefined || res.headersSent) return;
+    }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed' });
     return serveStatic(req, res, decodeURIComponent(p));
   } catch (e) {
-    if (!res.headersSent) json(res, 500, { error: e.message }); else res.end();
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message }); else res.end();
   }
 });
 server.listen(PORT, () => console.log(`[geovision] :${PORT}${BASE}/ dist=${DIST}`));
+// 수집기·인텔 루프 — 업스트림 오류로 프로세스가 죽지 않도록 전역 안전망
+process.on('unhandledRejection', (e) => console.error('[geovision] unhandledRejection', e?.message || e));
+process.on('uncaughtException', (e) => console.error('[geovision] uncaughtException', e?.stack || e));
+if (process.env.FEEDS_DISABLED !== '1') { startFeeds(); startIntel(); }
