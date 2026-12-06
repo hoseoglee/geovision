@@ -1,16 +1,10 @@
 ---
-urn: urn:anima:skill:anima:create_project
-id: 01KNYHAFG31A48X53X7DHN9PC5
 name: create_project
 description: "새 프로젝트 생성 스킬. '새 프로젝트 만들어', '프로젝트 생성해줘', '프로젝트 시작', 'create project', 'new project', '프로젝트 세팅해줘', '프로젝트 초기화' 등의 요청 시 트리거. workspace에 코드 리포를, papyrus에 문서 폴더를, anima에 프로젝트 설정을 생성하고, Obsidian vault와 연동되도록 구성한다. DO NOT TRIGGER: 기존 프로젝트에서 코드 작성/수정만 하는 경우, 단순 폴더 생성 요청."
 user_invocable: true
 ---
+
 # Create Project Skill
-
-## 사용자에게 주는 가치
-- **"프로젝트 만들어" → workspace+papyrus+anima 한 번에 세팅**
-- **Git, Docker, 아키텍처 문서까지 초기 구조 자동 생성**
-
 
 새 프로젝트를 생성하고 workspace, papyrus, anima 설정을 일괄 구성한다.
 
@@ -63,15 +57,6 @@ user_invocable: true
    git commit -m "init: 프로젝트 초기화"
    git push -u origin main
    ```
-6. **Clio post-commit hook 설치 (필수)** — 모든 커밋을 Clio(`urn:git:commit:<sha>`)에 자동 기록:
-   ```bash
-   cat > .git/hooks/post-commit <<'EOF'
-   #!/bin/bash
-   exec ~/.anima/scripts/clio-git-post-commit.sh "$@"
-   EOF
-   chmod +x .git/hooks/post-commit
-   ```
-   - 누락 시 해당 레포 커밋은 Clio 에서 보이지 않아 "오늘 깃헙에 있었던 작업 나열" 류 질문에 답할 수 없게 된다 (사문화 트리거).
 
 ### 3. Papyrus 설정 (문서 저장소)
 프로젝트 문서화가 저장되는 곳. Obsidian vault(`~/papyrus/`)의 일부.
@@ -256,14 +241,3 @@ Papyrus가 Obsidian vault이므로 별도 설정 없이 자동 연동된다.
 |------|----------|--------|
 | 2026-03-07 | 초기 생성 | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

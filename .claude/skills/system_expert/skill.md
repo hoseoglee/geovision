@@ -1,6 +1,4 @@
 ---
-urn: urn:anima:doc:anima:skill
-id: 01KNYHAFM9EHKEH6XVXM6YVJBX
 name: system_expert
 description: |
   시스템 개선 전문가 — 실행 중인 시스템(Docker, 서비스, 인프라)의 현황을 진단하고, 병목/구조적 부채/장애 위험을 식별하여, 기존 스킬을 오케스트레이션해 개선을 실행하는 스킬.
@@ -8,12 +6,8 @@ description: |
   DO NOT TRIGGER: 프로젝트 방향성/구조 리뷰(→ project_manager), 단순 로그 조회(→ log_healer), 단순 코드 개발(→ developer), 스킬 자체 관리(→ anima)
 user_invocable: true
 ---
+
 # System Expert Skill (시스템 개선 전문가)
-
-## 사용자에게 주는 가치
-- **실행 중 시스템의 병목/부채/장애 위험 자동 진단**
-- **기존 스킬을 오케스트레이션하여 개선 실행**
-
 
 > 별칭: **국무총리** — 제우스(사용자)를 보좌하여 시스템을 총괄 관리한다.
 
@@ -551,14 +545,3 @@ system_expert는 **실행할수록 더 나아지는** 시스템이다.
 | 2026-03-21 | 초기 생성 | 사용자 요청 "시스템 개선 전문가 스킬" |
 | 2026-03-21 | 시스템 파악 방법론, 스킬 역할 개선/조정, 자기 진화 시스템 추가 | 사용자 추가 요청 |
 | 2026-03-21 | 별칭 "국무총리" 추가, 사용자를 "제우스"로 지칭 | 사용자 요청 |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

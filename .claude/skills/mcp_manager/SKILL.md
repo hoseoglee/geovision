@@ -1,15 +1,10 @@
 ---
-urn: urn:anima:skill:anima:mcp_manager
-id: 01KNYHAFSZW4G5MX27ZBW40JJ9
 name: mcp_manager
 description: "프로젝트 기술 스택에 맞는 MCP 서버를 추천하고 설치/설정을 자동화하는 스킬. 트리거: 'MCP 추천해줘', 'MCP 서버 설정', 'MCP 설치', 'mcp setup', 'MCP 관리', 'MCP 서버 추가', '이 프로젝트에 맞는 MCP 뭐 있어?', 'MCP 설정 확인', 'MCP 서버 목록'. DO NOT TRIGGER: 일반 코딩 작업, MCP와 무관한 설정 요청, 도구 사용 중 MCP 언급 (예: 'MCP 도구로 파일 읽어줘')."
 user_invocable: true
 ---
+
 # MCP Manager Skill (MCP 서버 자동 관리)
-
-## 사용자에게 주는 가치
-- **프로젝트에 맞는 MCP 서버 추천 + 자동 설치/설정**
-
 
 프로젝트의 기술 스택을 분석하여 적합한 MCP 서버를 추천하고, 설치 및 설정을 도와주는 스킬.
 
@@ -109,14 +104,3 @@ MCP 서버 설정 예시 (settings.json 형식):
 |------|----------|--------|
 | 2026-03-07 | 초기 생성 | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

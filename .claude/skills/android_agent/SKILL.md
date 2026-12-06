@@ -1,19 +1,13 @@
 ---
-urn: urn:anima:skill:anima:android_agent
-id: 01KNYHAFJ00PDWBYQ5SZYSV5Y5
 name: android_agent
 description: |
   ADB를 통해 안드로이드 폰 화면을 보면서 터치/입력으로 자율 제어하는 스킬.
   트리거: "폰에서 ~해줘", "안드로이드에서 ~해줘", "핸드폰 ~해줘", "android agent", "폰 제어", "폰 화면", "녹음해줘", "녹취록", "음성 녹음"
-  DO NOT TRIGGER: 로컬 파일 작업, PC 제어(→ screen_agent), ADB 설치/설정만 요청, "폰에서 ~해줘" 같은 목표 단위 앱 작업(→ phone_use 가 우선 — 이 스킬은 좌표 단위 직접 조작·검증·phone_use 불가 시 폴백)
+  DO NOT TRIGGER: 로컬 파일 작업, PC 제어(→ screen_agent), ADB 설치/설정만 요청
 user_invocable: true
 ---
+
 # Android Agent Skill
-
-## 사용자에게 주는 가치
-- **안드로이드 폰 화면을 보면서 터치/입력 자동 제어**
-- **"폰에서 ~해줘"로 반복 작업 자동화 (녹음/메시지/앱 조작)**
-
 
 ADB를 통해 안드로이드 폰의 화면을 캡처하고, Vision으로 분석한 뒤, 터치/스와이프/키 입력으로 자율 제어한다.
 
@@ -396,14 +390,3 @@ adb shell am start -n com.anima.voicerecorder/.MainActivity
 | 2026-03-12 | 초기 생성 | 사용자 요청 |
 | 2026-03-12 | 10개 시나리오 테스트 후 전면 개선: 디바이스 동적 감지, 해상도 비례 좌표, 화면 타임아웃 연장, ADB Keyboard 한글 입력 검증, --activity-clear-task 추가, 웹 로딩 대기 시간 가이드 | 실전 테스트 |
 | 2026-03-12 | 녹취록 기능 추가: Anima Recorder 앱(VAD) + STT + 녹취록 마크다운 저장 워크플로우 | 사용자 요청 |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

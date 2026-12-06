@@ -1,18 +1,4 @@
----
-id: 01KNYHAF52N6THED9N464EP4H5
-urn: urn:anima:skill:anima:telegram_bot
-name: telegram_bot
-description: |
-  Anima Worker Bot(project_anima-worker) 운영 관리 스킬. 데몬 제어, 큐 관리, 진단, 개발을 서브커맨드로 통합한다. macOS, Windows, Linux(Raspberry Pi 포함) 크로스플랫폼 지원.
-  트리거: "텔레그램 봇", "worker bot", "워커봇", "telegram bot", "봇 상태", "봇 시작", "봇 중지", "봇 로그", "큐 확인", "봇 진단"
-  DO NOT TRIGGER: 단순 Telegram API 질문, 봇 개발 일반론, project_anima-worker 코드 직접 수정 요청(→ developer 스킬)
-user_invocable: true
----
 # Telegram Bot Skill
-
-## 사용자에게 주는 가치
-- **텔레그램 봇 메시지 송수신 자동화**
-
 
 Anima Worker Bot(project_anima-worker) 운영 관리 스킬. 데몬 제어, 큐 관리, 진단, 개발을 서브커맨드로 통합한다. macOS, Windows, Linux(Raspberry Pi 포함) 크로스플랫폼 지원.
 
@@ -438,14 +424,3 @@ curl -s -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
 - [ ] health: API/큐/디스크/성공률 표시
 - [ ] send: 테스트 메시지 수신 확인
 - [ ] 크로스플랫폼: macOS, Linux, Windows에서 OS 자동 감지 후 동작
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

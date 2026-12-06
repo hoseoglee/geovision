@@ -1,6 +1,4 @@
 ---
-urn: urn:anima:skill:anima:briefing
-id: 01KNYHAFFRPN0CEX2KDT0CXEE3
 name: briefing
 description: |
   뉴스/정보를 웹에서 검색하여 요약하고, Hermes(에르메스) Web TTS(/api/speak)로 음성 브리핑하거나 텍스트로 출력하는 스킬.
@@ -8,12 +6,8 @@ description: |
   DO NOT TRIGGER: 깊이 있는 조사/분석(→ research), 단순 질문에 바로 답할 수 있는 경우, 작업 보고서(→ work_report)
 user_invocable: true
 ---
+
 # Briefing Skill
-
-## 사용자에게 주는 가치
-- **"뉴스 알려줘" → 웹 검색 + 요약 + TTS 음성 브리핑**
-- **출근길에 듣는 뉴스 자동화**
-
 
 웹에서 뉴스/정보를 검색하여 TTS 친화적으로 요약한 뒤, 음성 또는 텍스트로 브리핑한다.
 
@@ -113,14 +107,3 @@ user_invocable: true
 | 날짜 | 변경 내용 | 트리거 |
 |------|----------|--------|
 | 2026-03-20 | 초기 생성 — 웹 검색 + TTS 브리핑 파이프라인 | /anima_manager create |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

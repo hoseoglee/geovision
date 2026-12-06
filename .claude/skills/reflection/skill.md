@@ -1,31 +1,12 @@
 ---
-urn: urn:anima:skill:anima:reflection
-id: 01KNYHAFYDPY1QVGW37MHD8E5V
 name: reflection
 description: "자기 반성 + 회고 시스템 — 사고/반성 요청 시 5단계 회고 파이프라인(원인분석 → 전수조사 → 재발방지 → 시스템개선 → 보고서)을 자동 수행하는 스킬. '반성해봐', '반성해줘', '사고 분석', '결과 검토해줘', '리뷰해줘', '개선점 찾아줘', 'reflect', 'review my work', '자기 평가해봐', '셀프 리뷰', '작업 돌아봐', '회고해줘' 등의 요청 시 트리거. DO NOT TRIGGER: 작업 시작 전, 단순 질문, 아직 작업을 수행하지 않은 상태, 완료보고서/보고서 작성/작업보고(→ work_report)"
 user_invocable: true
 ---
+
 # Reflection Skill (회고 시스템)
 
-## 사용자에게 주는 가치
-- **작업 실패/사고 시 5 Whys 근본 원인 분석**
-- **전수 조사 → 재발 방지 → 시스템 개선까지 자동 파이프라인**
-
-
 "사고" 또는 "반성"이라고 하면 5단계 회고 파이프라인이 자동으로 돌아간다.
-
-## 역할 구분 (anima/reflect와의 관계)
-
-| | reflection (이 스킬) | /anima reflect |
-|---|---|---|
-| **범위** | 개별 작업/사고의 깊은 회고 | 시스템 전체의 메타 분석 (N주간) |
-| **깊이** | 5 Whys, 전수 조사, 즉시 수정 | 패턴 분석, 추이 비교, 승격 후보 |
-| **트리거** | 사용자 지적/요청, 자동 감지 | `/anima reflect` (정기/수동) |
-| **출력** | 반성 보고서 + lessons.md 갱신 | 자기반성 요약 (콘솔) |
-| **관계** | 이 스킬이 **데이터를 생성** | anima/reflect가 **데이터를 소비** |
-
-- 개별 반성은 이 스킬이 담당 → lessons.md에 교훈 기록
-- /anima reflect는 이 스킬이 쌓은 교훈을 주기적으로 분석하여 시스템 수준 패턴을 식별
 
 ## 자동 트리거 (사용자가 "반성해"라고 안 해도 스스로 돌려야 하는 경우)
 
@@ -35,7 +16,6 @@ user_invocable: true
 2. **사용자 교정**: "그게 아니라", "아니", "틀렸어", "아까도 말했는데"
 3. **사용자 되물음**: "~했음?", "~한거야?", "~은?" — AI가 스스로 해야 할 일을 사용자가 확인해야 했다는 신호
 4. **완료 판정 후 문제 발견**: 사용자가 결과물에서 오류를 지적
-5. **강한 불만/당혹**: "???" (물음표 3개 이상 연속), "!!!" (느낌표 3개 이상 연속), "뭐야", "왜 이래" — 사용자의 강한 감정적 반응
 
 지적을 받으면:
 - 즉시 해당 문제를 수정한다
@@ -116,33 +96,15 @@ user_invocable: true
 - **사용자 교정이 있었으면** → 해당 내용을 교훈으로 기록
 - **기존 교훈을 적용했으면** → 해당 항목에 `적용 확인: yyyy-mm-dd` 추가
 
-교훈 형식 (★ **조건부로** 적는다 — "X해라" 단독 금지. 모든 교훈은 *어떤 조건에서* 맞는지 같이 적는다):
+교훈 형식:
 ```markdown
 ## {분류} | {제목}
 
 - **날짜**: yyyy-mm-dd
 - **상황**: {어떤 상황에서 발생했는지}
-- **조건(when)**: {이 교훈이 통하는 조건 — 예: 추세장, headless 환경, 멀티 vessel}
 - **교훈**: {무엇을 배웠는지, 다음에 어떻게 할지}
-- **단, 이럴 땐 다름(unless)**: {알면 적기 — 모르면 비워두고 장부가 채우게 한다}
 - **심각도**: high/medium/low
 ```
-
-#### 3-1b. 증거 장부 기록 (lesson-ledger) — 닫힌 학습 루프 ★
-> 교훈은 한 번 적고 끝나는 격언이 아니라 *돌수록 정확해지는 실험 노트*다. 적용/평가할 때마다 결과를 장부에 한 줄 남긴다. 신뢰도·숨은 조건은 장부에서 derive 되고, 밤마다 sleep-time 이 refine → 숨은 `unless`·은퇴 후보를 뽑는다.
-
-이번 작업에서 **교훈을 실제로 적용·검증했으면** 결과를 한 줄 기록한다 (조건 `--when` 이 숨은 조건 발견의 핵심):
-```bash
-# 통했으면 ✓ / 깨졌으면 ✗ / 애매하면 ~mixed
-python3 ~/.anima/scripts/lesson-ledger.py record --lesson "<교훈-슬러그>" \
-  --verdict ok|fail|mixed --when "<적용 당시 조건>" \
-  --situation "<상황>" --outcome "<결과>" --source live
-```
-- **슬러그**: 교훈 제목의 짧은 키 (예: `손절-타이트하게`, `백그라운드-띄우면-완료가정`). 같은 교훈엔 항상 같은 슬러그.
-- **언제 ✗(fail)?**: *알던 교훈인데 이번에 또 당했다*(재발) → 그 조건에서 교훈이 안 통한 것. 반드시 `--when` 으로 조건 명시 → 같은 조건에 ✗ 2개+ 모이면 refine 이 `unless` 로 승격.
-- **언제 ✓(ok)?**: 교훈대로 해서 문제를 피했다 → `적용 확인` 과 동시에 ✓ 기록.
-- 신규 교훈은 work_report(`postwrite_lessons_extract.py`)가 장부에 자동 등록(seed)하므로, 여기선 *적용 결과(✓/✗)* 만 추가하면 된다.
-- 조회: `lesson-ledger.py show "<슬러그>"` · 전체 자기교정: `lesson-ledger.py refine`
 
 #### 3-2. Pre-Check Guard 자동 생성
 새 교훈을 기록했으면, 해당 실수를 방지할 Pre-Check Guard 항목을 lessons.md 하단의 `# Pre-Check Guards` 섹션에 추가한다.
@@ -203,12 +165,6 @@ date: yyyy-mm-dd
 ### 작업/사고 요약
 - [수행한 작업 또는 발생한 사고 간략 정리]
 
-### Clio 사전 조회 (A1 확산)
-5 Whys 전 그래프에서 과거 맥락 로드:
-- `clio why <실패 entity>` — 같은 실패 유형 체인 확인
-- `clio path --from=<증상> --to=<가설 원인>` — 체인 존재 여부
-- 과거 유사 교훈이 있으면 5 Whys에 포함
-
 ### 근본 원인
 - [원인 분석 결과. 5 Whys 수행 시 전체 체인 포함]
 
@@ -267,35 +223,16 @@ date: yyyy-mm-dd
 - 없음
 ```
 
-#### 5-2. reflect_marker 갱신 (anima/reflect 중복 방지)
-- `~/.anima/soul/memory/reflect_marker.yaml`의 `processed_reports`에 이번 반성 보고서 파일명을 추가한다.
-- 이렇게 하면 `/anima reflect`가 이미 반성 완료된 보고서를 중복 분석하지 않는다.
-```bash
-# reflect_marker.yaml 업데이트 (없으면 생성)
-python3 -c "
-import yaml, os
-f = os.path.expanduser('~/.anima/soul/memory/reflect_marker.yaml')
-try: d = yaml.safe_load(open(f)) or {}
-except: d = {}
-d.setdefault('processed_reports', [])
-report = '{보고서_파일명}'
-if report not in d['processed_reports']:
-    d['processed_reports'].append(report)
-d['last_reflect'] = '{yyyy-mm-dd}'
-with open(f, 'w') as fh: yaml.dump(d, fh, allow_unicode=True)
-" 2>/dev/null || true
-```
-
-#### 5-3. 동기화
+#### 5-2. 동기화
 - `cd ~/papyrus && git add -A && git commit -m "reflection: {작업명}" && git push origin main`
 - lessons.md 또는 persona.md를 수정했으면 `~/.anima/sync.sh push`도 실행
 - 동기화 실패 시에도 보고서 저장은 성공으로 처리한다.
 
-#### 5-4. 텔레그램 알림
+#### 5-3. 텔레그램 알림
 - work_report와 동일한 방식으로 보고서를 텔레그램으로 전송한다.
 - `sendDocument` API로 보고서 파일 첨부 + 축약 캡션
 
-#### 5-5. 결과 안내
+#### 5-4. 결과 안내
 - 사용자에게 5단계 수행 결과를 요약하여 안내한다.
 
 ---
@@ -304,8 +241,8 @@ with open(f, 'w') as fh: yaml.dump(d, fh, allow_unicode=True)
 
 - **솔직함**: 자기 평가는 솔직하게, 높은 점수를 남발하지 않는다.
 - **구체성**: "좋았다/나빴다"가 아니라 구체적 근거를 제시한다.
-- **전수 조사**: 위 2단계 원칙 참조 (일부만 보고 "확인 완료" 금지, 6개 카테고리 전부 확인)
-- **즉시 수정**: 위 2단계 원칙 참조 (발견한 문제는 즉시 수정)
+- **전수 조사**: 일부만 보고 "확인 완료"라고 하지 않는다. 6개 카테고리 전부 확인한다.
+- **즉시 수정**: 발견한 문제는 보고서에 기록만 하지 않고 즉시 수정한다.
 - **체계적 학습**: 교훈 → Guard → 지침 → 스킬로 이어지는 연쇄를 반드시 수행한다.
 
 ## 검증 기준
@@ -324,4 +261,3 @@ with open(f, 'w') as fh: yaml.dump(d, fh, allow_unicode=True)
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
 | 2026-03-21 | 회고 시스템 통합 (교훈 기록, Pre-Check Guard, 지침 점검, 승격 확인, 런북/Argos 연동) | 사용자 요청 |
 | 2026-03-22 | 5단계 회고 파이프라인으로 재구성: 원인분석 → 전수조사(6개 카테고리) → 재발방지 → 시스템개선 → 보고서. "사고/반성" 트리거 추가 | 사용자 요청 |
-| 2026-04-12 | anima/reflect와 역할 구분 명확화 + reflect_marker 기반 중복 방지 추가 | /anima improve |

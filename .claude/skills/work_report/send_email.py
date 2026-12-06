@@ -1,33 +1,30 @@
 #!/usr/bin/env python3
-"""보고서를 이메일로 발송 + shield-db `email_logs` 자동 기록 (agora 표시용).
+"""보고서를 이메일로 발송하는 스크립트.
 
 Usage:
-    python3 send_email.py <report_file> <to_email> [subject] [--source=<src>]
+    python3 send_email.py <report_file> <to_email> [subject]
 
 SMTP 설정은 anima secrets에서 읽음:
     smtp.host, smtp.port, smtp.user, smtp.password
 
 secrets 조회 실패 시 환경변수 사용:
     SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD
-
-logging:
-    모든 발송 (성공/실패) 을 shield-db `email_logs` 에 INSERT.
-    --source=<id> 또는 EMAIL_SOURCE env 로 호출자 식별 (기본: "unknown").
-    실패해도 이메일 발송 자체는 막지 않음.
 """
 import sys
 import os
 import subprocess
 import smtplib
-import json
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
 from email import encoders
+from email.utils import encode_rfc2231
 from pathlib import Path
+import json
 
 
 def get_secret(key: str) -> str:
+    """anima secret.sh에서 값을 가져온다."""
     script = os.path.expanduser("~/.anima/scripts/secret.sh")
     try:
         result = subprocess.run(
@@ -42,6 +39,7 @@ def get_secret(key: str) -> str:
 
 
 def get_smtp_config() -> dict:
+    """SMTP 설정을 가져온다. secrets 우선, 환경변수 fallback."""
     return {
         "host": get_secret("smtp.host") or os.environ.get("SMTP_HOST", ""),
         "port": int(get_secret("smtp.port") or os.environ.get("SMTP_PORT", "587")),
@@ -50,75 +48,21 @@ def get_smtp_config() -> dict:
     }
 
 
-def log_to_shield_db(*, source, to_addr, from_addr, subject, body_preview,
-                      attachment_path, attachment_name, success, error,
-                      smtp_message_id, meta=None):
-    """shield-db.email_logs INSERT. 실패해도 무시 (best-effort)."""
-    try:
-        sql = """
-INSERT INTO email_logs
-  (source, to_addr, from_addr, subject, body_preview, attachment_path,
-   attachment_name, success, error, smtp_message_id, meta)
-VALUES
-  ($$%s$$, $$%s$$, $$%s$$, $$%s$$, $$%s$$, $$%s$$,
-   $$%s$$, %s, $$%s$$, $$%s$$, $$%s$$::jsonb)
-RETURNING id;
-""" % (
-            (source or "unknown").replace("$", ""),
-            (to_addr or "").replace("$", ""),
-            (from_addr or "").replace("$", ""),
-            (subject or "").replace("$", "")[:1000],
-            (body_preview or "").replace("$", "")[:2000],
-            (attachment_path or "").replace("$", ""),
-            (attachment_name or "").replace("$", ""),
-            "TRUE" if success else "FALSE",
-            (error or "").replace("$", "")[:1000],
-            (smtp_message_id or "").replace("$", "")[:500],
-            json.dumps(meta or {}).replace("$", ""),
-        )
-        # docker 권한은 호스트마다 다름 (mac: sudo 불필요, Linux prod: sudo 필요)
-        # → docker 직접 시도 후 실패하면 sudo -n 으로 폴백.
-        base = ["exec", "-i", "shield-db", "psql", "-U", "shield",
-                "-d", "shield", "-tAc", sql]
-        for cmd in (["docker"] + base, ["sudo", "-n", "docker"] + base):
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
-            if proc.returncode == 0:
-                out = proc.stdout.strip()
-                return int(out) if out.isdigit() else None
-    except Exception:
-        pass
-    return None
-
-
-def send_report(report_path: str, to_email: str, subject: str = "",
-                 source: str = "") -> dict:
-    """보고서를 이메일로 발송 + email_logs 자동 기록."""
+def send_report(report_path: str, to_email: str, subject: str = "") -> dict:
+    """보고서를 이메일로 발송한다."""
     report = Path(report_path)
-    source = source or os.environ.get("EMAIL_SOURCE", "") or "unknown"
-
     if not report.exists():
-        log_to_shield_db(
-            source=source, to_addr=to_email, from_addr="",
-            subject=subject or "", body_preview="",
-            attachment_path=str(report), attachment_name=report.name,
-            success=False, error=f"파일 없음: {report_path}",
-            smtp_message_id="",
-        )
         return {"ok": False, "error": f"파일 없음: {report_path}"}
 
     config = get_smtp_config()
     if not config["host"] or not config["user"] or not config["password"]:
-        log_to_shield_db(
-            source=source, to_addr=to_email, from_addr=config.get("user") or "",
-            subject=subject or "", body_preview="",
-            attachment_path=str(report), attachment_name=report.name,
-            success=False, error="SMTP 설정 없음",
-            smtp_message_id="",
-        )
         return {"ok": False, "error": "SMTP 설정 없음 (smtp.host/user/password in secrets)"}
 
+    content = report.read_text(encoding="utf-8")
+
+    # 제목 자동 생성: 파일명에서 추출
     if not subject:
-        name = report.stem
+        name = report.stem  # 2026-03-11-11-49_작업명
         parts = name.split("_", 1)
         work_name = parts[1] if len(parts) > 1 else name
         subject = f"[작업보고서] {work_name}"
@@ -128,14 +72,17 @@ def send_report(report_path: str, to_email: str, subject: str = "",
     msg["To"] = to_email
     msg["Subject"] = subject
 
+    # 본문: 간단한 안내만 (내용은 첨부파일로)
     body = f"작업 보고서가 첨부되어 있습니다.\n\n파일명: {report.name}"
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
+    # 첨부: 원본 .md 파일
     attachment = MIMEBase("application", "octet-stream")
     attachment.set_payload(report.read_bytes())
     encoders.encode_base64(attachment)
     attachment.add_header(
-        "Content-Disposition", "attachment",
+        "Content-Disposition",
+        "attachment",
         filename=("utf-8", "", report.name),
     )
     msg.attach(attachment)
@@ -145,39 +92,20 @@ def send_report(report_path: str, to_email: str, subject: str = "",
             server.starttls()
             server.login(config["user"], config["password"])
             server.send_message(msg)
-        log_id = log_to_shield_db(
-            source=source, to_addr=to_email, from_addr=config["user"],
-            subject=subject, body_preview=body[:500],
-            attachment_path=str(report), attachment_name=report.name,
-            success=True, error="",
-            smtp_message_id=msg.get("Message-ID", ""),
-            meta={"vessel": os.environ.get("VESSEL", "")},
-        )
-        return {"ok": True, "to": to_email, "subject": subject, "log_id": log_id}
+        return {"ok": True, "to": to_email, "subject": subject}
     except Exception as e:
-        log_to_shield_db(
-            source=source, to_addr=to_email, from_addr=config["user"],
-            subject=subject, body_preview=body[:500],
-            attachment_path=str(report), attachment_name=report.name,
-            success=False, error=str(e),
-            smtp_message_id="",
-        )
         return {"ok": False, "error": str(e)}
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--source=")]
-    src_args = [a for a in sys.argv[1:] if a.startswith("--source=")]
-    source = src_args[0].split("=", 1)[1] if src_args else ""
-
-    if len(args) < 2:
-        print(json.dumps({"ok": False, "error": "Usage: send_email.py <file> <to> [subject] [--source=X]"}))
+    if len(sys.argv) < 3:
+        print(json.dumps({"ok": False, "error": "Usage: send_email.py <file> <to> [subject]"}))
         sys.exit(1)
 
-    report_file = args[0]
-    to_email = args[1]
-    subject = args[2] if len(args) > 2 else ""
+    report_file = sys.argv[1]
+    to_email = sys.argv[2]
+    subject = sys.argv[3] if len(sys.argv) > 3 else ""
 
-    result = send_report(report_file, to_email, subject, source=source)
+    result = send_report(report_file, to_email, subject)
     print(json.dumps(result, ensure_ascii=False))
     sys.exit(0 if result["ok"] else 1)

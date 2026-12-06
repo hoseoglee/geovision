@@ -1,6 +1,4 @@
 ---
-urn: urn:anima:skill:anima:delete_project
-id: 01KNYHAF2RH1H7NCZ2QF80BPJD
 name: delete_project
 description: |
   프로젝트 종료(EOS) + 삭제 통합 스킬. 프로젝트의 종합 기록을 남기고 리소스를 정리한다.
@@ -8,11 +6,8 @@ description: |
   DO NOT TRIGGER: 파일 하나 삭제, 폴더 정리, 프로젝트 내부 코드 삭제 요청, 프로젝트 점검(→ project_manager)
 user_invocable: true
 ---
+
 # Delete Project Skill (EOS 통합)
-
-## 사용자에게 주는 가치
-- **프로젝트 종합 기록(EOS)을 남기고 리소스 정리**
-
 
 프로젝트를 종료할 때 **종합 기록을 남기고** 리소스를 정리한다.
 기록 먼저, 삭제 나중. 나중에 다시 만들 수 있을 정도로 구체적인 기록을 남긴다.
@@ -326,14 +321,3 @@ status: archived
 | 2026-03-07 | 초기 생성 (delete_project) | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
 | 2026-03-16 | EOS 통합 — 종합 기록서 7개 섹션, 교훈 반영, 재현 가이드, 재사용 자산 | 사용자 요청 |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

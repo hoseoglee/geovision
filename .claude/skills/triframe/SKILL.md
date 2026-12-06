@@ -1,16 +1,10 @@
 ---
-urn: urn:anima:skill:anima:triframe
-id: 01KNYHAF6ZQ5T5JAJMQWEGACEY
 name: triframe
 description: "Triframe 반성 패턴 - 복잡한 작업을 Generator(생성자), Reviewer(검토자), Researcher(연구자) 3개 서브에이전트로 분리하여 품질을 높이는 스킬. 'triframe으로 해줘', '3단 검토해줘', '생성-검토-연구 패턴으로', 'triframe', 'tri-frame', '트라이프레임' 등의 요청 시 트리거. DO NOT TRIGGER: 단순 질문, 파일 하나 수정 등 간단한 작업에는 사용하지 않는다."
 user_invocable: true
 ---
+
 # Triframe Skill
-
-## 사용자에게 주는 가치
-- **복잡한 작업을 생성자/검토자/연구자 3개 역할로 분리**
-- **한 사람이 3번 보는 것보다 3가지 관점이 동시에**
-
 
 복잡한 작업을 3개의 독립적 관점(Generator, Reviewer, Researcher)으로 분리하여 품질을 높인다.
 
@@ -87,14 +81,3 @@ user_invocable: true
 |------|----------|--------|
 | 2026-03-07 | 초기 생성 | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
-
-## Clio 컨텍스트 활용 (L4 원칙)
-
-이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
-
-1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
-2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
-3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
-4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
-
-상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.
