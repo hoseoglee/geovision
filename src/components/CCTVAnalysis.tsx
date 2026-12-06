@@ -48,7 +48,7 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
       const imageUrl = cctv.thumbnailUrl;
       if (!imageUrl) {
         // No thumbnail — request simulated analysis
-        const res = await fetch('/api/ai/analyze-cctv', {
+        const res = await fetch(import.meta.env.BASE_URL + 'api/ai/analyze-cctv', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -76,7 +76,7 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
         return;
       }
 
-      const res = await fetch('/api/ai/analyze-cctv', {
+      const res = await fetch(import.meta.env.BASE_URL + 'api/ai/analyze-cctv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

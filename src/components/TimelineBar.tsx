@@ -415,7 +415,7 @@ export default function TimelineBar() {
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-auto font-mono">
       <div className="mx-2 mb-2 bg-zinc-900/95 backdrop-blur-md border border-cyan-500/30 rounded-lg
-        shadow-[0_0_20px_rgba(0,200,255,0.1)]">
+       ">
 
         {/* Top row: time display + controls */}
         <div className="flex items-center gap-3 px-3 py-1.5">
@@ -587,7 +587,7 @@ export default function TimelineBar() {
 
             {/* Playhead */}
             <div
-              className="absolute top-0 bottom-0 w-0.5 bg-cyan-400 shadow-[0_0_6px_rgba(0,200,255,0.8)]"
+              className="absolute top-0 bottom-0 w-0.5 bg-cyan-400"
               style={{ left: `${progress}%` }}
             >
               <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-cyan-400 rounded-full" />

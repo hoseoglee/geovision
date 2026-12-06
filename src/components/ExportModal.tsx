@@ -108,7 +108,7 @@ export default function ExportModal() {
           // Try to fetch daily brief
           let dailyBrief = null;
           try {
-            const res = await fetch('/api/ai/daily-brief');
+            const res = await fetch(import.meta.env.BASE_URL + 'api/ai/daily-brief');
             if (res.ok) dailyBrief = await res.json();
           } catch { /* fallback: no brief */ }
 

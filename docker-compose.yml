@@ -1,0 +1,16 @@
+name: geovision
+
+x-logging: &default-logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  geovision:
+    build: .
+    container_name: geovision
+    env_file: [.env]
+    # docker 브리지 게이트웨이에만 노출 — caddy(host.docker.internal)·호스트만 접근, 외부 미노출
+    ports: ["172.17.0.1:8420:8420"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    logging: *default-logging

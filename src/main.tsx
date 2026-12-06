@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { registerServiceWorker } from './sw-register';
+import { unregisterServiceWorker } from './sw-register';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -11,4 +11,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 );
 
-registerServiceWorker();
+// hermes 도메인 하위 경로로 서비스하므로 SW 미사용 — 같은 origin 의 다른 앱 캐시와 엉키지 않게
+unregisterServiceWorker();

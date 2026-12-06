@@ -8,7 +8,11 @@ html, body, #root {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #000;
+  background: #131315;
+  color: #e4e4e7;
+  font-family: 'Inter', 'Pretendard Variable', 'Pretendard', -apple-system, 'Segoe UI', sans-serif;
+  font-feature-settings: 'tnum' 1;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* 수평 스캔 라인 애니메이션 */
@@ -17,8 +21,8 @@ html, body, #root {
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(0, 255, 100, 0.15), transparent);
-  animation: scanH 4s linear infinite;
+  /* hermes 다크 글래스: 스캔라인 연출 없음 */
+  display: none;
   z-index: 20;
 }
 
@@ -63,3 +67,26 @@ html, body, #root {
 .animate-slideIn {
   animation: slideIn 0.2s ease-out;
 }
+
+/* ── hermes 다크 글래스 테마 (project_hermes/web/glass-theme.css 와 같은 언어) ──
+   반투명 짙은 패널 + 배경 블러 + 1px 헤어라인 + 둥근 모서리. 글로우·네온 없음. */
+.fixed[class*="bg-zinc-9"], .fixed[class*="bg-black/"], .absolute[class*="bg-zinc-9"], .absolute[class*="bg-black/"] {
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+[class*="bg-zinc-900/"], [class*="bg-zinc-950/"], [class*="bg-black/"] {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+/* 제목·라벨로 쓰인 고정폭 글꼴은 Inter 로 (숫자는 tnum 으로 정렬 유지) */
+.font-mono { font-family: 'Inter', 'Pretendard Variable', 'Pretendard', sans-serif; font-feature-settings: 'tnum' 1; }
+/* 네온 글로우 제거 */
+[style*="text-shadow"] { text-shadow: none !important; }
+.animate-pulse { animation-duration: 2.4s; }
+/* 기본 폼 컨트롤 강조색 */
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: #f4f4f5; }
+select, input[type="text"], input[type="search"] {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #e4e4e7;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); }

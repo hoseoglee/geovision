@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/useAppStore';
+import { MenuIcon } from './MenuIcon';
 
 
 const HEATMAP_LAYERS = [
@@ -25,7 +26,7 @@ export default function HeatmapControls() {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-orange-500 mb-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-2">
         Heatmap Layers
       </h3>
 
@@ -37,16 +38,16 @@ export default function HeatmapControls() {
             <label
               key={layer.id}
               className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors
-                ${isActive ? 'bg-orange-900/30 text-orange-300' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-600/40'}`}
+                ${isActive ? 'bg-white/10 text-zinc-50' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-600/40'}`}
             >
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={() => toggleHeatmap(layer.id)}
-                className="accent-orange-500 w-3.5 h-3.5"
+                className="accent-zinc-100 w-3.5 h-3.5"
               />
-              <span className="text-sm flex-1">
-                {layer.icon} {layer.label}
+              <span className="text-sm flex-1 flex items-center gap-2">
+                <MenuIcon id={layer.id} /> {layer.label}
               </span>
             </label>
           );
@@ -69,7 +70,7 @@ export default function HeatmapControls() {
               step="0.1"
               value={heatmapParams.intensity}
               onChange={(e) => setHeatmapParam('intensity', parseFloat(e.target.value))}
-              className="w-full h-1 accent-orange-500"
+              className="w-full h-1 accent-zinc-100"
             />
           </div>
 
@@ -86,7 +87,7 @@ export default function HeatmapControls() {
               step="0.05"
               value={heatmapParams.opacity}
               onChange={(e) => setHeatmapParam('opacity', parseFloat(e.target.value))}
-              className="w-full h-1 accent-orange-500"
+              className="w-full h-1 accent-zinc-100"
             />
           </div>
 
@@ -100,7 +101,7 @@ export default function HeatmapControls() {
                   onClick={() => setHeatmapParam('palette', p.id)}
                   className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors
                     ${heatmapParams.palette === p.id
-                      ? 'border-orange-500/60 text-orange-300 bg-orange-900/30'
+                      ? 'border-zinc-300/60 text-zinc-50 bg-white/10'
                       : 'border-zinc-600/40 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/30'
                     }`}
                 >

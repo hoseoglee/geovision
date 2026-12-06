@@ -74,7 +74,7 @@ export default function DailyBrief() {
 
     (async () => {
       try {
-        const res = await fetch('/api/ai/daily-brief');
+        const res = await fetch(import.meta.env.BASE_URL + 'api/ai/daily-brief');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (!cancelled) setData(json);
@@ -116,12 +116,12 @@ export default function DailyBrief() {
 
       {/* Modal */}
       <div className="relative pointer-events-auto w-[480px] max-h-[80vh] overflow-y-auto
-        font-mono bg-zinc-900/95 backdrop-blur-md border border-emerald-500/40 rounded
-        shadow-2xl shadow-emerald-900/20 animate-slideIn">
+        font-mono bg-zinc-900/95 backdrop-blur-md border border-white/10 rounded-xl
+        shadow-2xl shadow-black/40 animate-slideIn">
 
         {/* Header */}
-        <div className="px-5 py-3 border-b border-emerald-500/30 text-center">
-          <div className="text-emerald-400 text-xs tracking-[0.4em] font-bold">
+        <div className="px-5 py-3 border-b border-white/10 text-center">
+          <div className="text-zinc-50 text-sm font-semibold tracking-wide">
             GEOVISION DAILY BRIEF
           </div>
           <div className="text-zinc-500 text-[10px] mt-0.5">
@@ -184,8 +184,8 @@ export default function DailyBrief() {
           </span>
           <button
             onClick={close}
-            className="text-[10px] text-zinc-500 hover:text-emerald-400 transition-colors
-              px-3 py-1 border border-zinc-700/40 hover:border-emerald-500/40 rounded"
+            className="text-[10px] text-zinc-500 hover:text-zinc-50 transition-colors
+              px-3 py-1 border border-zinc-700/40 hover:border-white/25 rounded-md"
           >
             DISMISS
           </button>

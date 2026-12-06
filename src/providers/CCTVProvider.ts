@@ -368,8 +368,8 @@ const STATIC_CCTVS: CCTVData[] = [
 // ── Windy Webcams API integration ───────────────────────────
 const WINDY_KEY = import.meta.env.VITE_WINDY_KEY || '';
 // Dev: Vite proxy at /api/windy → api.windy.com/webcams/api/v3
-// Prod: Vercel serverless function at /api/windy
-const WINDY_API = '/api/windy/webcams';
+// Prod: max geovision 서버(server/server.mjs) 의 {BASE}api/windy
+const WINDY_API = import.meta.env.BASE_URL + 'api/windy/webcams';
 
 // Cache for Windy webcams by area key
 const windyCache = new Map<string, { data: CCTVData[]; ts: number }>();

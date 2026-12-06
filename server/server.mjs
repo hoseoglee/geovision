@@ -1,0 +1,185 @@
+// GeoVision 서버 (max) — Vercel(정적 호스팅 + api/*.ts 서버리스)을 대체한다.
+// caddy 가 https://<hermes>/geovision/* 를 hermes 로그인(forward_auth) 뒤에서 이리로 넘긴다.
+// 외부 패키지 없이 Node 내장 모듈만 사용.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PORT = Number(process.env.PORT || 8420);
+const BASE = '/geovision';
+const DIST = process.env.DIST_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
+const WINDY_KEY = process.env.VITE_WINDY_KEY || '';
+// LLM 은 hermes 구독 경로(/api/llm/complete)만 사용 — api.anthropic.com 직접 호출 금지(Anima 규칙)
+const LLM_URL = process.env.HERMES_LLM_URL || 'http://host.docker.internal:3001/api/llm/complete';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.ico': 'image/x-icon',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.xml': 'application/xml',
+  '.ktx2': 'image/ktx2', '.txt': 'text/plain; charset=utf-8',
+};
+
+function json(res, status, body, extra = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...extra });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req, limit = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('body too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
+    req.on('error', reject);
+  });
+}
+
+async function llm({ prompt, system, images, timeout = 90 }) {
+  const r = await fetch(LLM_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-source': 'geovision' },
+    body: JSON.stringify({ prompt, system, images, timeout, session_key: 'geovision', fresh_context: true }),
+    signal: AbortSignal.timeout((timeout + 30) * 1000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || `LLM HTTP ${r.status}`);
+  return String(j.text || '').trim();
+}
+
+// ── api/windy/webcams — Windy Webcams 프록시(CORS 회피) ──
+async function windyWebcams(req, res, url) {
+  if (!WINDY_KEY) return json(res, 500, { error: 'VITE_WINDY_KEY not configured' });
+  try {
+    const r = await fetch(`https://api.windy.com/webcams/api/v3/webcams?${url.searchParams}`, { headers: { 'x-windy-api-key': WINDY_KEY } });
+    if (!r.ok) return json(res, r.status, { error: `Windy API: ${r.statusText}` });
+    return json(res, 200, await r.json(), { 'Cache-Control': 'max-age=300' });
+  } catch (e) { return json(res, 500, { error: e.message }); }
+}
+
+// ── api/ai/analyze-cctv — CCTV 정지화면 분석(구독 LLM, 이미지 1장) ──
+const rate = new Map();
+function limited(ip) {
+  const now = Date.now(); const ts = (rate.get(ip) || []).filter((t) => now - t < 60_000);
+  if (ts.length >= 10) return true; ts.push(now); rate.set(ip, ts); return false;
+}
+async function analyzeCctv(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+  let body; try { body = JSON.parse(await readBody(req) || '{}'); } catch { return json(res, 400, { error: 'invalid JSON' }); }
+  const { imageUrl, cameraName = 'Unknown Camera', location = 'Unknown' } = body;
+  if (!imageUrl || typeof imageUrl !== 'string' || !/^https?:\/\//.test(imageUrl)) return json(res, 400, { error: 'imageUrl is required' });
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (limited(ip)) return json(res, 429, { error: 'Rate limit exceeded. Max 10 requests per minute.' });
+  try {
+    const img = await fetch(imageUrl, { signal: AbortSignal.timeout(15000) });
+    if (!img.ok) return json(res, 502, { error: `Failed to fetch image: ${img.status}` });
+    const buf = Buffer.from(await img.arrayBuffer());
+    if (buf.length > 6_000_000) return json(res, 413, { error: 'image too large' });
+    const text = await llm({
+      system: 'You are a CCTV surveillance analyst. Analyze the image concisely.',
+      prompt: `Analyze this CCTV feed from ${cameraName} at ${location}. Answer in English, under 100 words, using exactly these four lines:\n` +
+        `Crowd density: <low|medium|high>\nTraffic: <light|normal|moderate|heavy|congested>\nWeather: <clear|sunny|partly cloudy|cloudy|overcast|rainy|foggy|snowy>\nNotes: <one or two sentences>`,
+      images: [buf.toString('base64')],
+    });
+    const pick = (re) => text.match(re)?.[1]?.toLowerCase() ?? 'unknown';
+    return json(res, 200, {
+      analysis: text || 'No analysis returned.',
+      crowdDensity: pick(/crowd\s*density[:\s*]*(low|medium|high)/i),
+      trafficLevel: pick(/traffic[^:]*[:\s*]*(low|light|normal|moderate|heavy|high|congested)/i),
+      weather: pick(/weather[^:]*[:\s*]*(clear|cloudy|overcast|rainy|foggy|snowy|sunny|partly\s*cloudy)/i),
+      timestamp: Date.now(), simulated: false,
+    });
+  } catch (e) { return json(res, 502, { error: `분석 실패: ${e.message}` }); }
+}
+
+// ── api/ai/daily-brief — USGS 지진(24h) 기반 브리핑 + 구독 LLM 요약(1시간 캐시) ──
+async function usgs(hours, minMag, limit) {
+  const since = new Date(Date.now() - hours * 3600_000).toISOString();
+  const r = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=${minMag}&orderby=magnitude&limit=${limit}&starttime=${since}`, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`USGS ${r.status}`);
+  return (await r.json()).features ?? [];
+}
+function fallbackSummary(c, w, t) {
+  if (c > 0) return `ELEVATED ALERT: ${c} critical seismic event(s) detected. ${t} total M4+ events in 24h. Enhanced monitoring active.`;
+  if (w > 3) return `Moderate seismic activity: ${w} significant events (M5+) and ${t} total M4+ events in 24h. Standard monitoring continues.`;
+  return `Global situation normal. ${t} seismic events (M4+) recorded in 24h. No immediate threats detected.`;
+}
+let briefCache = null;
+async function dailyBrief(req, res) {
+  if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+  if (briefCache && Date.now() - briefCache.timestamp < 3600_000) return json(res, 200, briefCache);
+  let f;
+  try { f = await usgs(24, 4, 50); } catch (e) { return json(res, 502, { error: `USGS 조회 실패: ${e.message}` }); }
+  const mag = (x) => x.properties.mag;
+  const critical = f.filter((x) => mag(x) >= 6), warning = f.filter((x) => mag(x) >= 5 && mag(x) < 6);
+  const sections = [
+    { level: 'critical', items: critical.length ? critical.map((x) => `M${mag(x).toFixed(1)} — ${x.properties.place} (${new Date(x.properties.time).toISOString().slice(0, 16)}Z)${x.properties.tsunami ? ' [TSUNAMI WARNING]' : ''}`) : ['No critical seismic events (M6.0+) in the last 24 hours.'] },
+    { level: 'warning', items: warning.length ? warning.slice(0, 5).map((x) => `M${mag(x).toFixed(1)} — ${x.properties.place}`) : ['No significant seismic events (M5.0-5.9) in the last 24 hours.'] },
+    { level: 'info', items: [`${f.length} seismic events (M4.0+) recorded in last 24h.`] },
+  ];
+  let summary = fallbackSummary(critical.length, warning.length, f.length);
+  if (f.length) {
+    try {
+      summary = await llm({
+        system: 'You are a global intelligence analyst. Write a concise 1-2 sentence summary. Reply with the summary only.',
+        prompt: `Summarize today's global situation based on seismic activity: ${f.slice(0, 10).map((x) => `M${mag(x).toFixed(1)} at ${x.properties.place}`).join('; ')}. Total M4+ events: ${f.length}. Critical (M6+): ${critical.length}. Notable warnings (M5-5.9): ${warning.length}.`,
+        timeout: 60,
+      }) || summary;
+    } catch { /* 요약 실패 시 규칙 기반 문장 유지 */ }
+  }
+  briefCache = { timestamp: Date.now(), sections, summary, simulated: false };
+  return json(res, 200, briefCache);
+}
+
+// ── api/alerts/critical — 최근 N시간 M6+ 지진(호스트 cron 이 텔레그램 발송에 사용) ──
+async function criticalAlerts(req, res, url) {
+  const hours = Math.min(Number(url.searchParams.get('hours') || 2), 48);
+  try {
+    const f = (await usgs(hours, 6, 20)).map((x) => ({
+      id: x.id, mag: x.properties.mag, place: x.properties.place,
+      time: new Date(x.properties.time).toISOString().slice(0, 16) + 'Z', tsunami: !!x.properties.tsunami,
+    }));
+    return json(res, 200, { ok: true, quakes: f });
+  } catch (e) { return json(res, 502, { ok: false, error: e.message }); }
+}
+
+// ── 정적 파일 + SPA 폴백 ──
+function serveStatic(req, res, rel) {
+  const file = path.normalize(path.join(DIST, rel));
+  if (!file.startsWith(DIST)) { res.writeHead(403); return res.end(); }
+  fs.stat(file, (err, st) => {
+    if (!err && st.isFile()) {
+      const ext = path.extname(file).toLowerCase();
+      // 해시가 붙은 빌드 산출물만 길게 캐시, index.html 은 매번 새로
+      const cache = rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : (ext === '.html' ? 'no-cache' : 'public, max-age=3600');
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': cache });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file).pipe(res);
+    }
+    if (path.extname(rel)) { res.writeHead(404); return res.end('not found'); }
+    serveStatic(req, res, '/index.html');
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  let p = url.pathname;
+  if (p === '/healthz') return json(res, 200, { ok: true });
+  if (p === BASE) { res.writeHead(301, { Location: `${BASE}/` }); return res.end(); }
+  if (!p.startsWith(`${BASE}/`)) { res.writeHead(404); return res.end('not found'); }
+  p = p.slice(BASE.length);
+  try {
+    if (p === '/api/windy/webcams') return await windyWebcams(req, res, url);
+    if (p === '/api/ai/analyze-cctv') return await analyzeCctv(req, res);
+    if (p === '/api/ai/daily-brief') return await dailyBrief(req, res);
+    if (p === '/api/alerts/critical') return await criticalAlerts(req, res, url);
+    if (p.startsWith('/api/')) return json(res, 404, { error: 'unknown api' });
+    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed' });
+    return serveStatic(req, res, decodeURIComponent(p));
+  } catch (e) {
+    if (!res.headersSent) json(res, 500, { error: e.message }); else res.end();
+  }
+});
+server.listen(PORT, () => console.log(`[geovision] :${PORT}${BASE}/ dist=${DIST}`));

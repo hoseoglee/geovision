@@ -41,7 +41,7 @@ function CorrelationStatus() {
             className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors
               ${isRunning
                 ? 'border-red-500/40 text-red-400 hover:bg-red-900/30'
-                : 'border-emerald-500/40 text-emerald-400 hover:bg-emerald-900/30'
+                : 'border-white/15 text-zinc-200 hover:bg-white/10'
               }`}
           >
             {isRunning ? 'STOP' : 'START'}
@@ -123,10 +123,10 @@ export default function ControlPanel() {
       >
         {/* 헤더 */}
         <div className="px-4 py-3 border-b border-zinc-700/50 flex-shrink-0">
-          <h2 className="text-emerald-400 font-mono text-sm font-bold tracking-widest uppercase">
+          <h2 className="text-zinc-50 text-[15px] font-semibold tracking-wide">
             GeoVision
           </h2>
-          <p className="text-zinc-500 text-[10px] mt-0.5 font-mono">
+          <p className="text-zinc-500 text-[11px] mt-0.5">
             Intelligence Control System
           </p>
         </div>
@@ -179,7 +179,7 @@ export default function ControlPanel() {
       <button
         onClick={() => setCollapsed((prev) => !prev)}
         className={`self-start mt-3 bg-zinc-900/80 backdrop-blur-md border border-zinc-700/50
-          text-emerald-400 hover:text-emerald-300 hover:bg-zinc-800/80
+          text-zinc-200 hover:text-zinc-50 hover:bg-zinc-800/80
           w-7 h-7 flex items-center justify-center rounded-r
           transition-all duration-200 ${collapsed ? 'ml-0' : ''}`}
         title={collapsed ? '패널 펼치기' : '패널 접기'}
