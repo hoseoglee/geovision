@@ -14,7 +14,7 @@ const SWATCH: Record<string, string> = {
   krwarn: 'border-2 border-[#ff9f0a]',
   krquake: 'border-2 border-[#ff453a]',
   chokepointFlow: 'bg-[#ff9f0a]',
-  outbreaks: 'bg-[#ff6961]',
+  outbreaks: 'border-2 border-[#ff6961]',
   notam: 'border-2 border-[#a1a1aa]',
   food: 'border-2 border-[#c8823c]',
   sanctionedShips: 'border-2 border-[#ff453a]',

@@ -643,7 +643,7 @@ const EXTRA_SPECS: LayerSpec<ExtraFeedItem>[] = [
   extraSpec('conflict', { feed: 'conflict', kind: '분쟁', css: RED, entityType: 'conflict', sourceName: 'ACLED·UCDP', intervalMs: 15 * 60_000, labelFrom: 'critical' }),
   extraSpec('notam', { feed: 'notam', kind: '공역 제한', css: '#a1a1aa', labelCss: '#d4d4d8', entityType: 'airspace', sourceName: 'EASA·FAA', intervalMs: 15 * 60_000, labelFrom: 'warning', ring: true }),
   extraSpec('grid', { feed: 'grid', kind: '전력망 이상', css: '#ffb340', entityType: 'grid', sourceName: 'ENTSO-E·EIA', intervalMs: 10 * 60_000, labelFrom: 'warning' }),
-  extraSpec('outbreaks', { feed: 'outbreaks', kind: '감염병', css: '#ff6961', entityType: 'outbreak', sourceName: 'WHO', intervalMs: 30 * 60_000, labelFrom: 'warning' }),
+  extraSpec('outbreaks', { feed: 'outbreaks', kind: '감염병', css: '#ff6961', entityType: 'outbreak', sourceName: 'WHO', intervalMs: 30 * 60_000, labelFrom: 'warning', ring: true }), // 재난문자(채운 빨간 점)와 구분되게 고리
   extraSpec('food', { feed: 'food', kind: '식량 위기', css: '#c8823c', labelCss: '#e0a96d', entityType: 'food', sourceName: 'FEWS NET', intervalMs: 60 * 60_000, labelFrom: 'warning', ring: true }),
   extraSpec('bgp', { feed: 'bgp', kind: '인터넷 경로', css: '#d4d4d8', entityType: 'bgp', sourceName: 'Cloudflare Radar', intervalMs: 15 * 60_000, labelFrom: 'warning' }),
   extraSpec('tsunami', { feed: 'tsunami', kind: '쓰나미', css: RED, entityType: 'tsunami', sourceName: 'NOAA tsunami.gov', intervalMs: 2 * 60_000, labelFrom: 'info', ring: true }),
