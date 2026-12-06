@@ -11,7 +11,7 @@ const GROUPS: { title: string; layers: { id: string; label: string; hint: string
       { id: 'outages', label: '인터넷 차단 (IODA)', hint: '국가·지역 단위 인터넷 접속 급감' },
       { id: 'gpsjam', label: 'GPS 교란', hint: '항공기 GPS 정확도 저하 지역 — 전날 기준' },
       { id: 'newsSpikes', label: '보도 급증 (GDELT)', hint: '평소보다 보도가 급증한 지역' },
-      { id: 'emergency', label: '비상 신호 (7700·7600·7500)', hint: '비상·통신두절·납치 스쿼크 항공기' },
+      { id: 'emergency', label: '비상 신호 (항공기)', hint: '스쿼크 7700 비상 · 7600 통신 두절 · 7500 납치' },
     ],
   },
   {

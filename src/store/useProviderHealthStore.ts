@@ -76,7 +76,7 @@ interface ProviderHealthState {
   events: ProviderHealthEvent[];
 
   reportSuccess: (key: ProviderKey, count: number, latency: number, simulated?: boolean, info?: { dataUpdatedAt?: number | null; source?: string | null }) => void;
-  reportError: (key: ProviderKey, error: string, info?: { dataUpdatedAt?: number | null; source?: string | null }) => void;
+  reportError: (key: ProviderKey, error: string, info?: { dataUpdatedAt?: number | null; source?: string | null }, stale?: boolean) => void;
   setOffline: (key: ProviderKey) => void;
   toggleDetail: () => void;
 }
@@ -138,10 +138,11 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
       };
     }),
 
-  reportError: (key, error, info) =>
+  reportError: (key, error, info, stale = false) =>
     set((state) => {
       const prev = state.health[key];
-      const newStatus: ProviderStatus = prev.lastSuccess
+      // stale: 받아 오기는 됐지만 원천 데이터가 오래됨 → '실패'가 아니라 '지연'
+      const newStatus: ProviderStatus = stale || prev.lastSuccess
         ? 'degraded' // had data before, now failing
         : 'error';   // never had data
       const events = [...state.events];
@@ -153,7 +154,7 @@ export const useProviderHealthStore = create<ProviderHealthState>((set) => ({
           provider: key,
           oldStatus: prev.status,
           newStatus,
-          message: `${PROVIDER_LABELS[key]} 수집 실패: ${error}`,
+          message: stale ? `${PROVIDER_LABELS[key]} ${error}` : `${PROVIDER_LABELS[key]} 수집 실패: ${error}`,
         });
         if (events.length > 50) events.shift();
       }

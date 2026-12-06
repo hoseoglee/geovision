@@ -73,9 +73,16 @@ export function useProviderHealthMonitor() {
           source: st?.source || meta.source || null,
         };
         const count = dataCounts[key === 'adsb' ? 'mil' : key] ?? dataCounts[key] ?? 0;
+        // 원천 주기의 3배 넘게 갱신이 없으면 '정상'이 아니라 지연으로 표시
+        const interval = st?.intervalSec ?? 0;
+        const stale = interval > 0 && info.dataUpdatedAt && Date.now() - info.dataUpdatedAt > interval * 3000
+          ? `원천 데이터 지연 (${Math.round((Date.now() - info.dataUpdatedAt) / 60000)}분 전)` : null;
         const err = meta.error || (st && !st.ok ? (st.error || '원천 수집 실패') : null);
         if (err) {
           reportError(key, err, info);
+        } else if (stale) {
+          if (useProviderHealthStore.getState().health[key].dataCount !== count) reportSuccess(key, count, meta.latency, false, info);
+          reportError(key, stale, info, true);
         } else if (meta.updatedAt || st || meta.latency || lastUpdated[key]) {
           reportSuccess(key, count, meta.latency, false, info);
         }

@@ -265,7 +265,7 @@ const newsSpec: LayerSpec<NewsSpikeItem> = {
           outlineWidth: 2,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         });
-        addLabel(ctx, p, `${nw.place} ×${ratio.toFixed(1)}`, '#e5c6ff', id, { far: 1.5e7 });
+        addLabel(ctx, p, `${nw.place} 보도 ×${ratio.toFixed(1)}`, '#e5c6ff', id, { far: 1.5e7 });
       } else {
         ctx.points.add({
           position: p, id,
