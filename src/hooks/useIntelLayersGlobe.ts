@@ -68,6 +68,8 @@ interface LayerSpec<T> {
   id: string;
   /** 가까운 라벨을 하나로 묶을 때 쓰는 이름 — "공역 제한 ×6" */
   kind: string;
+  /** 이미 지역별로 묶은 레이어 — 화면에서는 실제로 겹칠 때만 묶는다 */
+  tight?: boolean;
   intervalMs: number;
   fetch: () => Promise<FeedResponse<T>>;
   /** 그린 항목 수를 돌려준다 */
@@ -90,13 +92,17 @@ const tag = (entity: SelectedEntity): IntelId => ({ __intel: entity });
 interface LabelCand {
   p: Cesium.Cartesian3; text: string; css: string; id: IntelId;
   far?: number; offsetY: number; importance: number; seq: number;
+  /** 미리 묶인 항목이면 그 수와 묶기 전 이름("강풍주의보") — 화면에서 다시 묶일 때 합계로 보여 준다 */
+  count: number; base: string;
 }
-interface LabelLayer { kind: string; cands: LabelCand[] }
+interface LabelLayer { kind: string; cands: LabelCand[]; tight: boolean }
 const labelLayers = new Map<Cesium.LabelCollection, LabelLayer>();
 let declutterDirty = true;
 
 /** 사이드바가 이 위치보다 오른쪽 화면만 남긴다 */
-const OCCLUDER_SELECTOR = '[data-map-occluder]';
+const OCCLUDER_SELECTOR = '[data-map-occluder="left"]';
+/** 위쪽 검색창·버튼 — 라벨이 그 밑에 깔리면 읽을 수 없으므로 그 자리는 이미 찬 칸으로 본다 */
+const TOP_OCCLUDER_SELECTOR = '[data-map-occluder="top"]';
 /** 같은 레이어 라벨을 묶는 화면 거리(px) — 가로는 라벨 글자 폭을 감안해 넓게 */
 const CLUSTER_DX = 96;
 const CLUSTER_DY = 24;
@@ -105,16 +111,20 @@ const FAR_HEIGHT_M = 4_000_000;
 const FAR_TOP_N = 8;
 
 function addLabel(ctx: Ctx, p: Cesium.Cartesian3, text: string, css: string, id: IntelId,
-  opts: { far?: number; offsetY?: number; importance?: number } = {}) {
+  opts: { far?: number; offsetY?: number; importance?: number; count?: number; base?: string } = {}) {
   const layer = labelLayers.get(ctx.labels);
   if (!layer) return;
-  layer.cands.push({ p, text, css, id, far: opts.far, offsetY: opts.offsetY ?? -12, importance: opts.importance ?? 0, seq: layer.cands.length });
+  layer.cands.push({
+    p, text, css, id, far: opts.far, offsetY: opts.offsetY ?? -12, importance: opts.importance ?? 0, seq: layer.cands.length,
+    count: opts.count ?? 1, base: opts.base ?? text,
+  });
 }
 
-function registerLabelLayer(labels: Cesium.LabelCollection, kind: string) {
+/** tight: 같은 글자라도 넓게 묶지 않는다 — 미리 지역별로 묶어 둔 링 레이어에서 라벨 하나가 먼 링까지 대표하지 않게 */
+function registerLabelLayer(labels: Cesium.LabelCollection, kind: string, tight = false) {
   // Globe.tsx 의 지평선 가림 처리가 이 컬렉션의 show 를 건드리지 않게 표시
   (labels as unknown as { __declutter: boolean }).__declutter = true;
-  labelLayers.set(labels, { kind, cands: [] });
+  labelLayers.set(labels, { kind, cands: [], tight });
 }
 function finishLabelLayer(labels: Cesium.LabelCollection) {
   const layer = labelLayers.get(labels);
@@ -131,7 +141,7 @@ const LABEL_FONT = '500 12px "Pretendard", "Apple SD Gothic Neo", sans-serif';
 const LABEL_BG = Cesium.Color.BLACK.withAlpha(0.62);
 const LABEL_PAD = new Cesium.Cartesian2(5, 3);
 
-type Cluster = { c: LabelCand; x: number; y: number; n: number; text: string };
+type Cluster = { c: LabelCand; x: number; y: number; n: number; text: string; mixed: boolean; oy: number };
 
 /** 한 레이어 안에서 화면상 가까운 후보를 묶는다 */
 function clusterLayer(scene: Cesium.Scene, layer: LabelLayer,
@@ -146,29 +156,30 @@ function clusterLayer(scene: Cesium.Scene, layer: LabelLayer,
     if (!w || w.x < leftEdge || w.x > width + 40 || w.y < -20 || w.y > height + 40) continue;
     // 같은 글자("공역 제한")는 낱개로 여러 번 보여도 정보가 늘지 않으므로 더 넓게 묶는다
     const near = clusters.find((k) => {
-      const same = k.c.text === c.text;
+      const same = !layer.tight && k.c.text === c.text;
       return Math.abs(k.x - w.x) < (same ? CLUSTER_DX * 2.2 : CLUSTER_DX) && Math.abs(k.y - w.y) < (same ? CLUSTER_DY * 5 : CLUSTER_DY);
     });
-    if (near) { near.n++; continue; }
+    if (near) { near.n += c.count; if (near.c.base !== c.base) near.mixed = true; continue; }
     if (far && clusters.length >= FAR_TOP_N) continue;
-    clusters.push({ c, x: w.x, y: w.y, n: 1, text: c.text });
+    clusters.push({ c, x: w.x, y: w.y, n: c.count, text: c.text, mixed: false, oy: c.offsetY });
   }
-  for (const k of clusters) if (k.n > 1) k.text = `${layer.kind} ×${k.n}`;
+  // 같은 종류끼리만 묶였으면 그 이름을 살린다("강풍주의보 ×4"), 섞였으면 레이어 이름("기상특보 ×6")
+  for (const k of clusters) if (k.n > 1) k.text = `${k.mixed ? layer.kind : k.c.base} ×${k.n}`;
   return clusters;
 }
 
 /** 라벨 상자 대략 크기 — 한글·한자는 12px, 그 밖은 7px 폭 + 배경 여백 */
-function labelBox(k: Cluster) {
+function labelBox(k: Cluster, oy = k.oy) {
   let w = 10;
   for (const ch of k.text) w += ch.charCodeAt(0) > 0x2e80 ? 12 : 7;
-  const bottom = k.y + k.c.offsetY;
+  const bottom = k.y + oy;
   return { l: k.x - w / 2, r: k.x + w / 2, t: bottom - 20, b: bottom };
 }
 
 /** 묶인 결과를 라벨 컬렉션에 반영 — 라벨 객체는 재사용(매번 지우고 만들면 글자 텍스처를 다시 굽는다) */
 function applyClusters(labels: Cesium.LabelCollection, clusters: Cluster[]) {
   for (let i = 0; i < clusters.length; i++) {
-    const { c, text } = clusters[i];
+    const { c, text, oy } = clusters[i];
     let lb = i < labels.length ? labels.get(i) : undefined;
     if (!lb) {
       lb = labels.add({
@@ -189,7 +200,7 @@ function applyClusters(labels: Cesium.LabelCollection, clusters: Cluster[]) {
       lb.fillColor = color(c.css);
       (lb as unknown as { __css?: string }).__css = c.css;
     }
-    if (lb.pixelOffset.y !== c.offsetY) lb.pixelOffset = new Cesium.Cartesian2(0, c.offsetY);
+    if (lb.pixelOffset.y !== oy) lb.pixelOffset = new Cesium.Cartesian2(0, oy);
     lb.id = c.id;
     lb.show = true;
   }
@@ -220,6 +231,7 @@ function installDeclutter(viewer: Cesium.Viewer) {
   let lastCam: Cesium.Cartesian3 | undefined;
   let lastEdge = -1;
   let lastW = 0, lastH = 0;
+  let lastTop = '';
   const run = () => {
     const now = performance.now();
     if (now - lastMs < 150 || labelLayers.size === 0) return;
@@ -229,12 +241,17 @@ function installDeclutter(viewer: Cesium.Viewer) {
     const pRect = panel?.getBoundingClientRect();
     // 접힌 사이드바는 폭 0 — 그대로 0 이 된다
     const edge = pRect && pRect.width > 0 ? Math.max(0, pRect.right - cRect.left) + 12 : 0;
+    // 위쪽 가림 상자(캔버스 좌표, 여백 6px) — 검색 답변이 펼쳐지면 상자가 커진다
+    const tops = [...document.querySelectorAll(TOP_OCCLUDER_SELECTOR)].map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ l: r.left - cRect.left - 6, r: r.right - cRect.left + 6, t: r.top - cRect.top - 6, b: r.bottom - cRect.top + 6 }));
+    const topKey = tops.map((r) => `${r.l | 0},${r.r | 0},${r.t | 0},${r.b | 0}`).join(';');
     const cam = scene.camera.positionWC;
     const moved = !lastCam || !Cesium.Cartesian3.equalsEpsilon(cam, lastCam, 0, 1);
-    if (!moved && !declutterDirty && edge === lastEdge && cRect.width === lastW && cRect.height === lastH) return;
+    if (!moved && !declutterDirty && edge === lastEdge && topKey === lastTop && cRect.width === lastW && cRect.height === lastH) return;
     lastMs = now;
     lastCam = Cesium.Cartesian3.clone(cam, lastCam);
-    lastEdge = edge; lastW = cRect.width; lastH = cRect.height;
+    lastEdge = edge; lastTop = topKey; lastW = cRect.width; lastH = cRect.height;
     declutterDirty = false;
     occluder.cameraPosition = cam;
     const far = scene.camera.positionCartographic.height > FAR_HEIGHT_M;
@@ -244,15 +261,23 @@ function installDeclutter(viewer: Cesium.Viewer) {
     const all = layers.flatMap(([labels, layer], li) =>
       clusterLayer(scene, layer, occluder, edge, cRect.width, cRect.height, far).map((k) => ({ k, labels, li })));
     all.sort((a, b) => Math.floor(b.k.c.importance) - Math.floor(a.k.c.importance) || a.li - b.li);
-    const placed: { l: number; r: number; t: number; b: number }[] = [];
+    const placed: { l: number; r: number; t: number; b: number }[] = [...tops];
     if (selectedAnchor && occluder.isPointVisible(selectedAnchor)) {
       const w = toWindow(scene, selectedAnchor, scratchWin);
       if (w) placed.push({ l: w.x - 130, r: w.x + 130, t: w.y - 60, b: w.y + 18 });
     }
     const kept = new Map<Cesium.LabelCollection, Cluster[]>(layers.map(([labels]) => [labels, []]));
+    const hits = (bx: { l: number; r: number; t: number; b: number }) =>
+      bx.t < 0 || placed.some((q) => bx.l < q.r && bx.r > q.l && bx.t < q.b && bx.b > q.t);
     for (const { k, labels } of all) {
-      const bx = labelBox(k);
-      if (placed.some((q) => bx.l < q.r && bx.r > q.l && bx.t < q.b && bx.b > q.t)) continue;
+      // 위 자리가 막히면(검색창 밑·다른 라벨) 점 아래로 한 번 더 시도 — 그래도 막히면 점만 남긴다
+      let bx = labelBox(k);
+      if (hits(bx)) {
+        const below = -k.c.offsetY + 20;
+        bx = labelBox(k, below);
+        if (hits(bx)) continue;
+        k.oy = below;
+      }
       placed.push(bx);
       kept.get(labels)!.push(k);
     }
@@ -262,10 +287,10 @@ function installDeclutter(viewer: Cesium.Viewer) {
   };
   scene.postRender.addEventListener(run);
   // 사이드바 접기/펼치기는 카메라를 움직이지 않으므로 크기 변화로 다시 배치
-  const panel = document.querySelector(OCCLUDER_SELECTOR);
-  if (panel && typeof ResizeObserver !== 'undefined') {
+  // 검색창 답변이 펼쳐질 때도 같은 이유로 다시 배치
+  if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => { declutterDirty = true; if (!viewer.isDestroyed()) scene.requestRender(); });
-    ro.observe(panel);
+    document.querySelectorAll(`${OCCLUDER_SELECTOR}, ${TOP_OCCLUDER_SELECTOR}`).forEach((el) => ro.observe(el));
   }
 }
 
@@ -513,8 +538,44 @@ interface ExtraStyle {
   /** 라벨을 붙일 최소 단계 — 항목이 많은 레이어는 심각한 것만 */
   labelFrom: 'critical' | 'warning' | 'info';
   ring?: boolean;
-  /** 점 색이 어두워 라벨 글자로 읽기 어려울 때만 따로 */
+  /** 점 색이 어두워 라벨 글자로 읽기 어려울 때, 또는 같은 색 다른 레이어와 라벨을 구분할 때 */
   labelCss?: string;
+  /** 채운 점에 1px 흰 테두리 — 같은 빨강 링(국내 지진)과 모양으로 구분 */
+  whiteOutline?: boolean;
+  /** 같은 이름(label) 항목을 이 거리(km) 안에서 링 하나로 묶는다 — 특보처럼 이웃 구역이 줄줄이 같은 내용일 때 */
+  groupKm?: number;
+  /** 이 거리보다 멀면 라벨 없이 점·링만 — 지정 없으면 단계별 기본값 */
+  labelFar?: number;
+}
+
+const toRad = Math.PI / 180;
+function distKm(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const dLat = (bLat - aLat) * toRad, dLng = (bLng - aLng) * toRad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * toRad) * Math.cos(bLat * toRad) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+type Grouped = ExtraFeedItem & { count: number };
+/** 같은 label 이면서 첫 항목에서 km 안인 것끼리 하나로 — 위치는 평균, 단계는 가장 높은 것 */
+function groupNearby(items: ExtraFeedItem[], km: number): Grouped[] {
+  const groups: { seed: ExtraFeedItem; members: ExtraFeedItem[] }[] = [];
+  for (const it of items) {
+    const g = it.label ? groups.find((x) => x.seed.label === it.label && distKm(x.seed.lat, x.seed.lng, it.lat, it.lng) <= km) : undefined;
+    if (g) g.members.push(it); else groups.push({ seed: it, members: [it] });
+  }
+  return groups.map(({ seed, members }) => {
+    if (members.length === 1) return { ...seed, count: 1 };
+    const areas = members.map((m) => String(m.details?.구역 ?? m.title.replace(/^[^—]*—\s*/, '')));
+    return {
+      ...seed,
+      id: `${seed.id}+${members.length}`,
+      lat: members.reduce((a, m) => a + m.lat, 0) / members.length,
+      lng: members.reduce((a, m) => a + m.lng, 0) / members.length,
+      title: `${seed.label} — ${members.length}개 구역`,
+      summary: areas.join(', '),
+      details: { ...(seed.details ?? {}), 구역: areas.join(', '), '묶인 구역 수': members.length },
+      count: members.length,
+    };
+  });
 }
 const LEVEL_ORDER = { info: 0, warning: 1, critical: 2 } as const;
 const LEVEL_SIZE = { info: 7, warning: 11, critical: 15 } as const;
@@ -524,12 +585,14 @@ function extraSpec(id: string, st: ExtraStyle): LayerSpec<ExtraFeedItem> {
   return {
     id,
     kind: st.kind,
+    tight: !!st.groupKm,
     intervalMs: st.intervalMs,
     fetch: () => fetchExtraFeed(st.feed, Math.min(st.intervalMs, 5 * 60_000) - 5_000),
     render: (items, ctx) => {
       // 덜 중요한 것을 먼저 그려 심각한 점이 위에 오게, 라벨은 심각한 것부터 자리를 차지하게
       const sorted = [...items].sort((a, b) => LEVEL_ORDER[b.level ?? 'info'] - LEVEL_ORDER[a.level ?? 'info']);
-      for (const it of sorted) {
+      const list: Grouped[] = st.groupKm ? groupNearby(sorted, st.groupKm) : sorted.map((it) => ({ ...it, count: 1 }));
+      for (const it of list) {
         const lvl = it.level ?? 'info';
         const entity: SelectedEntity = {
           type: st.entityType,
@@ -548,7 +611,8 @@ function extraSpec(id: string, st: ExtraStyle): LayerSpec<ExtraFeedItem> {
         const p = pos(it.lng, it.lat);
         ctx.points.add(st.ring ? {
           position: p, id: idTag,
-          pixelSize: LEVEL_SIZE[lvl] + 8,
+          // 묶인 링은 조금 크게 — 여러 구역을 대표한다는 표시
+          pixelSize: LEVEL_SIZE[lvl] + 8 + (it.count > 1 ? 4 : 0),
           color: color(st.css, 0.1),
           outlineColor: color(st.css, lvl === 'info' ? 0.6 : 0.95),
           outlineWidth: 2.5,
@@ -557,12 +621,14 @@ function extraSpec(id: string, st: ExtraStyle): LayerSpec<ExtraFeedItem> {
           position: p, id: idTag,
           pixelSize: LEVEL_SIZE[lvl],
           color: color(st.css, lvl === 'info' ? 0.55 : 0.9),
-          outlineColor: lvl === 'critical' ? Cesium.Color.WHITE : color(st.css, 0.4),
-          outlineWidth: lvl === 'critical' ? 2 : 1,
+          outlineColor: st.whiteOutline ? Cesium.Color.WHITE.withAlpha(0.9) : lvl === 'critical' ? Cesium.Color.WHITE : color(st.css, 0.4),
+          outlineWidth: st.whiteOutline ? 1 : lvl === 'critical' ? 2 : 1,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         });
         if (it.label && LEVEL_ORDER[lvl] >= LEVEL_ORDER[st.labelFrom]) {
-          addLabel(ctx, p, it.label, st.labelCss ?? st.css, idTag, { far: LEVEL_FAR[lvl], offsetY: st.ring ? -16 : -12, importance: LEVEL_ORDER[lvl] });
+          addLabel(ctx, p, it.count > 1 ? `${it.label} ×${it.count}` : it.label, st.labelCss ?? st.css, idTag, {
+            far: st.labelFar ?? LEVEL_FAR[lvl], offsetY: st.ring ? -16 : -12, importance: LEVEL_ORDER[lvl], count: it.count, base: it.label,
+          });
         }
       }
       return items.length;
@@ -584,9 +650,11 @@ const EXTRA_SPECS: LayerSpec<ExtraFeedItem>[] = [
   extraSpec('airraid', { feed: 'airraid', kind: '공습경보', css: '#ff375f', entityType: 'airraid', sourceName: 'alerts.in.ua', intervalMs: 60_000, labelFrom: 'warning' }),
   extraSpec('fx', { feed: 'fx', kind: '통화 약세', css: '#e5e5ea', entityType: 'fx', sourceName: 'ECB·ExchangeRate-API', intervalMs: 60 * 60_000, labelFrom: 'warning' }),
   // 한국 — 재난문자(빨강: 생명·안전), 기상특보(주황: 생활 차질), 국내 지진(빨강 링)
-  extraSpec('kralert', { feed: 'kralert', kind: '재난문자', css: RED, entityType: 'kralert', sourceName: '국민재난안전포털', intervalMs: 3 * 60_000, labelFrom: 'warning' }),
-  extraSpec('krwarn', { feed: 'krwarn', kind: '기상특보', css: ORANGE, entityType: 'krwarn', sourceName: '기상청', intervalMs: 10 * 60_000, labelFrom: 'warning', ring: true }),
-  extraSpec('krquake', { feed: 'krquake', kind: '국내 지진', css: RED, entityType: 'krquake', sourceName: '기상청', intervalMs: 5 * 60_000, labelFrom: 'info', ring: true }),
+  // 재난문자=흰 테두리 채운 점 + 빨강 라벨, 국내 지진=빈 링 + 옅은 빨강 라벨 — 같은 빨강이라도 모양·라벨 색으로 갈린다
+  extraSpec('kralert', { feed: 'kralert', kind: '재난문자', css: RED, entityType: 'kralert', sourceName: '국민재난안전포털', intervalMs: 3 * 60_000, labelFrom: 'warning', whiteOutline: true }),
+  // 특보는 이웃 구역이 같은 내용으로 줄줄이 발효돼 링이 겹친다 → 80km 안 같은 특보는 링 하나, 예비특보까지 라벨, 4,000km 밖은 링만
+  extraSpec('krwarn', { feed: 'krwarn', kind: '기상특보', css: ORANGE, entityType: 'krwarn', sourceName: '기상청', intervalMs: 10 * 60_000, labelFrom: 'info', ring: true, groupKm: 80, labelFar: 4e6 }),
+  extraSpec('krquake', { feed: 'krquake', kind: '국내 지진', css: RED, labelCss: '#ff8a80', entityType: 'krquake', sourceName: '기상청', intervalMs: 5 * 60_000, labelFrom: 'info', ring: true }),
   // 제재 목록(OpenSanctions·OFAC) × AIS — 선박 아이콘 위에 빨간 링, IMO 일치·MMSI+이름 일치는 critical, MMSI만 일치는 warning
   extraSpec('sanctionedShips', { feed: 'sanctionships', kind: '제재 선박', css: RED, entityType: 'sanctionedShip', sourceName: 'OpenSanctions·OFAC·AIS', intervalMs: 60_000, labelFrom: 'warning', ring: true }),
 ];
@@ -634,7 +702,7 @@ function useFeedLayer<T>(
       const points = new Cesium.PointPrimitiveCollection();
       const labels = new Cesium.LabelCollection({ scene: v.scene });
       installDeclutter(v);
-      registerLabelLayer(labels, spec.kind);
+      registerLabelLayer(labels, spec.kind, spec.tight);
       const n = spec.render(res.items, { points, labels, updatedAt: res.updatedAt, source: res.source });
       finishLabelLayer(labels);
       v.scene.primitives.add(points);

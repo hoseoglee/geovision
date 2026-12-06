@@ -48,7 +48,7 @@ const GROUPS: { title: string; layers: LayerDef[] }[] = [
   {
     title: '이동체',
     layers: [
-      { id: 'mil', label: '군용기', source: 'adsb.lol', hint: '공개 ADS-B 로 잡히는 군용기, 2분 갱신' },
+      { id: 'mil', label: '군용기', source: 'adsb.fi', hint: '공개 ADS-B 로 잡히는 군용기, 2분 갱신' },
       { id: 'flights', label: '항공기', source: 'OpenSky', hint: '약 20분 주기 — 실시간 아님' },
       { id: 'ships', label: '선박', source: 'AIS', hint: '화면 영역의 AIS 실시간 위치' },
       { id: 'sanctionedShips', label: '제재 선박', source: 'OpenSanctions·OFAC', hint: '미국·EU·영국·유엔 등 제재 목록에 오른 배 중 지금 AIS 로 잡히는 것 — IMO·MMSI 로 대조' },
@@ -106,6 +106,8 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
             // 항공기는 OpenSky 가 막히면 adsb.fi 대체로 바뀐다 — 출처 칸에 그대로 보여 준다
             const fsrc = layer.id === 'flights' ? flightSourceFromStatus(status) : null;
             const source = fsrc ? fsrc.label : layer.source;
+            // 좁은 출처 칸에서 'OpenSanctions·…'처럼 잘리면 아무 출처도 못 읽는다 — 첫 출처만 보이고 전체는 툴팁으로
+            const sourceShort = source?.split('·')[0];
             const showInfo = infoOpen === layer.id;
             return (
               <div key={layer.id}>
@@ -149,7 +151,7 @@ export default function LayerSelector({ dataCounts = {} }: LayerSelectorProps) {
                       className={`shrink-0 max-w-[84px] truncate text-[10px] ${fsrc?.fallback ? 'text-[#ff9f0a]/90' : 'text-zinc-500'}`}
                       title={fsrc?.fallback ? `OpenSky 가 응답하지 않아 ${source} 중 — 주요 공항권과 지금 보는 화면 주변만 표시` : `출처: ${source}`}
                     >
-                      {source}
+                      {sourceShort}
                     </span>
                   )}
                   {isActive && !layer.overlay && (

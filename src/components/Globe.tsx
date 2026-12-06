@@ -628,7 +628,7 @@ export default function Globe() {
                 ...(typeof d.speed === 'number' ? { SPEED: `${d.speed} kn (${Math.round(d.speed * 1.852)} km/h)` } : {}),
                 HEADING: `${d.heading.toFixed(0)}°`,
                 SQUAWK: d.squawk || 'N/A',
-                출처: `adsb.lol · ${getFeedMeta('mil').updatedAt ? new Date(getFeedMeta('mil').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'}`,
+                출처: `adsb.fi · ${getFeedMeta('mil').updatedAt ? new Date(getFeedMeta('mil').updatedAt!).toLocaleTimeString('ko-KR') : '시각 미상'}`,
                 TRAIL: `${trailCount} points`,
                 LAT: d.lat.toFixed(4),
                 LNG: d.lng.toFixed(4),
@@ -2749,7 +2749,7 @@ export default function Globe() {
   const adsbTrailRef = useRef<Map<string, Cesium.Cartesian3[]>>(new Map());
   const adsbTrailEntitiesRef = useRef<Cesium.Entity[]>([]);
 
-  // 군용기 — 'mil' 레이어(신규) 또는 예전 'adsb' 오버레이. 데이터는 서버 feed(api/feeds/mil, adsb.lol)
+  // 군용기 — 'mil' 레이어(신규) 또는 예전 'adsb' 오버레이. 데이터는 서버 feed(api/feeds/mil, adsb.fi 우선)
   const milActive = activeLayers.includes('mil') || activeOverlays.includes('adsb');
   useEffect(() => {
     const viewer = viewerRef.current;

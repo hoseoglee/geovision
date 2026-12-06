@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback, type PointerEvent as RPointerEvent } from 'react';
-import { Satellite, X, RefreshCw, Columns2, SplitSquareHorizontal, MapPin, ChevronDown, ImageOff, CloudOff } from 'lucide-react';
+import { Satellite, X, RefreshCw, Columns2, SplitSquareHorizontal, MapPin, ChevronDown, ImageOff, CloudOff, TriangleAlert } from 'lucide-react';
 import { useSatCompareStore, kmForKind } from '@/store/useSatCompareStore';
 import { API, flyTo } from '@/store/useIntelStore';
 import { Spinner } from './intel/common';
@@ -13,7 +13,19 @@ interface SideInfo {
   coverage: number;
   cloud: number;
   score: number;
+  /** 서버 기준(구름 25% 이하·촬영 범위 90% 이상)을 넘은 날인지 — 없으면 가장 나은 날로 대체된 것 */
+  clear?: boolean;
   path: string;
+}
+
+// 서버 imagery.mjs 의 CLEAR_* 와 같은 값 — 사진 위 경고를 같은 기준으로 단다
+const CLEAR_MAX_CLOUD = 0.25;
+const CLEAR_MIN_COVERAGE = 0.9;
+function shotWarnings(side: SideInfo): string[] {
+  const w: string[] = [];
+  if (side.cloud > CLEAR_MAX_CLOUD) w.push(`맑은 사진 없음 — 구름 ${Math.round(side.cloud * 100)}%`);
+  if (side.coverage < CLEAR_MIN_COVERAGE) w.push(`일부만 촬영됨 — 촬영 범위 ${Math.round(side.coverage * 100)}%`);
+  return w;
 }
 interface CompareResponse {
   ok: boolean;
@@ -36,9 +48,10 @@ function daysAgo(date: string): string {
 }
 
 /** 한 장의 사진 + 상태(불러오는 중/실패) */
-function Shot({ side, alt, className = '' }: { side: SideInfo; alt: string; className?: string }) {
+function Shot({ side, alt, className = '', warnAlign = 'left' }: { side: SideInfo; alt: string; className?: string; warnAlign?: 'left' | 'right' }) {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   useEffect(() => setState('loading'), [side.path]);
+  const warns = shotWarnings(side);
   return (
     <div className={`relative aspect-square bg-zinc-950 overflow-hidden ${className}`}>
       {state === 'loading' && <div className="absolute inset-0 animate-pulse bg-white/[0.04]" aria-hidden="true" />}
@@ -57,6 +70,16 @@ function Shot({ side, alt, className = '' }: { side: SideInfo; alt: string; clas
           className="absolute inset-0 w-full h-full object-cover select-none"
         />
       )}
+      {/* 캡션만으로는 구름 사진을 정상 비교로 오인하기 쉬워 사진 위에 직접 표시 */}
+      {state !== 'error' && warns.length > 0 && (
+        <div className={`absolute bottom-1.5 ${warnAlign === 'right' ? 'right-1.5 items-end' : 'left-1.5 items-start'} flex flex-col gap-0.5 pointer-events-none`}>
+          {warns.map((t) => (
+            <span key={t} className="inline-flex items-center gap-1 px-1.5 py-px rounded bg-black/75 text-[10.5px] text-[#ff9f0a]">
+              <TriangleAlert size={11} aria-hidden="true" />{t}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -69,7 +92,7 @@ function Caption({ label, side }: { label: string; side: SideInfo | null }) {
       <span>({daysAgo(side.date)})</span>
       <br />
       {side.sensor} {side.resM}m ·{' '}
-      <span className={side.cloud > 0.3 ? 'text-[#ff9f0a]' : ''}>구름 약 {Math.round(side.cloud * 100)}%</span>
+      <span className={side.cloud > CLEAR_MAX_CLOUD ? 'text-[#ff9f0a]' : ''}>구름 약 {Math.round(side.cloud * 100)}%</span>
       {side.coverage < 0.95 && ` · 촬영 범위 ${Math.round(side.coverage * 100)}%`}
     </p>
   );
@@ -108,7 +131,7 @@ function SliderCompare({ before, after }: { before: SideInfo; after: SideInfo })
         onPointerCancel={up}
         className="relative rounded-md overflow-hidden cursor-ew-resize touch-none select-none mx-auto max-w-[min(100%,52vh)]"
       >
-        <Shot side={after} alt={`최근 위성사진 ${after.date}`} />
+        <Shot side={after} alt={`최근 위성사진 ${after.date}`} warnAlign="right" />
         <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
           <Shot side={before} alt={`이전 위성사진 ${before.date}`} />
         </div>
