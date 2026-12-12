@@ -37,6 +37,8 @@ export interface CCTVData {
   provider?: string;
   /** HLS(m3u8) 실시간 영상 — 국내 ITS CCTV. 서버 프록시 경유 주소 */
   hlsUrl?: string;
+  /** 실제 브라우저가 원본 페이지에서 영상을 찾아 둔 카메라(서버 야간 점검, 2026-12-13) */
+  sniffOk?: boolean;
   /** 전 세계 라이브 카메라(livecams)의 장면 종류(city_music·beach·harbor·traffic·wildlife …) — '전경/교통/기타' 분류에 쓴다 */
   liveKind?: string;
   heading?: number; // 카메라 방향 (0=North, 90=East, 180=South, 270=West)
@@ -707,7 +709,8 @@ export function youtubeIdOf(url: string | undefined): string | null {
 }
 
 function rebuildSnapshot() {
-  _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams, ...itsCams, ...extraCams];
+  // 같은 Windy 웹캠이 브라우저 지역 조회와 서버 DB 양쪽에서 오면 하나만
+  _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams.filter((c) => !extraIds.has(c.id)), ...itsCams, ...extraCams];
 }
 
 // ── 외부 공개 CCTV DB (2026-12-12) ─────────────────────────
@@ -722,17 +725,19 @@ let extraCams: CCTVData[] = [];
 const extraIds = new Set<string>();
 const extraDone = new Set<string>();
 /** 서버 외부 카메라 DB 한 줄 → 지도·재생기가 쓰는 카메라 정보 (/api/cctv/extra·/api/cctv/catalog 공통) */
-export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; provider?: string; src: string; kind?: string };
+export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; thumbnailUrl?: string; provider?: string; src: string; kind?: string; sniffOk?: boolean };
 export function toExtraCCTV(c: ExtraCamRow): CCTVData {
   const img = c.imageUrl?.startsWith('@sg:') ? `${import.meta.env.BASE_URL}api/cctv/img?sg=${c.imageUrl.slice(4)}` : c.imageUrl;
   return {
     id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
     imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
     ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
+    ...(c.sniffOk ? { sniffOk: true } : {}),
     ...(c.src === 'livecams' ? { liveKind: c.kind || 'other' } : {}),
     // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
     // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
-    ...(c.src === 'livecams'
+    // windy = 서버가 전 세계 Windy 웹캠을 통째로 받아 둔 것(2026-12-13) — 브라우저가 지역별로 50개씩 받던 것과 같은 재생(공식 타임랩스 플레이어)
+    ...(c.src === 'windy' ? { type: 'webcam' as const, source: 'windy' as const, thumbnailUrl: c.thumbnailUrl } : c.src === 'livecams'
       ? { type: c.kind === 'traffic' ? 'traffic' as const : 'city' as const, source: 'youtube' as const }
       : { type: WEBCAM_SRC.has(c.src) ? 'city' as const : 'traffic' as const, source: c.src === 'skyline' ? 'skyline' as const : EARTHCAM_SRC.has(c.src) ? 'earthcam' as const : 'gov' as const }),
   };
