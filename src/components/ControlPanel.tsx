@@ -44,6 +44,7 @@ function CoreLayers() {
   const landmarkOn = cctvOn && landmarkOnly;
   const cctvKinds = useAppStore((s) => s.cctvKinds);
   const toggleCctvKind = useAppStore((s) => s.toggleCctvKind);
+  const onlyCctvKind = useAppStore((s) => s.onlyCctvKind);
   const setNearbyOpenRaw = useAppStore((s) => s.setNearbyCctvOpen);
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
   // 폰에서는 레이어 메뉴가 화면을 덮으므로 닫고 근처 CCTV 창을 띄운다
@@ -129,8 +130,8 @@ function CoreLayers() {
         </button>
       </div>
       {/* CCTV 종류 고르기(2026-12-12) — 명소·방송·교통·웹캠을 따로 켜고 끈다. 근처 목록에도 같이 적용 */}
-      <div className="mt-2.5" role="group" aria-labelledby="cctv-kinds-title">
-        <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">CCTV 종류 <span className="text-zinc-500">· 보고 싶은 것만 켜 두세요</span></p>
+      <div className="mt-1.5" role="group" aria-labelledby="cctv-kinds-title">
+        <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">CCTV 종류 <span className="text-zinc-500">· {cctvOn ? '보고 싶은 것만 켜 두세요' : 'CCTV 가 꺼져 있습니다 — 누르면 그 종류만 켜집니다'}</span></p>
         <div className="grid grid-cols-4 gap-1.5">
           {CCTV_KINDS.map((k) => {
             const on = cctvOn && cctvKinds.includes(k.id);
@@ -141,9 +142,9 @@ function CoreLayers() {
                 aria-pressed={on}
                 title={k.hint}
                 aria-label={`${k.label} CCTV ${on ? '끄기' : '켜기'} — ${k.hint}`}
-                onClick={() => (cctvOn ? toggleCctvKind(k.id) : toggleOverlay('cctv'))}
+                onClick={() => (cctvOn ? toggleCctvKind(k.id) : onlyCctvKind(k.id))}
                 className={`px-1 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-                  ${on ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/70' : 'bg-white/[0.04] text-zinc-400 border-white/15 hover:bg-white/10'}`}
+                  ${on ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : `bg-white/[0.04] border-white/15 hover:bg-white/10 ${cctvOn ? 'text-zinc-300' : 'text-zinc-500'}`}`}
               >
                 <span className="inline-flex items-center gap-1">
                   {on && <Check size={11} aria-hidden="true" />}
