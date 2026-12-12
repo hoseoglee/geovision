@@ -18,6 +18,7 @@ export const SWATCH: Record<string, string> = {
   notam: 'border-2 border-[#a1a1aa]',
   food: 'border-2 border-[#c8823c]',
   sanctionedShips: 'border-2 border-[#ff453a]',
+  newsRadio: 'bg-[#64d2ff]',
 };
 export type LayerDef = { id: string; label: string; source?: string; hint: string; overlay?: string };
 export const GROUPS: { title: string; layers: LayerDef[] }[] = [
@@ -65,6 +66,12 @@ export const GROUPS: { title: string; layers: LayerDef[] }[] = [
       { id: 'sanctionedShips', label: '제재 선박', source: 'OpenSanctions·OFAC', hint: '미국·EU·영국·유엔 등 제재 목록에 오른 배 중 지금 AIS 로 잡히는 것 — IMO·MMSI 로 대조' },
       { id: 'satellites', label: '위성', source: 'SatNOGS', hint: '궤도요소로 현재 위치 계산' },
       { id: 'osint', label: 'OSINT 뉴스', source: 'GDELT·ReliefWeb', hint: '기사 위치' },
+    ],
+  },
+  {
+    title: '라디오',
+    layers: [
+      { id: 'newsRadio', label: '뉴스 라디오', source: 'Radio Browser', hint: '전세계 뉴스·시사 라디오 실시간 방송 — 점을 누르면 바로 들을 수 있고, 카드에서 방송국·나라로 찾을 수 있습니다' },
     ],
   },
 ];
