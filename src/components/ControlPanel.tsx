@@ -22,6 +22,7 @@ import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
+import { NewsRadioMenu } from './NewsRadioPanel';
 import ErrorBoundary from './ErrorBoundary';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
@@ -492,6 +493,8 @@ export default function ControlPanel() {
           </button>
           {/* 2026-12-12: 왼쪽은 메뉴 줄만, 내용은 오른쪽 별도 카드로 */}
           <LayersMenu />
+          {/* 뉴스·라디오(2026-12-13 사용자 요청) — '지도에 표시' 안에 묻혀 있던 뉴스 라디오를 별도 메뉴로, 뉴스 TV 와 함께 */}
+          <ErrorBoundary label="뉴스·라디오"><NewsRadioMenu /></ErrorBoundary>
           <MenuCardItem id="cyber" title="사이버 취약점" line="최근 7일 · 미국 CISA 의 '실제 악용 확인' 목록">
             <CyberKevPanel defaultOpen />
           </MenuCardItem>

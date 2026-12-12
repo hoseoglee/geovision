@@ -16,6 +16,7 @@ import { camStreamRoute } from './camstream.mjs';
 import { startMoreFeeds, MORE_FEEDS, moreRoute } from './feeds-more.mjs';
 import { exposureRoute } from './exposure.mjs';
 import { startRadio, radioRoute } from './radio.mjs';
+import { startNewsTv, newsTvRoute } from './newstv.mjs';
 
 const PORT = Number(process.env.PORT || 8420);
 const BASE = '/geovision';
@@ -378,6 +379,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/cctv/') && await camStreamRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/cctv/') && await extCamsRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/radio/') && await radioRoute(req, res, url, p, json)) return;
+    if (p.startsWith('/api/newstv/') && await newsTvRoute(req, res, url, p, json)) return;
     if (await exposureRoute(req, res, url, p, json, clientIp(req))) return;
     if (p.startsWith('/api/feeds/') || p.startsWith('/api/events/') || p.startsWith('/api/history/') || p === '/api/region' || p === '/api/ask') {
       const r = await apiIntel(req, res, url, p); if (r !== undefined || res.headersSent) return;
@@ -394,4 +396,4 @@ server.listen(PORT, () => console.log(`[geovision] :${PORT}${BASE}/ dist=${DIST}
 // 수집기·인텔 루프 — 업스트림 오류로 프로세스가 죽지 않도록 전역 안전망
 process.on('unhandledRejection', (e) => console.error('[geovision] unhandledRejection', e?.message || e));
 process.on('uncaughtException', (e) => console.error('[geovision] uncaughtException', e?.stack || e));
-if (process.env.FEEDS_DISABLED !== '1') { startFeeds(); startExtraFeeds(); startKrFeeds(); startMoreFeeds(); setIntelLlm(llm); startIntel(); startExtCams(); startRadio(); }
+if (process.env.FEEDS_DISABLED !== '1') { startFeeds(); startExtraFeeds(); startKrFeeds(); startMoreFeeds(); setIntelLlm(llm); startIntel(); startExtCams(); startRadio(); startNewsTv(); }
