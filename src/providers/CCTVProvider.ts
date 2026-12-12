@@ -642,7 +642,9 @@ function rebuildSnapshot() {
 // ── 외부 공개 CCTV DB (2026-12-12) ─────────────────────────
 // 서버(server/extcams.mjs)가 모아 둔 런던·홍콩·싱가포르·핀란드·캘리포니아 교통 카메라 + EarthCam 정지화면.
 // 수천 대라 처음부터 다 받지 않고, 지도가 그 지역에 가까이 갔을 때 보이는 범위만 받는다.
-const EXTRA_PROVIDER: Record<string, string> = { tfl: 'London TfL', sg: 'Singapore LTA', hk: 'Hong Kong TD', fi: 'Finland Digitraffic', caltrans: 'Caltrans', earthcam: 'EarthCam', skyline: 'SkylineWebcams' };
+const EXTRA_PROVIDER: Record<string, string> = { tfl: 'London TfL', sg: 'Singapore LTA', hk: 'Hong Kong TD', fi: 'Finland Digitraffic', caltrans: 'Caltrans', earthcam: 'EarthCam', skyline: 'SkylineWebcams',
+  no: 'Norway Vegvesen', ny511: '511NY', mn511: '511MN', drivebc: 'DriveBC', on511: '511 Ontario', ab511: '511 Alberta',
+  ga511: '511GA', az511: 'AZ511', ct511: 'CTroads', id511: '511 Idaho', pa511: '511PA' };
 const WEBCAM_SRC = new Set(['earthcam', 'skyline']);
 let extraCams: CCTVData[] = [];
 const extraIds = new Set<string>();
