@@ -846,7 +846,30 @@ export function isFavorite(id: string): boolean {
 
 /** 명소 이름(WORLD_LANDMARKS.name) → 그 명소를 비추는 카메라 (2026-12-12 '주요 명소' 카드).
  *  바로 재생되는 것(유튜브·국내 실시간) → Windy → 정지화면 → 공식 페이지 연결 순. 재생 불가로 빠진 것은 제외. */
+const playRank = (c: CCTVData) => (c.hlsUrl || c.embedUrl?.includes('youtube.com/embed/') ? 0 : c.source === 'windy' ? 1 : c.imageUrl || c.videoUrl ? 2 : 3);
 export function camsForLandmark(name: string): CCTVData[] {
-  const rank = (c: CCTVData) => (c.hlsUrl || c.embedUrl?.includes('youtube.com/embed/') ? 0 : c.source === 'windy' ? 1 : c.imageUrl || c.videoUrl ? 2 : 3);
-  return _allCCTVsSnapshot.filter((c) => _landmarkNameOf[c.id] === name).sort((a, b) => rank(a) - rank(b));
+  return _allCCTVsSnapshot.filter((c) => _landmarkNameOf[c.id] === name).sort((a, b) => playRank(a) - playRank(b));
+}
+
+/** 도시 전경 묶음(2026-12-12 '주요 명소에 도시 전경도') — 명소 카메라가 아닌 전경(도시·바다·산 등) 카메라를 나라+도시로 모은다 */
+export type ScenicCity = { cc: string; city: string; lat: number; lng: number; cams: CCTVData[] };
+let _scenicFor: CCTVData[] | null = null;
+let _scenic: ScenicCity[] = [];
+export function scenicCities(): ScenicCity[] {
+  if (_scenicFor === _allCCTVsSnapshot) return _scenic;
+  const m = new Map<string, ScenicCity>();
+  for (const c of _allCCTVsSnapshot) {
+    const city = c.city?.trim();
+    if (!city || !c.country) continue;
+    const k = cctvKindOf(c);
+    // 유튜브 방송은 도시를 비추는 것(type city)만 전경으로 친다
+    if (!(k === 'scenic' || (k === 'broadcast' && c.type === 'city'))) continue;
+    const key = `${c.country}|${city.toLowerCase()}`;
+    const g = m.get(key) ?? { cc: c.country.toUpperCase(), city, lat: c.lat, lng: c.lng, cams: [] };
+    g.cams.push(c);
+    m.set(key, g);
+  }
+  _scenic = [...m.values()].map((g) => ({ ...g, cams: g.cams.sort((a, b) => playRank(a) - playRank(b)) })).sort((a, b) => b.cams.length - a.cams.length);
+  _scenicFor = _allCCTVsSnapshot;
+  return _scenic;
 }

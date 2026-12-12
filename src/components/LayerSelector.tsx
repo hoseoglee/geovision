@@ -9,7 +9,7 @@ import { MenuIcon } from './MenuIcon';
 // 이름에는 무엇인지만, 출처는 오른쪽 작은 회색 글자로 — 괄호 출처가 이름을 잘라 먹지 않게
 // overlay: 레이어가 아니라 기존 오버레이(예: CCTV)를 켜고 끄는 항목 — 국내 CCTV 는 CCTV 오버레이에 합쳐 보여 준다
 // 지도 표식 견본 — 같은 빨강이라도 채운 점(재난문자)과 빈 고리(지진)를 목록에서 짝지을 수 있게
-const SWATCH: Record<string, string> = {
+export const SWATCH: Record<string, string> = {
   kralert: 'bg-[#ff453a] ring-1 ring-white',
   krwarn: 'border-2 border-[#ff9f0a]',
   krquake: 'border-2 border-[#ff453a]',
@@ -19,8 +19,8 @@ const SWATCH: Record<string, string> = {
   food: 'border-2 border-[#c8823c]',
   sanctionedShips: 'border-2 border-[#ff453a]',
 };
-type LayerDef = { id: string; label: string; source?: string; hint: string; overlay?: string };
-const GROUPS: { title: string; layers: LayerDef[] }[] = [
+export type LayerDef = { id: string; label: string; source?: string; hint: string; overlay?: string };
+export const GROUPS: { title: string; layers: LayerDef[] }[] = [
   {
     title: '위기 신호',
     layers: [
@@ -78,7 +78,7 @@ interface LayerSelectorProps {
 }
 
 /** 피드 상태 → 키가 없어 비어 있는 레이어를 "없음"과 구분. full=전부 키 대기(켤 수 없음) */
-function keyHint(st: FeedStatusEntry | undefined): { text: string; info: string; full: boolean } | null {
+export function keyHint(st: FeedStatusEntry | undefined): { text: string; info: string; full: boolean } | null {
   if (!st) return null;
   if (st.status === 'needs_key') return { text: '키 대기', info: KEY_WAIT_MSG, full: true };
   if (st.status === 'partial' && /키 필요/.test(st.message || '')) return { text: '일부 키 대기', info: KEY_PARTIAL_MSG, full: false };

@@ -3,7 +3,7 @@ import { ChevronDown, MapPin, Play, Search } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
-import { camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { camsForLandmark, scenicCities, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -12,30 +12,58 @@ import { MenuCardItem } from './SideCard';
  * '주요 명소' (2026-12-12) — 왼쪽 패널 한 줄 → 누르면 나라별 명소 목록 카드.
  * 명소를 누르면 지도가 그곳으로 가고, 그 명소 카메라 중 바로 재생되는 것을 곧장 띄운다(따로 누를 필요 없음).
  */
-type Lm = (typeof WORLD_LANDMARKS)[number] & { n: number };
+type Lm = { cc: string; country: string; name: string; lat: number; lng: number; n: number; cams?: CCTVData[] };
+const camsOf = (l: Lm) => l.cams ?? camsForLandmark(l.name);
+const regionKo = (() => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }); } catch { return null; } })();
+const CITY_SHOW = 300;
 
 export function LandmarksLauncher() {
   // 카메라 목록(재생 불가로 빠지는 것 포함)이 바뀌면 다시 센다
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const list: Lm[] = useMemo(
-    () => WORLD_LANDMARKS.map((l) => ({ ...l, n: camsForLandmark(l.name).length })).filter((l) => l.n > 0),
+    () => WORLD_LANDMARKS.map(({ cams: _c, ...l }) => ({ ...l, n: camsForLandmark(l.name).length })).filter((l) => l.n > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all],
   );
+  const cities: Lm[] = useMemo(() => {
+    const koOf = new Map(WORLD_LANDMARKS.map((l) => [l.cc, l.country]));
+    return scenicCities().map((c) => ({
+      cc: c.cc, country: koOf.get(c.cc) ?? regionKo?.of(c.cc) ?? c.cc, name: c.city, lat: c.lat, lng: c.lng, n: c.cams.length, cams: c.cams,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all]);
+  const [tab, setTab] = useState<'landmark' | 'city'>(() => (localStorage.getItem('gv.landmarkTab') === 'city' ? 'city' : 'landmark'));
+  const pick = (t: 'landmark' | 'city') => { setTab(t); localStorage.setItem('gv.landmarkTab', t); };
   const countries = new Set(list.map((l) => l.cc)).size;
   return (
     <MenuCardItem
       id="landmarks"
       title="주요 명소"
       badge={<span className="text-amber-200">{list.length}곳</span>}
-      line={<>{countries}개 나라 · 누르면 그곳 CCTV 가 바로 재생됩니다</>}
+      line={<>{countries}개 나라 · 도시 전경 {cities.length.toLocaleString()}곳 · 누르면 바로 재생</>}
     >
-      <LandmarkList list={list} />
+      <div role="tablist" aria-label="명소 또는 도시 전경" className="grid grid-cols-2 gap-1 p-0.5 mb-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+        {([['landmark', `명소 ${list.length}`], ['city', `도시 전경 ${cities.length.toLocaleString()}`]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => pick(id)}
+            className={`py-1 rounded-md text-[12px] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${tab === id ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-100'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'landmark'
+        ? <LandmarkList key="lm" list={list} placeholder="명소·나라 이름으로 찾기 (예: 에펠, 일본)" />
+        : <LandmarkList key="city" list={cities} limit={CITY_SHOW} placeholder="도시·나라 이름으로 찾기 (예: 취리히, 스위스)" />}
     </MenuCardItem>
   );
 }
 
-function LandmarkList({ list }: { list: Lm[] }) {
+function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: string; limit?: number }) {
   const [q, setQ] = useState('');
   // 카드를 다시 열어도 지금 재생 중인 명소가 보이게(기억)
   const [currentName, setCurrentName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
@@ -44,11 +72,13 @@ function LandmarkList({ list }: { list: Lm[] }) {
 
   const groups = useMemo(() => {
     const k = q.trim().toLowerCase();
-    const hit = k ? list.filter((l) => `${l.name} ${l.country}`.toLowerCase().includes(k)) : list;
+    let hit = k ? list.filter((l) => `${l.name} ${l.country} ${l.cc}`.toLowerCase().includes(k)) : list;
+    // 도시 전경은 수천 곳이라 검색 없을 땐 카메라 많은 순으로 앞부분만
+    if (limit && hit.length > limit) hit = hit.slice(0, limit);
     const m = new Map<string, Lm[]>();
     for (const l of hit) m.set(l.country, [...(m.get(l.country) ?? []), l]);
     return [...m.entries()];
-  }, [list, q]);
+  }, [list, q, limit]);
 
   // 카메라가 여러 대인 명소는 펼쳐서 한 대씩 골라 본다(2026-12-12 사용자 요청)
   const [openName, setOpenName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
@@ -64,7 +94,7 @@ function LandmarkList({ list }: { list: Lm[] }) {
     localStorage.setItem('gv.landmarkPlaying', l.name);
   };
   const go = (l: Lm) => {
-    play(l, camsForLandmark(l.name)[0]);
+    play(l, camsOf(l)[0]);
     setOpenName(l.n > 1 ? l.name : null);
     // 폰: 하나뿐이면 지도와 영상이 보이게 서랍을 닫는다(여러 대면 고를 수 있게 둔다)
     if (l.n <= 1 && !window.matchMedia('(min-width: 768px)').matches) setMobilePanelOpen(false);
@@ -79,11 +109,12 @@ function LandmarkList({ list }: { list: Lm[] }) {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="명소·나라 이름으로 찾기 (예: 에펠, 일본)"
+          placeholder={placeholder}
           className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[12.5px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
         />
       </label>
-      {groups.length === 0 && <p className="py-4 text-center text-[12.5px] text-zinc-400">'{q}'에 맞는 명소가 없습니다</p>}
+      {groups.length === 0 && <p className="py-4 text-center text-[12.5px] text-zinc-400">{q ? `'${q}'에 맞는 곳이 없습니다` : '카메라 목록을 불러오는 중입니다'}</p>}
+      {limit && !q && list.length > limit && <p className="mb-2 text-[11px] text-zinc-500">카메라 많은 {limit}곳만 보여 줍니다 · 나머지 {(list.length - limit).toLocaleString()}곳은 위에서 찾으세요</p>}
       {groups.map(([country, items]) => (
         <section key={country} className="mb-2.5" aria-label={country}>
           <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">{country}</h3>
@@ -118,7 +149,7 @@ function LandmarkList({ list }: { list: Lm[] }) {
                 </div>
                 {openName === l.name && (
                   <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={`${l.name} 카메라`}>
-                    {camsForLandmark(l.name).map((c, k) => {
+                    {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
                       return (
                         <li key={c.id}>

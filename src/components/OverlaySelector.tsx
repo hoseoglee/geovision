@@ -5,7 +5,7 @@ import { getCCTVCount } from '@/providers/CCTVProvider';
 // godMode·vehicles(가짜 감지 표시)는 삭제, 군용기는 데이터 레이어 'mil' 로 이동 (2026-12-06)
 // 'conflicts'(분쟁 사건 오버레이)는 손으로 적은 2023~2025년 고정 목록이라 목록에서 뺐다 — 실데이터는 데이터 레이어 '분쟁 사건'(ACLED·UCDP)
 // 아이콘은 MenuIcon(단색 선 아이콘)만 쓴다
-const OVERLAYS: { id: string; label: string; dynamic?: boolean }[] = [
+export const OVERLAYS: { id: string; label: string; dynamic?: boolean }[] = [
   { id: 'satellite', label: '위성사진' },
   { id: 'clouds', label: '구름' },
   { id: 'terrain3d', label: '3D 건물' },
