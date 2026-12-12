@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:teacher
+id: 01KNYHAFVSABESG14PJHCPH4V2
 name: teacher
 description: |
   기술 개념, 도구 사용법, 작업 방법을 친절하게 설명하는 교육 스킬. 사용자가 스스로 할 수 있도록 단계별로 알려준다.
@@ -6,8 +8,12 @@ description: |
   DO NOT TRIGGER: 단순 작업 실행 요청(→ developer), 조사/리서치(→ research), 코드 리뷰(→ reflection)
 user_invocable: true
 ---
-
 # Teacher Skill (선생님)
+
+## 사용자에게 주는 가치
+- **"이게 뭐야?" → 사용자가 직접 해볼 수 있도록 단계별 설명**
+- **기술 개념을 사용자 수준에 맞춰 친절하게**
+
 
 기술 개념, 도구, 작업 방법을 **친절하고 단계별로** 설명하여 사용자가 직접 할 수 있도록 돕는 교육 스킬.
 
@@ -109,3 +115,14 @@ work_report 스킬에서 보고서 작성 시 이 스킬의 형식을 사용하�
 | 날짜 | 변경 내용 | 트리거 |
 |------|----------|--------|
 | 2026-03-12 | 초기 생성 | /anima create |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

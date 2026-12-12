@@ -1,15 +1,22 @@
 ---
+urn: urn:anima:skill:anima:kanban
+id: 01KNYHAFJCQYFPQ8GNCQS34ZPP
 name: kanban
 description: |
   칸반 AI 파이프라인 — Anima 연동형 자동 개발 사이클.
   기획/개발/리뷰/아이디어 4개 역할이 Anima의 교훈·패턴·선호를 소비하고,
   결과를 다시 Anima에 피드백하여 시스템이 함께 성장하는 선순환 구조.
-  트리거: "칸반", "kanban", "파이프라인 실행", "칸반 에이전트"
-  DO NOT TRIGGER: 단순 Trello 카드 조회, 칸반 UI 수정, 프론트엔드 개발
+  트리거: "칸반 파이프라인 실행", "칸반 에이전트 실행", "kanban pipeline"
+  DO NOT TRIGGER: 단순 Trello 카드 조회, 칸반 UI 수정, 프론트엔드 개발, 보드/카드 조회·관리("칸반 상태/현황/정리", "카드 만들어" 등 → kanban_manager). user_invocable: false — Claude Code 로더가 이 필드를 강제하지 않으므로(2026-07-17 감사 확인) 위 DO NOT TRIGGER로 실질적 경계를 강제한다. 정상 경로는 kanban_manager가 사용자 요청을 받아 이 스킬을 내부적으로 트리거.
 user_invocable: false
 ---
-
 # Kanban Skill — Anima 연동형 자동 개발 사이클
+
+## 사용자에게 주는 가치
+- **"기능 만들어줘" → 카드→기획→개발→리뷰→완료 사람 개입 0**
+- **Anima 교훈이 코드에 반영 — 과거 실수를 반복하지 않는 개발**
+- **진행 상황 실시간 추적 (SSE 스트리밍)**
+
 
 ## 개요
 
@@ -175,3 +182,14 @@ execSync(
 - [ ] kanbanJobDone 시 JSONL 로그가 기록되는가
 - [ ] retro.sh가 JSONL을 분석하여 정확한 통계를 출력하는가
 - [ ] context.sh가 insights.md를 프롬프트에 포함하는가
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

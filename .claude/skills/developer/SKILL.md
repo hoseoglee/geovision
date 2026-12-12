@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:developer
+id: 01KNYHAF0S5W7J6RE54TJJR3N9
 name: developer
 description: |
   개발자 스킬 - SDD(스펙 기반 개발) + 테스트 하네스 + Ralph Loop을 통합한 자동화 개발 워크플로우.
@@ -7,11 +9,25 @@ description: |
   DO NOT TRIGGER: 단순 버그 수정, 코드 리뷰, 리팩터링만 요청, 이미 SDD/하네스를 직접 지정한 경우
 user_invocable: true
 ---
-
 # Developer Skill
+
+## 사용자에게 주는 가치
+- **"기능 만들어줘" 한 마디로 스펙→구현→테스트→배포까지 풀오토**
+- **스펙이 먼저, 코드가 나중 — 만들고 나서 "이거 아닌데" 방지**
+- **병렬 분업으로 2-3배 빠른 구현**
+
 
 SDD(스펙 기반 개발), 테스트 하네스(TDD 루프), Ralph Loop(자동 반복)을 통합한 풀 개발 워크플로우.
 **핵심 원칙: 독립적인 작업은 Agent 도구로 최대한 병렬 실행한다.**
+
+## 코드 작성 원칙 = Ponytail (2026-12-05 연결)
+
+**모든 코드 작성·수정 단계(Phase 0.5·2·3·4)는 `ponytail` 스킬(full 레벨) 규칙을 따른다.** 스킬 시작 시 `~/.claude/skills/ponytail/SKILL.md` 를 읽어 적용한다.
+- 요지: 과제를 **완전히** 푸는 가장 작은 변경. 이미 있는 코드·표준 라이브러리·설치된 의존성 우선, 안 시킨 추상화·옵션·"나중을 위한" 코드 금지, 버그는 공유 코드에서 근본 원인 1회 수정.
+- 의도적 지름길은 `shortcut: <한계>, <언제 업그레이드>` 주석으로 남긴다 → `/ponytail-debt` 로 추적.
+- **절대 줄이지 않는 것**: 신뢰 경계 검증, 데이터 유실 방지 에러 처리, 보안, 접근성, 사용자가 요청한 것, 그리고 이 스킬의 스펙·테스트·검증 단계(작게 만든다 ≠ 검증을 건너뛴다).
+- **서브에이전트에도 전파**: Phase 2/3/4 Agent 프롬프트에 "`~/.claude/skills/ponytail/SKILL.md` 규칙(full)을 따를 것" 한 줄을 반드시 포함한다.
+- 사용자가 "ponytail ultra/lite" 를 말하면 해당 레벨, "normal mode" 면 해제.
 
 ## 사용법
 
@@ -79,14 +95,33 @@ SDD(스펙 기반 개발), 테스트 하네스(TDD 루프), Ralph Loop(자동 �
 
 ### Phase 0: LEARN (과거 경험 참조)
 
-**모든 개발 시작 전, 과거 패턴을 읽어 계획에 반영한다.**
+**모든 개발 시작 전, 과거 패턴 + clio 그래프 컨텍스트를 읽어 계획에 반영한다.**
 
 1. `~/.anima/soul/memory/developer_patterns.md`를 읽는다
-2. 현재 프로젝트의 기술 스택과 매칭되는 패턴이 있으면:
+2. **clio 그래프 조회** (자동):
+   - `~/.anima/scripts/clio ask "<task 핵심 키워드>"` — 기존 유사 entity 확인 (중복 개발 방지)
+   - `~/.anima/scripts/clio refs --ns=<project>` — 해당 프로젝트의 기존 entity map
+   - 매칭 entity가 있으면: 기존 확장 vs 신규 개발 **Dedup-First** 판단 근거로 활용
+   - 영향 분석이 필요한 경우: `clio neighbors --depth=2 <target_ulid>` — 수정 시 깨질 수 있는 이웃 목록
+
+3. **clio impact (마이그레이션·도메인 분리·API 라우팅 변경 시 의무, 2026-05-13 Phase 2 MVP)**:
+   - 작업이 **마이그레이션·도메인 분리·API 라우팅 변경·인프라 변경** 이면 시작 전 1회 실행:
+     ```bash
+     ~/.anima/scripts/clio impact <변경 대상 urn> --depth=1
+     # 예: clio impact urn:api:route:GET:/api/clio/intel
+     # 예: clio impact urn:config:caddy_handle:/api/clio/*
+     # 예: clio impact urn:infra:container:clio-intel
+     ```
+   - 결과의 inbound/outbound 노드 list 를 **작업 계획에 반영**. 5+ layer (코드/인프라/UI/모니터링/호출자) enumeration 확인.
+   - DEFINES (코드)·ROUTES (Caddy)·CALLS (UI)·HOSTS (컨테이너)·PROXIES_TO 5 종 relation 중 영향받는 것 모두 작업 계획에 등재.
+   - 누락 layer 0 확인 후에만 BUILD 단계 진입. <!-- 박제: clio_영향_그래프_MVP_계획서.md 7-1 -->
+   - 참고: `clio audit-routes` 는 post-commit hook 으로 자동 실행 (mismatch 발견 시 텔레그램 알림).
+4. 현재 프로젝트의 기술 스택과 매칭되는 패턴이 있으면:
    - **최적 병렬 그룹 구조**를 계획에 반영한다
    - **반복되는 실수/함정**을 사전 경고로 plan에 포함한다
    - **기술 스택별 메모**를 constitution.md와 함께 참조한다
-3. 매칭되는 패턴이 없으면 기본 워크플로우로 진행한다 (첫 사용 시)
+5. 매칭되는 패턴이 없으면 기본 워크플로우로 진행한다 (첫 사용 시)
+6. clio 서버가 내려가 있거나 `clio ask` 실패 시에는 조용히 건너뛴다 (graceful degradation)
 
 ### Phase 0.5: DIAGNOSE (버그/문제 수정 요청 시)
 
@@ -152,6 +187,7 @@ SDD(스펙 기반 개발), 테스트 하네스(TDD 루프), Ralph Loop(자동 �
 
 **Agent 프롬프트 작성 시 필수 포함 사항:**
 - 프로젝트 루트 경로
+- **Ponytail 규칙 준수 지시** — "`~/.claude/skills/ponytail/SKILL.md` 를 읽고 full 레벨로 따를 것"
 - 스펙 파일 경로 (읽어서 참조하도록)
 - 계획 파일 경로 (읽어서 참조하도록)
 - constitution.md 경로 (코딩 컨벤션 참조)
@@ -167,48 +203,7 @@ SDD(스펙 기반 개발), 테스트 하네스(TDD 루프), Ralph Loop(자동 �
 
 ### Phase 3: BUILD (최대 병렬)
 
-구현 계획의 의존성 그래프에 따라 **병렬 그룹별로 Agent를 투입**한다.
-
-```
-예시: 5개 Step, 의존성 그래프 기반 분업
-
-Group 1 (병렬 실행):
-├─ Agent 1: Step 1 (DB 모델 정의)
-└─ Agent 2: Step 4 (독립 유틸리티)
-
-Group 2 (Group 1 완료 후, 병렬 실행):
-├─ Agent 3: Step 2 (API 엔드포인트 — Step 1에 의존)
-└─ Agent 4: Step 3 (서비스 로직 — Step 1에 의존)
-
-Group 3 (Group 2 완료 후):
-└─ 메인: Step 5 (통합 — Step 2,3에 의존)
-```
-
-**Agent 간 충돌 방지 규칙:**
-1. 각 Agent에 **담당 파일 목록을 명시적으로 할당**한다
-2. 공유 파일(예: `__init__.py`, 라우터 등록)은 **마지막 통합 단계에서 메인이 처리**한다
-3. Agent 프롬프트에 다음을 포함한다:
-   ```
-   당신은 다음 파일만 생성/수정합니다:
-   - src/models/user.py (생성)
-   - src/models/__init__.py (수정 — User 임포트 추가만)
-
-   절대 수정하지 마세요:
-   - src/api/ (다른 Agent 담당)
-   - src/services/ (다른 Agent 담당)
-
-   참조만 하세요 (읽기 전용):
-   - specs/features/{feature}.md
-   - specs/plans/{feature}_plan.md
-   - src/core/base.py (기존 코드)
-   ```
-4. 인터페이스 계약: Phase 2에서 생성한 타입/인터페이스 정의를 모든 Agent가 참조한다
-
-**통합 단계 (메인이 직접 수행):**
-- 각 Agent 결과물을 확인한다
-- 공유 파일(라우터 등록, __init__.py export 등)을 업데이트한다
-- 모듈 간 글루 코드를 작성한다
-- import 오류/타입 불일치를 수정한다
+구현 계획의 의존성 그래프에 따라 **병렬 그룹별로 Agent를 투입**한다. 병렬 그룹 예시, Agent 간 충돌 방지 규칙(담당 파일 명시, 공유 파일은 메인이 통합), 통합 단계 절차는 `references/build_deploy_detail.md` 참조.
 
 ### Phase 4: HARNESS (순차 루프)
 
@@ -226,50 +221,7 @@ Group 3 (Group 2 완료 후):
 
 ### Phase 5: DEPLOY (웹 프로젝트, 순차)
 
-웹 프로젝트인 경우에만 실행한다.
-
-1. **컨테이너 빌드 및 실행**
-   - `docker compose up --build -d` 실행
-   - 빌드 실패 시 로그 분석 → 수정 → 재빌드 (최대 5회)
-   - 컨테이너 상태 확인: `docker compose ps` → running
-   - 헬스체크: `docker inspect --format='{{.State.Health.Status}}'` → healthy
-
-2. **HTTP 확인**
-   - `curl` 또는 `WebFetch`로 HTTP 200 확인
-
-3. **Cloudflare Tunnel 연결 (Public URL)**
-   - `cloudflared` 설치 확인. 없으면 설치 안내:
-     - Windows: `winget install cloudflare.cloudflared`
-     - Mac: `brew install cloudflared`
-     - Linux: `curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared`
-   - Quick Tunnel (임시 public URL):
-     ```bash
-     cloudflared tunnel --url http://localhost:{PORT} &
-     ```
-   - 출력에서 `https://xxx.trycloudflare.com` URL을 캡처한다
-   - WebFetch로 public URL 접속 확인 (HTTP 200)
-   - **Named Tunnel** (영구 도메인이 설정된 경우):
-     - `cloudflared tunnel run {tunnel_name}` 사용
-     - 프로젝트 `.env`에 `CLOUDFLARE_TUNNEL_NAME`이 있으면 해당 터널 사용
-
-4. **Telegram 알림 (Jarvis)**
-   - Public URL 확보 후 Telegram Jarvis 봇으로 배포 완료 알림 전송
-   - 필요 환경변수 (`.env` 또는 Anima secrets에서 조회):
-     - `TELEGRAM_BOT_TOKEN`: Jarvis 봇 토큰
-     - `TELEGRAM_CHAT_ID`: 알림 받을 채팅 ID
-   - 알림 전송:
-     ```bash
-     curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-       -d chat_id="${TELEGRAM_CHAT_ID}" \
-       -d parse_mode="Markdown" \
-       -d text="🚀 *배포 완료*
-     프로젝트: ${PROJECT_NAME}
-     URL: ${PUBLIC_URL}
-     상태: ✅ Healthy
-     시간: $(date '+%Y-%m-%d %H:%M')"
-     ```
-   - 전송 성공 여부 확인 (`"ok":true`)
-   - 실패 시 에러 로그 출력하고 계속 진행 (알림 실패가 배포를 막지 않음)
+웹 프로젝트인 경우에만 실행한다. 컨테이너 빌드+헬스체크 → HTTP 확인 → Cloudflare Tunnel 연결 → Telegram(Jarvis) 배포 알림 순으로 진행한다. 구체 명령어/스크립트는 `references/build_deploy_detail.md` 참조.
 
 ### Phase 6: VERIFY (병렬)
 
@@ -300,6 +252,12 @@ Group 3 (Group 2 완료 후):
     - 에러 발견 시 보고
 ```
 
+- **Agent D: `ponytail-review`** — 이번 변경의 diff 를 리뷰(정확성→안전→부하→테스트→속도→군더더기). 지적사항 중 정확성·안전 항목은 Phase 4 로 되돌려 수정, 군더더기 항목은 삭제 후 재테스트.
+
+#### 6-Z. **(조건부) athena-impact-check — 멀티 vessel 영향도 체크 (HARD GATE)** <!-- 2026-05-06 추가 -->
+
+컨테이너/도메인/Caddy 라우트/환경변수 prefix/디자인 토큰/심볼 export 이름 변경 등이 있으면 verifier 호출 전 `bash ~/.anima/scripts/athena-impact-check.sh <옛-prefix> --vessels=all` 1회 실행 필수(HARD GATE). 트리거 목록, exit 코드별 처리는 `references/verify_retro_detail.md` 참조.
+
 검증 결과를 종합하여 사용자에게 보고한다.
 - 모든 검증 PASS → Phase 7로 진행
 - FAIL 항목 → 수정 후 해당 검증만 재실행
@@ -318,37 +276,7 @@ Group 3 (Group 2 완료 후):
 
 ### Phase 8: META-RETROSPECTIVE (워크플로우 자기 개선)
 
-**코드가 아닌 *워크플로우 자체*를 회고하여 `developer_patterns.md`를 업데이트한다.**
-
-work_report 작성 후, 다음 질문에 답하며 패턴 파일을 갱신한다:
-
-1. **프로젝트 유형별 전략**
-   - 이 프로젝트의 기술 스택은? (예: FastAPI + PostgreSQL)
-   - 어떤 병렬 그룹 구조가 효과적이었나?
-   - Scaffold 단계에서 추가로 필요했던 것은?
-   - 평균 하네스 반복 횟수는?
-   - → `## 프로젝트 유형별 최적 전략`에 추가/갱신
-
-2. **반복 실수 감지**
-   - 이번에 예상치 못한 실패가 있었나?
-   - 같은 유형의 실수가 이전에도 있었나? (기존 항목 확인)
-   - 2회 이상 반복이면 → `## 반복되는 실수/함정`에 등록
-
-3. **병렬화 효과 평가**
-   - 어떤 Agent 분업이 잘 작동했나?
-   - 오히려 병렬화가 비효율적이었던 부분은?
-   - → `## 효과적인 병렬화 패턴`에 기록
-
-4. **기술 스택 메모**
-   - 이번에 새로 알게 된 기술적 팁이 있는가?
-   - → `## 기술 스택별 메모`에 추가
-
-5. **워크플로우 변경 필요성**
-   - developer 스킬 자체의 Phase 구조나 규칙을 변경하면 좋겠다는 점이 있나?
-   - → `## 워크플로우 개선 이력` 테이블에 기록
-   - **IMPORTANT**: SKILL.md 자체는 수정하지 않는다. 개선 제안만 기록하고, 사용자 승인 후 별도로 수정한다.
-
-패턴 파일 갱신 후 `~/.anima/sync.sh push`로 동기화한다.
+**코드가 아닌 *워크플로우 자체*를 회고하여 `developer_patterns.md`를 업데이트한다.** work_report 작성 후 프로젝트 유형별 전략, 반복 실수, 병렬화 효과, 기술 스택 메모, 워크플로우 개선 이력을 갱신 후 `~/.anima/sync.sh push`로 동기화한다. 질문별 상세 체크리스트는 `references/verify_retro_detail.md` 참조. **IMPORTANT**: SKILL.md 자체는 수정하지 않는다. 개선 제안만 기록하고, 사용자 승인 후 별도로 수정한다.
 
 ## YouTube 모드 (/developer youtube)
 
@@ -367,28 +295,7 @@ YouTube 영상의 스크립트를 소스로 프로젝트 생성→스펙→개�
 
 ## Ralph Loop 모드 (--mode auto / --ralph)
 
-`auto` 모드에서는 ralph-loop 플러그인을 사용하여 전체 워크플로우를 자동으로 반복 실행한다.
-
-```bash
-/ralph-loop "
-다음 기능을 개발하세요:
-{feature_description}
-
-워크플로우:
-1. specs/features/{feature_name}.md 스펙이 없으면 작성
-2. specs/plans/{feature_name}_plan.md 계획이 없으면 작성 (의존성 그래프 필수)
-3. 의존성 그래프 기반으로 병렬 그룹 판별
-4. 테스트 + 보일러플레이트 + (Docker 설정)을 Agent로 동시 생성
-5. 병렬 그룹별로 Agent 투입하여 모듈 동시 구현
-6. 통합 후 테스트 하네스 루프
-7. 웹 프로젝트면 docker compose up → 헬스체크 → cloudflared tunnel → Telegram Jarvis 알림
-8. 검증(validate + reflection + 웹 검증)을 Agent로 동시 수행
-9. work_report 스킬로 파피루스 완료 보고서 작성 → ~/papyrus/records/에 저장 → git push
-10. 모든 검증 통과하면 <promise>DEVELOPMENT_COMPLETE</promise> 출력
-
-진행 상황은 specs/validations/{feature_name}_validation.md에 기록하세요.
-" --completion-promise "DEVELOPMENT_COMPLETE" --max-iterations 30
-```
+`auto` 모드에서는 ralph-loop 플러그인을 사용하여 전체 워크플로우(스펙→scaffold→병렬 build→하네스→배포→검증→보고)를 `--completion-promise "DEVELOPMENT_COMPLETE" --max-iterations 30`으로 자동 반복 실행한다. 전체 프롬프트 템플릿은 `references/ralph_loop_detail.md` 참조.
 
 **auto 모드 주의사항:**
 - 사용자 입력 없이 자동 진행되므로 스펙이 충분히 명확해야 함
@@ -419,38 +326,7 @@ YouTube 영상의 스크립트를 소스로 프로젝트 생성→스펙→개�
 
 ## 병렬화 요약 (전체 흐름)
 
-```
-Improve: SCAN           [병렬] 코드/테스트/보안/성능/구조 Agent 탐색
-                            │
-         PRIORITIZE     [순차] 심각도 분류 → 사용자 선택
-                            │
-         EXECUTE        [병렬/순차] 선택 항목 → 규모별 Phase 진입
-                            │
-─────── 일반 개발 흐름 ───────
-                            │
-Phase 0: LEARN          [순차] developer_patterns.md 참조
-                            │
-Phase 1: SPEC          [순차] spec → plan (의존성 그래프 포함)
-                            │
-Phase 2: SCAFFOLD       [병렬] ┬─ Agent: 테스트 작성
-                            ├─ Agent: 구조/보일러플레이트
-                            └─ Agent: Docker 설정 (웹)
-                            │
-Phase 3: BUILD          [최대 병렬] 의존성 그래프 기반 그룹별 Agent 투입
-                            │       Group 1 → Group 2 → ... → 통합
-                            │
-Phase 4: HARNESS        [순차 루프] 테스트 실행 → (실패 시 병렬 수정)
-                            │
-Phase 5: DEPLOY         [순차] docker compose → cloudflare tunnel → telegram (웹만)
-                            │
-Phase 6: VERIFY         [병렬] ┬─ Agent: sdd validate
-                            ├─ Agent: reflection
-                            └─ Agent: 웹 검증 (웹만)
-                            │
-Phase 7: REPORT         [순차] work_report
-                            │
-Phase 8: META-RETRO     [순차] developer_patterns.md 갱신
-```
+Improve(SCAN 병렬→PRIORITIZE 순차→EXECUTE 병렬/순차)와 일반 개발 흐름(Phase 0 LEARN 순차 → Phase 1 SPEC 순차 → Phase 2 SCAFFOLD 병렬 → Phase 3 BUILD 최대 병렬 → Phase 4 HARNESS 순차 루프 → Phase 5 DEPLOY 순차 → Phase 6 VERIFY 병렬 → Phase 7 REPORT 순차 → Phase 8 META-RETRO 순차)를 하나의 다이어그램으로 정리한 전체 요약은 `references/workflow_parallel_summary.md` 참조.
 
 ## 스킬 의존성
 
@@ -464,6 +340,32 @@ developer
 └── create_project (youtube 모드에서 프로젝트 생성)
 ```
 
+
+## 코드 품질 가드 (2026-05-05 verifier 지적 6 패턴 반영)
+
+코드 작성 직전 자문. 작은 비용으로 production-grade 결함 회피. 상세는 `lessons.md` `## pre-check | code-write` 섹션 + `## [process] verifier 지적 6 패턴` 항목.
+
+| # | 패턴 | Bad | Good |
+|---|------|-----|------|
+| 1 | Shell injection | `exec(\\`bash ${var}\\`)` | `execFile('bash', [arg1, arg2])` |
+| 2 | DB schema 가정 | 그냥 SQL 작성 | `\\d table` 확인 + 코드 주석 |
+| 3 | ID 자가 구현 | `Math.random()` prefix | `crypto.randomUUID()` |
+| 4 | SDD 비기능 누락 | "기능만 구현" | phase 끝 직전 수용 기준 ✅/❌ 표 작성 |
+| 5 | 캐시 invalidation | TTL 만 | 5W (When/Where/Why/Who/eXpire) + ?fresh 옵션 |
+| 6 | Cross-fs `mv` | `/tmp → /Volumes/` | tmpfile 을 target dir 안에 (`${dir}/.tmp.$$`) |
+
+**적용 시점**:
+- 새 함수/스크립트 작성 시 1초 자문 → 6 패턴 중 매치 있나?
+- phase 끝 직전 self-verify (verifier 스킬 호출 전)
+
+**자동화** (선택):
+```bash
+# 워크스페이스에서 자가 점검
+grep -rE "exec\(['\"]" workspace/ | grep -v node_modules | head -10
+grep -rE "Math\.random\(\)" workspace/ | grep -v node_modules
+grep -rE "mv\s+(/tmp/|\$TMP)" workspace/scripts/ ~/.anima/scripts/
+```
+
 ## 검증 기준
 
 - [ ] SDD 스펙/계획 생성 완료 (의존성 그래프 포함)
@@ -475,6 +377,7 @@ developer
 - [ ] Phase 6에서 검증 작업 Agent 병렬 실행됨
 - [ ] 웹 프로젝트: Docker Compose로 컨테이너 정상 실행
 - [ ] 웹 프로젝트: 브라우저에서 페이지 렌더링 정상
+- [ ] 웹 프로젝트: **데이터 바인딩 완전성** — 모든 KPI/차트/리스트에 실제 API 데이터가 표시됨. 하드코딩 값(`"-"`, `"0"`, `"Loading..."`, `"coming soon"`) 잔존 금지. API 응답 키와 프론트 기대 키 대조 완료
 - [ ] 웹 프로젝트: Cloudflare Tunnel public URL 생성 및 접속 확인
 - [ ] 웹 프로젝트: public URL이 있으면 해당 URL에서 E2E 검증 완료
 - [ ] 웹 프로젝트: Telegram Jarvis로 배포 알림 전송 완료

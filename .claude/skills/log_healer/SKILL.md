@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:log_healer
+id: 01KNYHAFMPP0SZBMWM6RZEM6HW
 name: log_healer
 description: |
   프로젝트 로그를 스캔하여 에러를 감지하고, AI로 원인 분석 및 자동 수정을 수행하는 스킬.
@@ -6,8 +8,11 @@ description: |
   DO NOT TRIGGER: 일반 로깅 설정, 로그 포맷 변경만 요청, 단순 로그 조회
 user_invocable: true
 ---
-
 # Log Healer Skill
+
+## 사용자에게 주는 가치
+- **프로젝트 로그 스캔 → 에러 감지 → AI 원인 분석 → 자동 수정**
+
 
 프로젝트의 `logs/error.log`를 스캔하여 에러를 감지하고, AI 분석 → 자동 수정 → PR 생성까지 수행한다.
 
@@ -42,6 +47,11 @@ tools/log_scanner/
 ## 워크플로우
 
 ```
+0. PRIME (컨텍스트 로드) — A1 clio 통합
+   └─ clio why --code=<error_code>  → 과거 유사 에러/incident 체인 로드
+   └─ clio neighbors <service_ulid> → 영향 받을 이웃 서비스 사전 인지
+   └─ (clio 실패 시 graceful skip)
+
 1. SCAN (스캔)
    └─ scanner.py 실행 → error.log에서 신규 에러 추출
        ├─ CRITICAL → 즉시 Telegram 알림

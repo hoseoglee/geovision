@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:weekly_report
+id: 01KNYHAFFB1PPTT4446VJ691W5
 name: weekly_report
 description: |
   Papyrus에 누적된 작업 보고서(records)를 기반으로 주 단위 요약 보고서를 자동 생성하는 스킬.
@@ -6,8 +8,12 @@ description: |
   DO NOT TRIGGER: 단일 작업 보고서(→ work_report), 일간 보고서, 작업 중 상태 확인
 user_invocable: true
 ---
-
 # 주간 요약 보고서 자동 생성 스킬 (Weekly Report Skill)
+
+## 사용자에게 주는 가치
+- **한 주 작업을 자동 집계 + 프로젝트별 진행 상황 요약**
+- **clio 그래프 변화 포함 — 시스템이 어떻게 자랐는지**
+
 
 사용자가 주간 단위의 개발 성과나 활동 요약을 요청할 때 이 스킬을 실행합니다. 
 AI는 `~/papyrus/records/` 폴더 내의 최근 7일(또는 이번 주) 작업 보고서들을 분석하여 정형화된 주간 요약 문서를 생성합니다.
@@ -125,6 +131,74 @@ total_tokens: {합산_숫자}
 - (이번 주 완료되지 않았거나 각 보고서의 "다음에 하면 좋을 작업"을 기반으로 도출된 다음 주 액션 아이템)
 
 ```
+
+## E22 — Clio 그래프 변화 섹션 (필수)
+
+주간 보고서에 다음 섹션을 자동 포함한다:
+
+```bash
+~/.anima/scripts/clio stats                          # 현재 분포
+~/.anima/scripts/clio centrality --top=10            # 새 hub 식별
+~/.anima/scripts/clio recent --hours=168 | head -30  # 한 주 신규
+```
+
+`## clio 그래프 변화` 섹션에 위 출력을 정리하고, 새로 등장한 high-centrality hub가 있으면 강조한다.
+
+## E23 — 레포 activity 섹션 (필수, 2026-04-21 추가)
+
+GitHub 레포별 커밋 + 프로젝트 touching 분포를 한 주 기준으로 자동 집계한다.
+
+```bash
+# 한 주 커밋 수 (repo별) — 로컬 git 기준
+for d in ~/.anima ~/papyrus ~/workspace/project_hermes; do
+  n=$(cd "$d" && git log --since='7 days ago' --oneline --no-merges 2>/dev/null | wc -l)
+  repo=$(cd "$d" && git remote get-url origin 2>/dev/null | sed -E 's#.*github\.com[/:]##; s#\.git$##')
+  echo "  $repo: $n commits"
+done
+
+# touches 기준 프로젝트별 활동 (Clio) — L3 API 경유 (L1 직접 접근 금지) — vessel-aware
+python3 - <<'PY'
+import json, os, urllib.request, urllib.parse
+from pathlib import Path
+
+def _clio_agent_config():
+    cfg_path = Path.home() / ".anima" / "agent" / "clio-agent-config.env"
+    if not cfg_path.exists(): return None
+    cfg = {}
+    try:
+        for line in cfg_path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line: continue
+            k, v = line.split("=", 1)
+            cfg[k.strip()] = v.strip().strip('"')
+        return cfg if cfg.get("AGENT_TOKEN") else None
+    except Exception: return None
+
+aa = _clio_agent_config()
+if aa:
+    base = aa["ATHENA_URL"].rstrip("/")
+    vessel_q = urllib.parse.quote(aa["VESSEL_NAME"], safe="")
+    url = f"{base}/api/clio-agent/{vessel_q}/clio/activity/touches?since_days=7&limit=10"
+    headers = {"X-Agent-Token": aa["AGENT_TOKEN"]}
+else:
+    url = 'http://localhost:3001/api/clio/activity/touches?since_days=7&limit=10'
+    headers = {}
+try:
+    req = urllib.request.Request(url, headers=headers)
+    data = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    for item in data.get('items', []):
+        print(f"  {item['target']}: {item['count']}")
+except Exception as e:
+    print(f"  (Clio activity API 불가: {e})")
+PY
+```
+
+`## 레포 activity` 섹션:
+- **레포별 커밋 Top**: anima/papyrus/project_zeus 의 한 주 커밋 수 (main 기준)
+- **프로젝트 touching Top 10**: `urn:arch:<name>` 에 닿은 커밋 수 (가장 활발히 작업한 프로젝트)
+- 커밋이 0건인 레포는 "dormant" 로 표시하여 주의 환기
+
+**승격 신호**: 한 프로젝트에 3주 연속 touching Top 3 → `project_manager` 스킬에서 리뷰 대상으로 자동 추천.
 
 ## 검증 기준
 

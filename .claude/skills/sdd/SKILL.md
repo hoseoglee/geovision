@@ -1,10 +1,15 @@
 ---
+urn: urn:anima:skill:anima:sdd
+id: 01KNYHAFNE69GEKG8V9C6FV6TF
 name: sdd
-description: "Spec-Driven Development (SDD) - 명세/스펙 기반 개발 워크플로우. 'sdd로 해줘', 'sdd로 개발해줘', '스펙 먼저 작성해줘', '명세 기반으로 개발', 'spec driven', '스펙드리븐' 등의 요청 시 트리거. 코드 작성 전 스펙을 먼저 작성하고, 스펙을 단일 진실 원천(SSOT)으로 삼아 계획, 구현, 검증을 수행한다."
+description: "Spec-Driven Development (SDD) - 명세/스펙 기반 개발 워크플로우. 'sdd로 해줘', 'sdd로 개발해줘', '스펙 먼저 작성해줘', '명세 기반으로 개발', 'spec driven', '스펙드리븐' 등의 요청 시 트리거. 코드 작성 전 스펙을 먼저 작성하고, 스펙을 단일 진실 원천(SSOT)으로 삼아 계획, 구현, 검증을 수행한다. DO NOT TRIGGER: 스펙 없이 빠르게 코드만 작성/수정하는 일반 개발 요청(→ developer), 이미 있는 코드의 테스트 실행/반복 개선만 필요한 경우(→ test_harness), 요구사항이 아직 불명확해 아이디어 발산이 먼저 필요한 경우(→ brainstorm), 단순 버그 수정이나 코드 리뷰만 요청하는 경우"
 user_invocable: true
 ---
-
 # SDD (Spec-Driven Development) Skill
+
+## 사용자에게 주는 가치
+- **코드 전에 스펙 먼저 — 스펙=SSOT로 계획→구현→검증**
+
 
 스펙 기반 개발 워크플로우를 실행한다. `/sdd` 뒤에 서브커맨드를 붙여 사용한다.
 
@@ -276,3 +281,14 @@ date: yyyy-mm-dd
 |------|----------|--------|
 | 2026-03-07 | 초기 생성 | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

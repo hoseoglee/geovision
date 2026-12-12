@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:test_harness
+id: 01KNYHAFQQ7QAZSKXY9SHAGJNN
 name: test_harness
 description: |
   테스트 하네스 - 테스트를 실행하고 결과를 기반으로 코드를 반복 개선하는 TDD 자동화 루프.
@@ -6,8 +8,12 @@ description: |
   DO NOT TRIGGER: 단순 테스트 실행, 테스트 작성만 요청, 코드 리뷰
 user_invocable: true
 ---
-
 # Test Harness Skill
+
+## 사용자에게 주는 가치
+- **테스트 실행 → 실패 → 코드 수정 → 재실행 TDD 자동 루프**
+- **테스트 통과할 때까지 자동 반복**
+
 
 테스트를 실행하고, 실패하면 코드를 수정하고, 다시 테스트하는 Red-Green-Refactor 루프를 자동으로 수행한다.
 
@@ -90,3 +96,14 @@ user_invocable: true
 - [ ] 실패 테스트 분석 및 코드 수정
 - [ ] 모든 테스트 통과 또는 max-iterations 도달
 - [ ] 수정 내역 요약 보고
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

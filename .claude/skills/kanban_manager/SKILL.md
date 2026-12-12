@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:kanban_manager
+id: 01KNYHAFD2WJG54HDXK8GHFKQP
 name: kanban_manager
 description: |
   칸반 보드 관리 + 작업 요청 자동 디스패칭 스킬.
@@ -8,8 +10,12 @@ description: |
   DO NOT TRIGGER: 칸반 파이프라인 자동 실행(→ kanban), 칸반 UI 수정(→ developer), 프론트엔드 개발
 user_invocable: true
 ---
-
 # Kanban Manager — Trello 보드 관리 + 자동 디스패칭
+
+## 사용자에게 주는 가치
+- **"기능 추가해줘" → 자동으로 카드 생성 + 개발 디스패칭**
+- **보드 현황 한눈에 + 카드 이동/정리**
+
 
 ## 개요
 
@@ -37,15 +43,17 @@ user_invocable: true
 
 사용자 요청에서 아래 키워드를 감지하여 프로젝트를 판별한다:
 
-| 키워드 | 프로젝트 | 라벨 ID |
-|--------|----------|---------|
-| geovision, geo, 지오, 위성, 지구본, CCTV, 선박 | geovision | 69b9425861eaba200cb2e815 |
-| hermes, 에르메스, 대시보드, 터미널, 칸반UI | hermes | 69bfd449b2bedc651ef04352 |
-| argos, 아르고스, 감시, 모니터링, probe | argos | 69bf48fe6bbfae7855253e3e |
-| pilot, 파일럿, 업무대행, 스크린에이전트 | pilot | 69d27a86ea410a09f67b4916 |
-| n8n, 워크플로우, 자동화 | n8n | 69bfdb990802ca9e0caa5098 |
-| game, 게임, ai-test-game | ai-test-game | 69ca23570449ff8b4c5c750f |
-| anima, 애니마, 스킬, 동기화 | anima-worker | 69b94255864d47f11441eabd |
+| 키워드 | 프로젝트 |
+|--------|----------|
+| geovision, geo, 지오, 위성, 지구본, CCTV, 선박 | geovision |
+| hermes, 에르메스, 대시보드, 터미널, 칸반UI | hermes |
+| argos, 아르고스, 감시, 모니터링, probe | argos |
+| pilot, 파일럿, 업무대행, 스크린에이전트 | pilot |
+| n8n, 워크플로우, 자동화 | n8n |
+| game, 게임, ai-test-game | ai-test-game |
+| anima, 애니마, 스킬, 동기화 | anima-worker |
+
+프로젝트별 라벨 ID는 아래 "라벨 매핑 (주요 프로젝트)" 섹션 참조.
 
 감지 실패 시 사용자에게 프로젝트를 물어본다.
 
@@ -122,6 +130,22 @@ curl -s -X POST "https://api.trello.com/1/cards" \
   -d "idLabels=${LABEL_ID}"
 ```
 
+**F29 — 카드 ↔ clio entity 자동 등록**:
+카드 생성 직후 clio에 task entity로 등록하여, 작업 보고서/PR/커밋이 모두 같은 entity 트리에 매달리게 한다:
+```bash
+# 카드 생성 응답에서 ID 추출 후
+CARD_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+TRACE_ID="GEO-040"  # 위에서 생성한 trace
+~/.anima/scripts/clio new \
+  --kind=task \
+  --namespace="kanban" \
+  --slug="${TRACE_ID,,}" \
+  --title="${TITLE}" \
+  --properties="{\"trello_card_id\":\"${CARD_ID}\",\"trace_id\":\"${TRACE_ID}\",\"project\":\"${PROJECT}\"}" \
+  2>/dev/null || true
+```
+이후 동일 trace_id의 작업 보고서/PR/커밋이 생성되면 work_report 스킬이 `clio link` 또는 `clio depends`로 task entity와 연결한다.
+
 ### 3. 카드 이동
 사용자가 "카드 이동", "개발로 옮겨" 요청 시:
 
@@ -149,11 +173,27 @@ curl -s "https://api.trello.com/1/boards/${BOARD_ID}/cards?key=${KEY}&token=${TO
 - 휴지통 카드 → 삭제
 
 ### 6. 고아 카드 감지
-개발 칼럼에 있지만 에이전트가 붙지 않은 카드 감지:
+개발 칼럼에 있지만 24시간 이상 활동(코멘트/이동 없음)이 없는 카드 = 에이전트가 붙지 않았거나 멈춘 카드로 간주한다.
 
 ```bash
-# 개발 칼럼 카드 중 최근 24시간 내 액티비티 없는 것
+DEV_LIST_ID=69b9425368883a48a9bbfb4a
+curl -s "https://api.trello.com/1/lists/${DEV_LIST_ID}/cards?key=${KEY}&token=${TOKEN}&fields=name,dateLastActivity" \
+  | python3 -c "
+import sys, json
+from datetime import datetime, timezone, timedelta
+cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+cards = json.load(sys.stdin)
+for c in cards:
+    ts = datetime.fromisoformat(c['dateLastActivity'].replace('Z', '+00:00'))
+    if ts < cutoff:
+        print(c['id'], c['name'])
+"
 ```
+
+감지되면 다음을 수행한다:
+1. 사용자에게 고아 카드 목록(제목 + 마지막 활동 시각)을 보고한다.
+2. 카드를 "펜딩" 칼럼(`69babfd2c415a34d67f77696`)으로 이동한다 (되돌릴 수 있는 작업이므로 확인 없이 진행).
+3. 이동한 카드에 "24시간+ 활동 없음 감지 → 펜딩 이동" 코멘트를 남긴다.
 
 ## 라벨 매핑 (주요 프로젝트)
 
@@ -170,7 +210,7 @@ curl -s "https://api.trello.com/1/boards/${BOARD_ID}/cards?key=${KEY}&token=${TO
 ## Trace ID 규칙
 
 - 프로젝트별 접두사: `GEO-`, `HERMES-`, `ARGOS-`, `AITE-`, `N8N-`, `PILOT-`
-- 번호는 해당 프로젝트의 기존 최대 번호 + 1
+- 번호 생성 로직은 위 "Trace ID 자동 생성" 섹션 참조 (기존 최대 번호 + 1)
 - 예: geovision의 마지막이 GEO-038이면 다음은 GEO-039
 
 ## 검증 기준

@@ -45,7 +45,8 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
 
     try {
       // 정지 이미지(썸네일)가 있는 카메라만 분석한다. 없으면 분석하지 않는다 — 예전엔 가짜 분석문을 만들어 보여줬다(2026-12-06 제거)
-      const imageUrl = cctv.thumbnailUrl;
+      // 공공 교통 카메라·EarthCam·Skyline 은 imageUrl 이 정지화면이다(싱가포르처럼 서버 내부 주소면 제외)
+      const imageUrl = cctv.thumbnailUrl || (cctv.imageUrl?.startsWith('http') ? cctv.imageUrl : undefined);
       if (!imageUrl) {
         setError('이 카메라는 정지 이미지를 얻을 수 없어 AI 분석을 할 수 없습니다.');
         return;

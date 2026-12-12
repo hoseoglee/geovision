@@ -1,91 +1,29 @@
 ---
+urn: urn:anima:skill:anima:기획자
+id: 01KNYHAFTAXHA9GHWQ7NCTXP6R
 name: 기획자
 description: |
-  프로젝트 기획 스킬 — 아키텍처와 요구사항을 분석하고, 구현이 필요한 기능을 기획하는 스킬.
-  칸반 파이프라인의 기획 역할 + 독립 사용 가능.
-  Anima의 교훈/패턴/선호를 소비하고, 결과를 아키텍처 문서에 피드백한다.
-  트리거: "기획해줘", "기획자", "기획 모드", "기능 기획", "요구사항 분석", "planner"
-  DO NOT TRIGGER: 이미 기획된 기능의 구현 요청(→ developer), 아이디어 브레인스토밍(→ brainstorm), 단순 질문
-user_invocable: true
+  ⚠️ planner 스킬로 통합됨. "기획해줘", "기획자" 등은 이제 planner가 처리합니다.
+  칸반 파이프라인의 기획 역할도 kanban/context.sh가 planner를 직접 로드합니다.
+  이 스킬은 planner로 자동 리다이렉트됩니다.
+  DO NOT TRIGGER: 항상 planner를 대신 호출하세요.
+user_invocable: false
 ---
+# ⚠️ 기획자 → planner 통합 완료
 
-# 기획자 스킬 (Planner)
+이 스킬은 **planner**로 통합되었습니다 (2026-07-17, 스킬 트리거 3중복 정리).
 
-프로젝트의 아키텍처·요구사항·현재 상태를 분석하여 구현이 필요한 기능을 기획하는 스킬.
+"기획해줘", "기획자", "기획 모드", "기능 기획", "요구사항 분석" 등의 트리거는 이제 **planner** 스킬이 처리합니다.
 
-## 사용법
+칸반 파이프라인(`kanban/context.sh`)의 "기획" 역할도 이제 `soul/skills/planner/SKILL.md`를 직접 로드합니다 — 더 이상 이 파일을 참조하지 않습니다.
 
-```
-/기획자 <프로젝트명>                    # 해당 프로젝트의 기획 카드 생성
-/기획자 <프로젝트명> --focus "영역"      # 특정 영역에 집중하여 기획
-/기획자 <프로젝트명> --request "요청사항" # 사용자 요청 기반 상세 기획
-```
+## Clio 컨텍스트 활용 (L4 원칙)
 
-## 핵심 원칙
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
 
-1. **프로젝트 취지 우선**: 스펙 문서와 아키텍처 문서의 `[!goal] 궁극적 목표`를 반드시 먼저 읽고, 모든 기획이 이 취지에 부합하는지 확인
-2. **Dedup-First**: 새 기능 기획 전 반드시 기존 기능과 중복 여부를 검토. 기존 기능 확장이 나은지, 새로 만드는 것이 나은지 판단
-3. **과거 교훈 반영**: `~/.anima/soul/memory/lessons.md`에서 `process`, `understanding` 카테고리의 교훈을 확인하고 같은 실수 방지
-4. **개발 패턴 활용**: `~/.anima/soul/memory/developer_patterns.md`에서 효과적이었던 전략을 기획에 반영
-5. **최근 작업 흐름 반영**: `~/papyrus/records/` 최근 보고서를 참고하여 현재 프로젝트 방향성과 일관된 기획
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
 
-## 실행 절차
-
-### 1단계: 컨텍스트 수집
-- `~/papyrus/projects/{프로젝트}/아키텍처.md` 읽기 (개요, 기술스택, 요구사항)
-- `~/papyrus/projects/{프로젝트}/스펙.md` 읽기 (프로젝트 취지·목표)
-- `~/papyrus/projects/{프로젝트}/_knowledge.md` 읽기 (프로젝트 지식)
-- `~/.anima/soul/memory/lessons.md` — process, understanding, effective 교훈 확인
-- `~/.anima/soul/memory/developer_patterns.md` — 개발 패턴/함정 확인
-- 최근 보고서 3개의 작업 결과 섹션 참조
-
-### 2단계: 분석 및 기획
-- 기존 요구사항과 중복되지 않는 새로운 기능 식별
-- 기존 기능 확장 vs 신규 기능 판단 (Dedup-First)
-- 각 기획 항목에 대해:
-  - **목적**: 왜 필요한지
-  - **기대효과**: 어떤 가치를 주는지
-  - **범위**: 포함/제외 사항
-  - **수용 기준**: 완료 조건
-
-### 3단계: 결과 출력
-- 최대 5개 기획 카드 생성
-- 각 카드는 구체적이고 실행 가능한 수준
-
-### 4단계: 피드백
-- 아키텍처.md 요구사항 섹션에 기획 카드 추가
-- 교훈에서 적용한 항목에 `적용 확인` 표시
-
-## 출력 형식
-
-### 독립 사용 시
-마크다운으로 기획 결과를 직접 표시하고 사용자와 논의.
-
-### 칸반 파이프라인 사용 시
-반드시 아래 JSON 형식으로만 출력:
-```json
-{"cards": [{"title": "카드 제목", "desc": "마크다운 설명"}, ...]}
-```
-최대 5개.
-
-desc 템플릿:
-```markdown
-## 목적
-이 기능이 왜 필요한지, 어떤 문제를 해결하는지
-
-## 기대효과
-구현 시 사용자/시스템에 어떤 가치를 주는지
-
-## 범위
-무엇을 포함하고, 무엇은 포함하지 않는지
-
-## 수용 기준
-완료로 판단할 수 있는 구체적 조건
-```
-
-## 검증 기준
-- [ ] 프로젝트 아키텍처와 스펙을 먼저 읽었는가
-- [ ] 기존 요구사항/기능과 중복 여부를 확인했는가
-- [ ] 과거 교훈(process, understanding)을 참조했는가
-- [ ] 각 기획 카드에 목적/기대효과/범위/수용기준이 모두 포함되었는가
-- [ ] 궁극적 목표에 부합하는 기획인가
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

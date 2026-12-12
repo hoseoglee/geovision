@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, History, Video, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History, LocateFixed, ShieldCheck, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -15,6 +15,7 @@ import Legend from './Legend';
 import OverlaySelector from './OverlaySelector';
 import { GeofenceControls } from './GeofencePanel';
 import CCTVFilter from './CCTVFilter';
+import { CCTV_KINDS } from '@/providers/CCTVProvider';
 import { MeasurementControls } from './MeasurementPanel';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import TopEventsPanel from './intel/TopEventsPanel';
@@ -38,6 +39,18 @@ function CoreLayers() {
   const toggle = useAppStore((s) => s.toggleLayer);
   const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
   const toggleOverlay = useAppStore((s) => s.toggleOverlay);
+  const landmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
+  const setLandmarkOnly = useAppStore((s) => s.setCctvLandmarkOnly);
+  const landmarkOn = cctvOn && landmarkOnly;
+  const cctvKinds = useAppStore((s) => s.cctvKinds);
+  const toggleCctvKind = useAppStore((s) => s.toggleCctvKind);
+  const onlyCctvKind = useAppStore((s) => s.onlyCctvKind);
+  const setNearbyOpenRaw = useAppStore((s) => s.setNearbyCctvOpen);
+  const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
+  // 폰에서는 레이어 메뉴가 화면을 덮으므로 닫고 근처 CCTV 창을 띄운다
+  const setNearbyOpen = (v: boolean) => { setMobilePanelOpen(false); setNearbyOpenRaw(v); };
+  const setExposureOpenRaw = useAppStore((s) => s.setExposureOpen);
+  const openExposure = () => { setMobilePanelOpen(false); setExposureOpenRaw(true); };
   return (
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
@@ -67,7 +80,7 @@ function CoreLayers() {
           type="button"
           aria-pressed={cctvOn}
           onClick={() => toggleOverlay('cctv')}
-          className={`col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+          className={`col-span-2 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
             ${cctvOn ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'bg-white/[0.04] text-zinc-300 border-white/15 hover:bg-white/10'}`}
         >
           <span className="inline-flex items-center gap-1">
@@ -75,6 +88,72 @@ function CoreLayers() {
             CCTV 실시간 영상
           </span>
         </button>
+        {/* 랜드마크를 비추는 CCTV 만(2026-12-12) — 지도에서는 금색 별·★ 이름으로 구분된다 */}
+        <button
+          type="button"
+          aria-pressed={landmarkOn}
+          onClick={() => setLandmarkOnly(!landmarkOn)}
+          title="랜드마크를 비추는 CCTV 만 보기"
+          className={`px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+            ${landmarkOn ? 'bg-amber-300 text-zinc-900 border-amber-300' : 'bg-white/[0.04] text-amber-200 border-amber-300/40 hover:bg-white/10'}`}
+        >
+          <span className="inline-flex items-center gap-1">
+            {landmarkOn ? <Check size={11} aria-hidden="true" /> : <Star size={12} aria-hidden="true" />}
+            랜드마크만
+          </span>
+        </button>
+        {/* 내 근처 CCTV(2026-12-12) — 위치를 찾아 가까운 카메라 목록 + 가장 가까운 영상 열기 */}
+        <button
+          type="button"
+          onClick={() => setNearbyOpen(true)}
+          title="내 위치에서 가까운 CCTV 찾기"
+          className="col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+            bg-white/[0.04] text-sky-200 border-sky-300/40 hover:bg-white/10"
+        >
+          <span className="inline-flex items-center gap-1">
+            <LocateFixed size={12} aria-hidden="true" />
+            내 근처 CCTV 찾기
+          </span>
+        </button>
+        {/* 노출된 내 카메라 점검(2026-12-12) — 집 카메라가 Insecam 같은 곳에 보일 수 있는지 확인 */}
+        <button
+          type="button"
+          onClick={openExposure}
+          title="집 카메라가 인터넷에서 보이는지 점검"
+          className="col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+            bg-white/[0.04] text-zinc-200 border-white/20 hover:bg-white/10"
+        >
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck size={12} aria-hidden="true" />
+            내 카메라 노출 점검 ›
+          </span>
+        </button>
+      </div>
+      {/* CCTV 종류 고르기(2026-12-12) — 명소·방송·교통·웹캠을 따로 켜고 끈다. 근처 목록에도 같이 적용 */}
+      <div className="mt-1.5" role="group" aria-labelledby="cctv-kinds-title">
+        <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">CCTV 종류 <span className="text-zinc-500">· {cctvOn ? '보고 싶은 것만 켜 두세요' : 'CCTV 가 꺼져 있습니다 — 누르면 그 종류만 켜집니다'}</span></p>
+        <div className="grid grid-cols-4 gap-1.5">
+          {CCTV_KINDS.map((k) => {
+            const on = cctvOn && cctvKinds.includes(k.id);
+            return (
+              <button
+                key={k.id}
+                type="button"
+                aria-pressed={on}
+                title={k.hint}
+                aria-label={`${k.label} CCTV ${on ? '끄기' : '켜기'} — ${k.hint}`}
+                onClick={() => (cctvOn ? toggleCctvKind(k.id) : onlyCctvKind(k.id))}
+                className={`px-1 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                  ${on ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : `bg-white/[0.04] border-white/15 hover:bg-white/10 ${cctvOn ? 'text-zinc-300' : 'text-zinc-500'}`}`}
+              >
+                <span className="inline-flex items-center gap-1">
+                  {on && <Check size={11} aria-hidden="true" />}
+                  {k.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

@@ -25,7 +25,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCES = [REPO / "src/data/publicCCTVs.ts", REPO / "src/providers/CCTVProvider.ts"]
+SOURCES = [REPO / "src/data/publicCCTVs.ts", REPO / "src/providers/CCTVProvider.ts", REPO / "src/data/landmarkCCTVs.ts"]
 STATE = Path(os.environ.get("GV_CCTV_STATE", Path.home() / ".anima/state/geovision/cctv_status.json"))
 RECHECK_SEC = float(os.environ.get("GV_CCTV_RECHECK_H", "20")) * 3600
 # 라이브는 몇 시간 만에 끝나고 영상 ID 가 바뀐다 → 재생 가능(라이브)인 것은 더 자주 본다 (2026-12-12: 20h 묵은 판정이 화면에 남던 문제)

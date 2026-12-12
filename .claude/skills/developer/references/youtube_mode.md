@@ -1,3 +1,7 @@
+---
+id: 01KNYHAF1635QJC9Q25SVXZFQF
+urn: urn:anima:doc:anima:youtube_mode
+---
 # YouTube 모드 상세 (/developer youtube)
 
 YouTube 영상의 스크립트(자막/트랜스크립트)를 소스로 하여, 프로젝트 생성부터 개발 완료까지 자동으로 진행한다.

@@ -13,7 +13,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, cctvKindOf, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -69,6 +69,8 @@ const SATELLITE_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http
 const ISS_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#FFD700" stroke-width="2" opacity="0.6"/><circle cx="20" cy="20" r="8" fill="#FFD700" stroke="#FFF" stroke-width="1.5"/><line x1="2" y1="20" x2="38" y2="20" stroke="#FFD700" stroke-width="2" opacity="0.8"/><line x1="20" y1="8" x2="20" y2="32" stroke="#FFD700" stroke-width="1" opacity="0.5"/></svg>`)}`;
 
 // CCTV 표시 — 녹색 점 (카메라 아이콘 제거, PointPrimitiveCollection 사용)
+// 랜드마크 CCTV 만 별 모양(2026-12-12) — 사건 마커(노랑·주황 원)와 색이 겹쳐 원으로는 구분이 안 됐다
+const LANDMARK_CAM_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><polygon points="16,2 20.2,11.6 30.5,12.4 22.6,19.2 25,29.3 16,23.9 7,29.3 9.4,19.2 1.5,12.4 11.8,11.6" fill="#FFD23F" stroke="#111" stroke-width="3" stroke-linejoin="round"/><polygon points="16,2 20.2,11.6 30.5,12.4 22.6,19.2 25,29.3 16,23.9 7,29.3 9.4,19.2 1.5,12.4 11.8,11.6" fill="none" stroke="#FFF" stroke-width="1.3" stroke-linejoin="round"/></svg>`)}`;
 
 // 선박 아이콘 — 밝은 파란색 삼각형 (위를 향하는 뱃머리)
 const SHIP_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><polygon points="10,2 4,16 10,13 16,16" fill="#4DA6FF" stroke="#FFF" stroke-width="0.8"/></svg>`)}`;
@@ -139,6 +141,7 @@ export default function Globe() {
   const cctvPrimitiveRef = useRef<Cesium.PointPrimitiveCollection | null>(null);
   const cctvListRef = useRef<unknown>(null);
   const cctvLabelCollRef = useRef<Cesium.LabelCollection | null>(null);
+  const cctvStarCollRef = useRef<Cesium.BillboardCollection | null>(null);
   // CCTV LOD: FOV/썸네일 엔티티 (저고도에서만 동적 생성)
   const cctvFovEntitiesRef = useRef<Cesium.Entity[]>([]);
   const cctvThumbnailEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -187,6 +190,8 @@ export default function Globe() {
   const activeFilters = useAppStore((s) => s.activeFilters);
   const filterParams = useAppStore((s) => s.filterParams);
   const activeOverlays = useAppStore((s) => s.activeOverlays);
+  const cctvLandmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
+  const cctvKinds = useAppStore((s) => s.cctvKinds);
   const cameraTarget = useAppStore((s) => s.cameraTarget);
   const activeLayers = useAppStore((s) => s.activeLayers);
   const setDataCounts = useAppStore((s) => s.setDataCounts);
@@ -1414,6 +1419,36 @@ export default function Globe() {
     return () => { cancelled = true; clearInterval(interval); };
   }, [activeLayers, setDataCounts, timelineMode]);
 
+  // 지역 CCTV 더 받기 (2026-12-12) — CCTV 를 켜고 지도를 어느 지역 가까이(고도 1,500km 아래) 가져가면
+  // 그 범위의 외부 공공 카메라(런던·홍콩·핀란드·캘리포니아 등)와 Windy 카메라를 받아 지도에 더한다.
+  const cctvActive = activeOverlays.includes('cctv');
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || !cctvActive) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const load = () => {
+      const v = viewerRef.current;
+      if (!v || v.isDestroyed()) return;
+      const alt = v.camera.positionCartographic.height;
+      if (alt > 1_500_000) return;
+      const rect = v.camera.computeViewRectangle(v.scene.globe.ellipsoid);
+      if (!rect) return;
+      const w = Cesium.Math.toDegrees(rect.west), e = Cesium.Math.toDegrees(rect.east);
+      const s = Cesium.Math.toDegrees(rect.south), n = Cesium.Math.toDegrees(rect.north);
+      loadExtraCams(w, s, e, n);
+      const c = v.camera.positionCartographic;
+      const radius = Math.min(250, Math.max(20, alt / 1000));
+      loadNearbyWindy(Cesium.Math.toDegrees(c.latitude), Cesium.Math.toDegrees(c.longitude), radius);
+    };
+    const onMoveEnd = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 800); };
+    viewer.camera.moveEnd.addEventListener(onMoveEnd);
+    load();
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (!viewer.isDestroyed()) viewer.camera.moveEnd.removeEventListener(onMoveEnd);
+    };
+  }, [cctvActive]);
+
   // 선박(AIS) — 서버 feed(api/feeds/ships) 를 현재 화면 영역(bbox)으로 30초마다 폴링 (2026-12-06)
   // 예전: 브라우저가 aisstream WebSocket 에 직접 붙고, 키가 없거나 데이터가 모이기 전엔 '시뮬레이션 선박'을 그렸다 → 제거.
   const shipsActive = activeLayers.includes('ships');
@@ -1834,6 +1869,7 @@ export default function Globe() {
     // CCTV 포인트/라벨 컬렉션 — 토글 시 show/hide (destroy 대신)
     if (!activeOverlays.includes('cctv')) {
       if (cctvPrimitiveRef.current) { cctvPrimitiveRef.current.show = false; viewer.scene.requestRender(); }
+      if (cctvStarCollRef.current) cctvStarCollRef.current.show = false;
       if (cctvLabelCollRef.current) cctvLabelCollRef.current.show = false;
       // FOV/썸네일 엔티티 + 카메라 리스너는 비활성 시 정리
       for (const e of cctvFovEntitiesRef.current) viewer.entities.remove(e);
@@ -2450,13 +2486,22 @@ export default function Globe() {
     if (activeOverlays.includes('cctv')) {
       bootstrapWindyCams();
 
-      const cctvs = fetchCCTVs();
+      const allCctvs = fetchCCTVs();
+      // 랜드마크만 보기(2026-12-12) — 원본 목록과 보기 방식을 함께 키로 써서, 둘 중 하나가 바뀌면 다시 그린다
+      // 종류 선택(명소·방송·교통·웹캠)도 같은 방식 — 네 종류 다 켜져 있으면 거르지 않는다
+      const kindSet = new Set(cctvKinds);
+      const byKind = kindSet.size >= 4 ? allCctvs : allCctvs.filter((c) => kindSet.has(cctvKindOf(c)));
+      const cctvs = cctvLandmarkOnly ? byKind.filter(isLandmarkCam) : byKind;
+      const cctvKey = `${cctvLandmarkOnly ? 'L' : 'A'}:${[...kindSet].sort().join(',')}`;
+      const sameList = cctvListRef.current && (cctvListRef.current as any).src === allCctvs && (cctvListRef.current as any).key === cctvKey;
 
       // ── 같은 목록이면 재사용, 목록이 바뀌면(재생 점검 결과 도착·Windy 추가) 새로 그린다 ──
       // 예전엔 최초 1회만 만들어 점검 결과(죽은 CCTV 숨김·새 방송 교체)가 지도에 반영되지 않았다 (2026-12-06)
-      if (cctvPrimitiveRef.current && cctvLabelCollRef.current && cctvListRef.current !== cctvs) {
+      if (cctvPrimitiveRef.current && cctvLabelCollRef.current && !sameList) {
         viewer.scene.primitives.remove(cctvPrimitiveRef.current);
         viewer.scene.primitives.remove(cctvLabelCollRef.current);
+        if (cctvStarCollRef.current) viewer.scene.primitives.remove(cctvStarCollRef.current);
+        cctvStarCollRef.current = null;
         cctvPrimitiveRef.current = null;
         cctvLabelCollRef.current = null;
       }
@@ -2464,22 +2509,36 @@ export default function Globe() {
         // 이미 생성된 컬렉션이 있으면 show만 복원
         cctvPrimitiveRef.current.show = true;
         cctvLabelCollRef.current.show = true;
+        if (cctvStarCollRef.current) cctvStarCollRef.current.show = true;
         viewer.scene.requestRender();
       } else {
         // 최초 생성
         const cctvPoints = new Cesium.PointPrimitiveCollection();
         const cctvLabels = new Cesium.LabelCollection({ scene: viewer.scene });
+        const cctvStars = new Cesium.BillboardCollection({ scene: viewer.scene });
         const bbDataMap = cctvBillboardDataRef.current;
         bbDataMap.clear();
 
         for (const cam of cctvs) {
-          const color = cam.type === 'traffic' ? Cesium.Color.LIME
+          const landmark = isLandmarkCam(cam);
+          const color = landmark ? Cesium.Color.GOLD
+            : cam.type === 'traffic' ? Cesium.Color.LIME
             : cam.type === 'port' ? Cesium.Color.CYAN
-            : cam.type === 'landmark' ? Cesium.Color.GOLD
             : cam.type === 'webcam' ? Cesium.Color.fromCssColorString('#BB86FC')
             : Cesium.Color.fromCssColorString('#00FF88');
 
-          const pt = cctvPoints.add({
+          // 랜드마크 CCTV(2026-12-12 사용자 요청: "좀 더 다르게") — 원 대신 금색 별(검은·흰 테두리)로 일반 CCTV·사건 마커와 구분
+          const pt = landmark
+            ? cctvStars.add({
+              position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
+              image: LANDMARK_CAM_SVG,
+              width: 26,
+              height: 26,
+              scaleByDistance: new Cesium.NearFarScalar(1e4, 1.25, 2e7, 0.65),
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3e7),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            })
+            : cctvPoints.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
             // 시인성(2026-12-06): 예전 6px·8,000km 이내만 표시 → 첫 화면(약 12,700km)에선 아예 안 보였다.
             // 지구 전체에서도 보이게(3만km), 멀리서도 5px 이상, 검은 테두리로 위성사진과 분리.
@@ -2494,25 +2553,27 @@ export default function Globe() {
           // Point → CCTVData 매핑 (클릭 핸들링)
           bbDataMap.set(pt, cam);
 
-          // 라벨은 500km 이내에서만 표시
+          // 라벨은 500km 이내에서만 표시 — 랜드마크는 금색 굵은 글씨로 2,000km 까지
           cctvLabels.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: cam.name,
-            font: '10px monospace',
-            fillColor: Cesium.Color.WHITE,
+            text: landmark ? `★ ${landmarkNameOf(cam) ?? cam.name}` : cam.name,
+            font: landmark ? 'bold 12px sans-serif' : '10px monospace',
+            fillColor: landmark ? Cesium.Color.GOLD : Cesium.Color.WHITE,
             outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
+            outlineWidth: landmark ? 3 : 2,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            pixelOffset: new Cesium.Cartesian2(0, -12),
-            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.2),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e5),
+            pixelOffset: new Cesium.Cartesian2(0, landmark ? -20 : -12),
+            scaleByDistance: landmark ? new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.5) : new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.2),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, landmark ? 2e6 : 5e5),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           });
         }
 
+        viewer.scene.primitives.add(cctvStars);
         viewer.scene.primitives.add(cctvPoints);
         viewer.scene.primitives.add(cctvLabels);
-        cctvListRef.current = cctvs;
+        cctvStarCollRef.current = cctvStars;
+        cctvListRef.current = { src: allCctvs, key: cctvKey };
         cctvPrimitiveRef.current = cctvPoints;
         cctvLabelCollRef.current = cctvLabels;
         viewer.scene.requestRender();
@@ -2577,9 +2638,9 @@ export default function Globe() {
         for (const cam of visibleCams) {
           if (currentFovIds.has(cam.id)) continue; // 이미 생성됨
 
-          const color = cam.type === 'traffic' ? Cesium.Color.LIME
+          const color = isLandmarkCam(cam) ? Cesium.Color.GOLD
+            : cam.type === 'traffic' ? Cesium.Color.LIME
             : cam.type === 'port' ? Cesium.Color.CYAN
-            : cam.type === 'landmark' ? Cesium.Color.GOLD
             : cam.type === 'webcam' ? Cesium.Color.fromCssColorString('#BB86FC')
             : Cesium.Color.WHITE;
 
@@ -2792,7 +2853,7 @@ export default function Globe() {
 
     // requestRenderMode에서 오버레이 변경 후 화면 갱신 보장
     viewer.scene.requestRender();
-  }, [activeOverlays, windyCamsVersion, timelineMode, timelineCurrentTime]);
+  }, [activeOverlays, windyCamsVersion, timelineMode, timelineCurrentTime, cctvLandmarkOnly, cctvKinds]);
 
   // Subscribe to Windy cam updates to re-trigger overlay rendering
   useEffect(() => {
