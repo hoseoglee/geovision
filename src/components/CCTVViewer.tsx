@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
+import { Minus, Square, Star, X } from 'lucide-react';
 import {
   getSelectedCCTV,
   subscribeSelectedCCTV,
@@ -13,7 +14,7 @@ import CCTVAnalysis from './CCTVAnalysis';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
-import { subscribeSideCard } from './intel/SideCard';
+import { closeSideCard, subscribeSideCard } from './intel/SideCard';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
   traffic: '교통',
@@ -47,6 +48,8 @@ function clampPos(p: { x: number; y: number }, w: number) {
 /** CCTV Live Stream overlay — draggable floating panel */
 export default function CCTVViewer() {
   const cctv = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
+  // 폰: 한 대 창이 뜨면 열린 카드를 닫는다(카드·창·근처 목록이 한 화면에 겹쳐 쌓이던 문제, 2026-12-13)
+  useEffect(() => { if (cctv && !window.matchMedia('(min-width: 768px)').matches) closeSideCard(); }, [cctv]);
   const [minimized, setMinimized] = useState(false);
   // 폰에서는 고정 x=140 이 화면 폭(≈400px)보다 넓은 창을 오른쪽 밖으로 밀어냈다(2026-12-12) → 폭에 맞춰 가운데·질문창 아래에 둔다
   const [pos, setPos] = useState(() => initialPos(panelWidth()));
@@ -143,25 +146,32 @@ export default function CCTVViewer() {
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
+            type="button"
             onClick={() => { if (cctv) setFav(toggleFavorite(cctv.id)); }}
-            className={`text-xs px-1 ${fav ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}
-            title={fav ? 'Remove from favorites' : 'Add to favorites'}
+            aria-pressed={fav}
+            className={`w-9 h-9 -my-1.5 flex items-center justify-center rounded-md hover:bg-white/10 ${fav ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}
+            title={fav ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
+            aria-label={fav ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
           >
-            {fav ? '★' : '☆'}
+            <Star size={15} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => setMinimized(!minimized)}
-            className="text-zinc-500 hover:text-zinc-300 text-xs px-1"
-            title={minimized ? 'Expand' : 'Minimize'}
+            className="w-9 h-9 -my-1.5 flex items-center justify-center rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/10"
+            title={minimized ? '펼치기' : '접기'}
+            aria-label={minimized ? '펼치기' : '접기'}
           >
-            {minimized ? '\u25A1' : '\u2014'}
+            {minimized ? <Square size={14} aria-hidden="true" /> : <Minus size={15} aria-hidden="true" />}
           </button>
           <button
+            type="button"
             onClick={() => { setSelectedCCTV(null); setImgError(false); }}
-            className="text-zinc-500 hover:text-red-400 text-xs px-1"
-            title="Close"
+            className="w-9 h-9 -my-1.5 flex items-center justify-center rounded-md text-zinc-500 hover:text-red-400 hover:bg-white/10"
+            title="닫기"
+            aria-label="CCTV 창 닫기"
           >
-            ✕
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       </div>

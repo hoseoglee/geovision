@@ -68,20 +68,24 @@ export default function CCTVWall() {
     setBox({ w: Math.max(300, Math.min(s.w + e.clientX - s.x, window.innerWidth - 16)), h: Math.max(220, Math.min(s.h + e.clientY - s.y, window.innerHeight - 16)) });
   };
   const onRsUp = () => { rs.current = null; };
-  const pc = vw >= 768;
+  const wide = vw >= 768;
   // 빈 칸이 생기면 '+ 더하기' 칸으로 채운다(명소 카드가 닫혀 있어도 다시 고를 수 있게)
   const slots = cams.length < MULTI_MAX && cams.length > 1 && cams.length % 2 === 1 ? cams.length + 1 : cams.length;
   // 2026-12-12 사용자 지적: 대수가 늘면 칸이 작아졌다 → 남는 화면(왼쪽 패널·카드 오른쪽 ~ 오른쪽 끝, 위 64 ~ 아래 막대 위)을
   // 다 쓰도록 열 수를 1..N 다 따져 칸이 가장 커지는 배치를 고른다
+  // iPad 세로처럼 카드 오른쪽에 남는 폭이 좁으면(360 미만) 폰처럼 아래에 띄운다(오른쪽 밖으로 잘리던 문제)
+  const sideW = vw - Math.max(leftEdge, 0) - 12 - 16;
+  const pc = wide && (box !== null || pos !== null || sideW >= 360);
   const GAP = 8, CAP = 32, HEAD = 41;
-  const availW = pc ? (box ? box.w : vw - Math.max(leftEdge, 0) - 12 - 16) : vw - 16;
+  const availW = pc ? (box ? box.w : sideW) : vw - 16;
   const availH = pc ? (box ? box.h : vh - 64 - 72) : vh * 0.4; // 위 64(검색줄 아래) ~ 아래 보기 전환 막대 위
   let cols = 1, tileW = 0;
   for (let c = 1; c <= slots; c++) {
     const rows = Math.ceil(slots / c);
     const byW = (availW - GAP * (c + 1)) / c;
     const byH = ((availH - HEAD - GAP * (rows + 1) - rows * CAP) / rows) * (16 / 9);
-    const w = Math.floor(Math.min(byW, pc ? byH : byW));
+    // 폰도 높이를 따져 2열이 되게(한 열로 쌓여 스크롤만 길어지던 문제)
+    const w = Math.floor(Math.min(byW, pc ? byH : Math.max(byH, 140)));
     if (w > tileW) { tileW = w; cols = c; }
   }
   // 1대일 땐 너무 커지지 않게(보통 창보다 크게, 화면을 다 덮지는 않게)
@@ -92,8 +96,8 @@ export default function CCTVWall() {
     <section
       aria-label={`명소 카메라 보기 ${cams.length}대`}
       // PC: 오른쪽 아래 보기 전환 막대(3D·위성·도로) 위로 / 폰: 하단 메뉴 막대 위로, 높이는 화면 40%까지
-      className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[40vh] overflow-y-auto'}`}
-      style={pc ? (pos ? { width: W, left: pos.x, top: pos.y } : { width: W, left: Math.max(leftEdge, 0) + 12 }) : { width: W }}
+      className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[45vh] overflow-y-auto overflow-x-hidden'}`}
+      style={pc ? (pos ? { width: W, left: pos.x, top: pos.y } : { width: W, left: Math.min(Math.max(leftEdge, 0) + 12, vw - W - 8) }) : undefined}
     >
       <header
         onPointerDown={pc ? onDown : undefined}
@@ -101,13 +105,14 @@ export default function CCTVWall() {
         onPointerUp={onUp}
         onPointerCancel={onUp}
         title={pc ? '끌어서 옮길 수 있습니다' : undefined}
-        className={`flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move' : ''}`}
+        className={`sticky top-0 z-10 bg-zinc-950 rounded-t-2xl flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move touch-none' : ''}`}
       >
         <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span></h2>
         {cams.length >= 10 && <span className="shrink-0 text-[11px] text-amber-300/90">많이 켜면 느려질 수 있어요 (최대 {MULTI_MAX}대)</span>}
-        <span className="text-[11px] text-zinc-500 truncate">명소 목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절</span>
+        <span className="text-[11px] text-zinc-500 truncate">{pc ? '명소 목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절' : '명소 목록에서 누르면 더해집니다'}</span>
+        {pc && (box || pos) && <button type="button" onClick={() => { setBox(null); setPos(null); }} className="shrink-0 px-2 h-8 rounded-md text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">원래 자리·크기</button>}
         <button type="button" onClick={clearMultiCCTVs} aria-label="동시 보기 모두 닫기"
-          className="ml-auto p-2 -m-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+          className="ml-auto w-10 h-10 -my-2 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
           <X size={16} aria-hidden="true" />
         </button>
       </header>
@@ -123,7 +128,7 @@ export default function CCTVWall() {
             <figcaption className="flex items-center gap-1 pl-2">
               <span className="flex-1 min-w-0 truncate text-[11.5px] text-zinc-200">{cleanName(c)}</span>
               <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={`${cleanName(c)} 빼기`}
-                className="w-9 h-8 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+                className="w-10 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                 <X size={14} aria-hidden="true" />
               </button>
             </figcaption>
@@ -149,7 +154,7 @@ export default function CCTVWall() {
           onPointerUp={onRsUp}
           onPointerCancel={onRsUp}
           onDoubleClick={() => setBox(null)}
-          className="absolute right-0 bottom-0 w-5 h-5 cursor-se-resize touch-none flex items-end justify-end p-1 text-zinc-500 hover:text-zinc-200"
+          className="absolute right-0 bottom-0 w-9 h-9 cursor-se-resize touch-none flex items-end justify-end p-1.5 text-zinc-500 hover:text-zinc-200"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1 1 9M9 5 5 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
         </div>

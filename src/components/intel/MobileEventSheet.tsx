@@ -92,7 +92,7 @@ export default function MobileEventSheet() {
         >
           <span className="flex-1 min-w-0">
             <span className="block text-[13px] font-semibold text-zinc-50 truncate">
-              지금 중요한 사건 {events.length > 0 && `${events.length}건`}
+              사건 {events.length > 0 && `${events.length}`}
               {critical > 0 && <span className="ml-1.5 text-[#ff453a] font-normal text-[12px]">심각 {critical}</span>}
             </span>
             {!open && top && <span className="block text-[11.5px] text-zinc-400 truncate">1위 · {top.topic && !top.topicAuto ? top.topic : top.title}</span>}
