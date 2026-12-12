@@ -368,6 +368,30 @@ const STATIC_CCTVS: CCTVData[] = [
 
 // ── Windy Webcams API integration ───────────────────────────
 const WINDY_KEY = import.meta.env.VITE_WINDY_KEY || '';
+// ── OSM 감시카메라(피하기용) — 우클릭한 지점 반경만 조회. 지구본엔 올리지 않는다 ──
+// 영상 없이 위치·향한 방향만. insecam 은 한국에서 국가 차단(warning.or.kr)이라 제외.
+export interface OsmCamera {
+  id: string;
+  lat: number;
+  lng: number;
+  dir?: number;      // 향한 방향 (0=북,90=동,180=남,270=서)
+  camType?: string;  // fixed / dome / panning
+  mount?: string;    // pole / wall / ceiling
+  zone?: string;     // public / outdoor / indoor / traffic
+  kind?: string;     // camera / guard / ALPR
+  operator?: string;
+  desc?: string;
+}
+
+/** 특정 지점 반경(m)의 OSM 감시카메라 목록. 서버(server.mjs)가 Overpass 미러를 프록시. */
+export async function fetchOsmCamerasByArea(lat: number, lng: number, radiusM = 1500): Promise<OsmCamera[]> {
+  const u = `${import.meta.env.BASE_URL}api/osm/cameras?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&r=${Math.round(radiusM)}`;
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`OSM ${r.status}`);
+  const body = await r.json();
+  return (body.cameras || []) as OsmCamera[];
+}
+
 // Dev: Vite proxy at /api/windy → api.windy.com/webcams/api/v3
 // Prod: max geovision 서버(server/server.mjs) 의 {BASE}api/windy
 const WINDY_API = import.meta.env.BASE_URL + 'api/windy/webcams';

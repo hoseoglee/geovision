@@ -122,6 +122,67 @@ async function windyWebcams(req, res, url) {
   } catch (e) { return json(res, 500, { error: e.message }); }
 }
 
+// ── /api/osm/cameras — 특정 지점 반경의 OSM 감시카메라(man_made=surveillance) ──
+// 피하기용 "이 주변 카메라" 패널 전용. 위치·향한 방향만 제공(영상 없음).
+// 지구본에 전수 렌더하지 않으므로(우클릭한 지점 반경만) 성능 부담이 없다.
+// overpass-api.de 본진은 집 IP 가 영구 차단되어 미러를 쓴다(2026-12-12 확인).
+const OVERPASS_MIRRORS = [
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.osm.jp/api/interpreter',
+  'https://overpass.osm.ch/api/interpreter',
+];
+const osmCamCache = new Map(); // key → { ts, data }
+const OSM_CAM_TTL = 86_400_000; // 1일 (OSM 변경 느림)
+function osmNum(v) { const n = Number(v); return Number.isFinite(n) ? n : undefined; }
+async function osmCameras(req, res, url) {
+  if (askLimited('osmcam:' + clientIp(req), 30)) return json(res, 429, { error: 'rate limited' });
+  const lat = Number(url.searchParams.get('lat'));
+  const lng = Number(url.searchParams.get('lng'));
+  let r = Number(url.searchParams.get('r') || 1500);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+    return json(res, 400, { error: 'lat,lng required' });
+  if (!Number.isFinite(r) || r < 100) r = 1500;
+  r = Math.min(r, 5000); // 상한
+  const key = `${lat.toFixed(3)},${lng.toFixed(3)},${Math.round(r)}`;
+  const hit = osmCamCache.get(key);
+  if (hit && Date.now() - hit.ts < OSM_CAM_TTL)
+    return json(res, 200, hit.data, { 'Cache-Control': 'max-age=3600' });
+  const query = `[out:json][timeout:25];node(around:${Math.round(r)},${lat},${lng})[man_made=surveillance];out body 250;`;
+  for (const mirror of OVERPASS_MIRRORS) {
+    try {
+      const ctl = AbortSignal.timeout(20_000);
+      const resp = await fetch(mirror, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(query),
+        signal: ctl,
+      });
+      if (!resp.ok) continue;
+      const body = await resp.json();
+      const cams = (body.elements || []).filter((e) => e.type === 'node' && e.lat != null).map((e) => {
+        const t = e.tags || {};
+        return {
+          id: `osm-${e.id}`,
+          lat: e.lat,
+          lng: e.lon,
+          dir: osmNum(t['camera:direction'] ?? t.direction), // 향한 방향(0=북,90=동)
+          camType: t['camera:type'] || undefined,            // fixed / dome / panning
+          mount: t['camera:mount'] || undefined,             // pole / wall / ceiling
+          zone: t['surveillance:zone'] || t.surveillance || undefined, // public / outdoor / indoor / traffic
+          kind: t['surveillance:type'] || undefined,         // camera / guard / ALPR
+          operator: t.operator || undefined,
+          desc: t.description || t.name || undefined,
+        };
+      });
+      const data = { lat, lng, r: Math.round(r), count: cams.length, cameras: cams };
+      osmCamCache.set(key, { ts: Date.now(), data });
+      return json(res, 200, data, { 'Cache-Control': 'max-age=3600' });
+    } catch { /* 다음 미러 시도 */ }
+  }
+  return json(res, 502, { error: 'overpass unavailable', lat, lng, r: Math.round(r), count: 0, cameras: [] });
+}
+
 // ── api/ai/analyze-cctv — CCTV 정지화면 분석(구독 LLM, 이미지 1장) ──
 const rate = new Map();
 function limited(ip) {
@@ -295,6 +356,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/alerts/critical') return await criticalAlerts(req, res, url);
     if (p === '/api/cctv/status') return await cctvStatus(req, res);
     if (p === '/api/cctv/report') return await cctvReport(req, res);
+    if (p === '/api/osm/cameras') return await osmCameras(req, res, url);
     if (p === '/api/imagery/compare') { const [st, body] = await imageryCompare(url); return json(res, st, body, { 'Cache-Control': 'no-cache' }); }
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);
