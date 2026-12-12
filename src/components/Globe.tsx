@@ -13,7 +13,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -2486,7 +2486,7 @@ export default function Globe() {
           // 라벨은 500km 이내에서만 표시 — 랜드마크는 금색 굵은 글씨로 2,000km 까지
           cctvLabels.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: landmark ? `★ ${cam.name}` : cam.name,
+            text: landmark ? `★ ${landmarkNameOf(cam) ?? cam.name}` : cam.name,
             font: landmark ? 'bold 12px sans-serif' : '10px monospace',
             fillColor: landmark ? Cesium.Color.GOLD : Cesium.Color.WHITE,
             outlineColor: Cesium.Color.BLACK,

@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""나라별 대표 랜드마크(world-landmarks.tsv)마다 실시간 CCTV 를 찾아 채운다 (2026-12-12).
+
+왜: 랜드마크 CCTV 는 사람이 그때그때 넣은 218대뿐이라 자금성·타지마할처럼 손꼽히는 명소가 비어 있었다.
+하는 일:
+  1. 기존 카메라 중 랜드마크 근처(이름·실제 유튜브 제목에 명소 낱말 + 40km 안, 또는 600m 안)이면 그 명소에 연결
+     → 화면에서 금색 별로 보이게 한다(데이터 자체는 건드리지 않음).
+  2. 살아 있는 카메라가 2대 미만이면 유튜브 '실시간' 검색 + Windy 근처 카메라로 새로 찾는다.
+     제목에 명소 낱말과 카메라 낱말이 있어야 하고, 지금 방송 중·외부 재생 허용이어야 넣는다.
+  3. 결과를 src/data/landmarkCCTVs.ts 로 만든다. 상태는 ~/.anima/state/geovision/landmark_fill.json
+     (재부팅·차단으로 끊겨도 다음 실행이 이어서 함).
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+import importlib.util  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("cctv_refresh", REPO / "scripts/cctv-refresh.py")
+cr = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cr)  # get/probe/Throttled/Unknown 재사용 (같은 속도 제한)
+
+TSV = HERE / "world-landmarks.tsv"
+OUT_TS = REPO / "src/data/landmarkCCTVs.ts"
+STATE_DIR = Path.home() / ".anima/state/geovision"
+STATE = STATE_DIR / "landmark_fill.json"
+STATUS = STATE_DIR / "cctv_status.json"
+WANT = 2  # 명소당 살아 있는 카메라 목표 수
+CAM_WORD = re.compile(
+    r"live ?cam|webcam|web cam|\bcam\b|\bcams\b|camera|cctv|livestream|live stream|24/7|ライブカメラ|カメラ|"
+    r"实时|直播|即時|監視器|라이브|ao vivo|en vivo|en direct|in diretta|canlı|kamera|webkamera|веб",
+    re.I,
+)
+BAD_WORD = re.compile(
+    r"news|뉴스|breaking|music|lofi|lo-fi|radio|minecraft|gta|walking|walk tour|driving|drive tour|game|"
+    r"karaoke|asmr|sermon|mass |prayer live|quran recitation|concert|parade|countdown|fireworks show|"
+    r"replay|highlights|timelapse|time-lapse|interview|podcast|trading|crypto",
+    re.I,
+)
+
+
+def windy_key() -> str:
+    for p in (REPO / ".env", Path.home() / "workspace/project_geovision/.env"):
+        if p.exists():
+            m = re.search(r"^VITE_WINDY_KEY=(.+)$", p.read_text(), re.M)
+            if m:
+                return m.group(1).strip()
+    return ""
+
+
+def km(a: float, b: float, c: float, d: float) -> float:
+    r = math.radians
+    x = math.sin(r(c - a) / 2) ** 2 + math.cos(r(a)) * math.cos(r(c)) * math.sin(r(d - b) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(x))
+
+
+def load_landmarks() -> list[dict]:
+    out = []
+    for line in TSV.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        cc, country, ko, q, lat, lng, kw = line.split("\t")
+        out.append({"cc": cc, "country": country, "ko": ko, "q": q, "lat": float(lat), "lng": float(lng),
+                    "kw": [k.strip() for k in kw.split("|") if k.strip()], "key": f"{cc}:{ko}"})
+    return out
+
+
+def kw_hit(text: str, kws: list[str]) -> str | None:
+    t = text.lower()
+    for k in kws:
+        if re.search(r"[a-z]", k):  # 라틴 문자는 낱말 경계로 (예: 'nice' 가 'venice' 에 걸리지 않게)
+            if re.search(r"(?<![a-z])" + re.escape(k) + r"(?![a-z])", t):
+                return k
+        elif k in t:
+            return k
+    return None
+
+
+def load_existing() -> list[dict]:
+    status = json.loads(STATUS.read_text()).get("cameras", {}) if STATUS.exists() else {}
+    cams = []
+    for p in (REPO / "src/data/publicCCTVs.ts", REPO / "src/providers/CCTVProvider.ts"):
+        text = p.read_text(encoding="utf-8")
+        for m in re.finditer(r"\{\s*id: '([^']+)',([\s\S]*?)\n  \}", text):
+            body = m.group(2)
+            g = lambda k: (re.search(rf"{k}: '((?:[^'\\]|\\.)*)'", body) or [None, ""])[1]  # noqa: E731
+            lat = re.search(r"lat: (-?[\d.]+)", body)
+            lng = re.search(r"lng: (-?[\d.]+)", body)
+            if not (lat and lng):
+                continue
+            s = status.get(m.group(1), {})
+            alive = s.get("ok", True) if s else True
+            title = " ".join(x for x in (g("name"), s.get("origTitle", ""), s.get("replacedTitle", "")) if x)
+            cams.append({"id": m.group(1), "name": g("name"), "title": title, "type": g("type"),
+                         "lat": float(lat.group(1)), "lng": float(lng.group(1)), "alive": alive,
+                         "yt": "youtube.com/embed/" in g("embedUrl")})
+    return cams
+
+
+def yt_search(q: str) -> list[tuple[str, str, str]]:
+    url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": q, "sp": "EgJAAQ==", "hl": "en"})
+    h = cr.get(url)
+    m = re.search(r"var ytInitialData = (\{.*?\});</script>", h)
+    if not m:
+        raise cr.Unknown()
+    out = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            vr = o.get("videoRenderer")
+            if vr and vr.get("videoId"):
+                live = "LIVE" in json.dumps(vr.get("badges", [])) or "LIVE" in json.dumps(vr.get("thumbnailOverlays", []))
+                if live:
+                    t = "".join(r.get("text", "") for r in vr.get("title", {}).get("runs", []))
+                    ch = "".join(r.get("text", "") for r in (vr.get("ownerText") or {}).get("runs", []))
+                    out.append((vr["videoId"], t, ch))
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(json.loads(m.group(1)))
+    return out[:12]
+
+
+def windy_near(key: str, lat: float, lng: float, radius: int = 6) -> list[dict]:
+    if not key:
+        return []
+    url = f"https://api.windy.com/webcams/api/v3/webcams?nearby={lat},{lng},{radius}&limit=30&include=location,player,images"
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers={"x-windy-api-key": key}), timeout=30)
+        return [w for w in json.loads(r.read()).get("webcams", []) if w.get("status") == "active"]
+    except Exception as e:  # noqa: BLE001
+        print(f"  windy 실패: {e}", file=sys.stderr)
+        return []
+
+
+def slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:40]
+
+
+def main() -> int:
+    lms = load_landmarks()
+    existing = load_existing()
+    used_vids = {c["id"] for c in existing}
+    st = json.loads(STATE.read_text()) if STATE.exists() else {"landmarks": {}}
+    wkey = windy_key()
+    only = set(sys.argv[1:])
+    start = time.time()
+    for i, lm in enumerate(lms):
+        if only and lm["key"] not in only and lm["cc"] not in only:
+            continue
+        rec = st["landmarks"].get(lm["key"])
+        if rec and rec.get("done") and not only:
+            continue
+        # 1) 기존 카메라 연결
+        linked = []
+        for c in existing:
+            d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
+            hit = kw_hit(c["title"], lm["kw"])
+            if (hit and d <= 40) or d <= 0.6:
+                linked.append({"id": c["id"], "alive": c["alive"], "km": round(d, 2), "hit": hit})
+        alive_n = sum(1 for x in linked if x["alive"])
+        added: list[dict] = []
+        # 2) 부족하면 새로 찾기
+        if alive_n < WANT:
+            try:
+                res = yt_search(f"{lm['q']} live cam")
+                if not any(kw_hit(f"{t} {c}", lm["kw"]) for _, t, c in res):
+                    res += yt_search(f"{lm['q']} webcam")
+                for vid, title, ch in res:
+                    if len(added) + alive_n >= WANT + 1:
+                        break
+                    full = f"{title} {ch}"
+                    if vid in used_vids or not kw_hit(full, lm["kw"]) or not CAM_WORD.search(full) or BAD_WORD.search(title):
+                        continue
+                    p = cr.probe(vid)
+                    if p["status"] != "OK" or not p["embed"] or not p["isLive"]:
+                        continue
+                    used_vids.add(vid)
+                    added.append({"src": "youtube", "vid": vid, "title": title[:90], "channel": ch, "channelId": p["channelId"]})
+            except cr.Throttled:
+                print("유튜브 차단 — 저장 후 중단(다음 실행이 이어감)")
+                break
+            except cr.Unknown:
+                pass
+            wl = windy_near(wkey, lm["lat"], lm["lng"])
+            # 제목에 명소 낱말이 있는 것 먼저, 그다음 가까운 순
+            wl.sort(key=lambda w: (not kw_hit(w["title"], lm["kw"]), km(lm["lat"], lm["lng"], w["location"]["latitude"], w["location"]["longitude"])))
+            for w in wl:
+                if len(added) + alive_n >= WANT + 1:
+                    break
+                wid = f"windy-{w['webcamId']}"
+                loc = w["location"]
+                d = km(lm["lat"], lm["lng"], loc["latitude"], loc["longitude"])
+                if wid in used_vids or not (kw_hit(w["title"], lm["kw"]) or d <= 0.8):
+                    continue
+                used_vids.add(wid)
+                added.append({"src": "windy", "wid": w["webcamId"], "title": w["title"][:90], "lat": loc["latitude"],
+                              "lng": loc["longitude"], "city": loc.get("city", ""), "km": round(d, 2),
+                              "thumb": ((w.get("images") or {}).get("current") or {}).get("preview", "")})
+        st["landmarks"][lm["key"]] = {"done": True, "linked": linked, "added": added, "at": int(time.time())}
+        print(f"[{i + 1}/{len(lms)}] {lm['country']} {lm['ko']}: 기존 {alive_n}/{len(linked)} + 새 {len(added)}", flush=True)
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
+        if time.time() - start > 3 * 3600:
+            break
+    write_ts(lms, st)
+    return 0
+
+
+def js(s: str) -> str:
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def excluded() -> set[str]:
+    f = HERE / "exclude.tsv"
+    return {ln.split("\t")[0] for ln in f.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")} if f.exists() else set()
+
+
+def write_ts(lms: list[dict], st: dict) -> None:
+    link_lines, cam_lines, names = [], [], []
+    ex = excluded()
+    for lm in lms:
+        rec = st["landmarks"].get(lm["key"])
+        if not rec:
+            continue
+        rec = {**rec, "added": [a for a in rec["added"] if str(a.get("vid") or a.get("wid")) not in ex],
+               "linked": [x for x in rec["linked"] if x["id"] not in ex]}
+        names.append(f"  {{ cc: {js(lm['cc'])}, country: {js(lm['country'])}, name: {js(lm['ko'])}, lat: {lm['lat']}, lng: {lm['lng']}, cams: {len([x for x in rec['linked'] if x['alive']]) + len(rec['added'])} }},")
+        for x in rec["linked"]:
+            link_lines.append(f"  {js(x['id'])}: {js(lm['ko'])},")
+        for j, a in enumerate(rec["added"]):
+            if a["src"] == "youtube":
+                # 위치는 명소 좌표(유튜브는 카메라 위치를 안 줌) — 겹치지 않게 조금씩 비켜 둔다
+                ang = (j + 1) * 2.1
+                lat, lng = lm["lat"] + 0.0015 * math.sin(ang), lm["lng"] + 0.0015 * math.cos(ang)
+                cam_lines.append(
+                    "  {\n"
+                    f"    id: {js('lm-' + lm['cc'].lower() + '-' + slug(lm['q']) + '-' + a['vid'])},\n"
+                    f"    name: {js(a['title'])},\n    city: {js(lm['ko'])},\n    country: {js(lm['cc'])},\n"
+                    f"    lat: {lat:.6f},\n    lng: {lng:.6f},\n"
+                    f"    embedUrl: {js('https://www.youtube.com/embed/' + a['vid'] + '?autoplay=1&mute=1')},\n"
+                    "    type: 'landmark',\n    source: 'youtube',\n  },")
+            else:
+                cam_lines.append(
+                    "  {\n"
+                    f"    id: {js('lm-windy-' + str(a['wid']))},\n"
+                    f"    name: {js(a['title'])},\n    city: {js(a['city'] or lm['ko'])},\n    country: {js(lm['cc'])},\n"
+                    f"    lat: {a['lat']},\n    lng: {a['lng']},\n"
+                    f"    embedUrl: {js('https://webcams.windy.com/webcams/public/embed/player/' + str(a['wid']) + '/day')},\n"
+                    + (f"    thumbnailUrl: {js(a['thumb'])},\n" if a.get("thumb") else "")
+                    + "    type: 'landmark',\n    source: 'windy',\n  },")
+    seen, uniq_links = set(), []
+    for ln in link_lines:
+        k = ln.split(":")[0]
+        if k not in seen:
+            seen.add(k)
+            uniq_links.append(ln)
+    OUT_TS.write_text(
+        "// 자동 생성 — scripts/landmarks/fill-landmark-cctvs.py (나라별 대표 랜드마크 CCTV 채우기)\n"
+        "// 직접 고치지 말고 world-landmarks.tsv 를 고친 뒤 스크립트를 다시 돌린다.\n"
+        "import type { CCTVData } from '../providers/CCTVProvider';\n\n"
+        "/** 새로 찾은 랜드마크 카메라 (유튜브 실시간·Windy) */\n"
+        "export const LANDMARK_CCTVS: CCTVData[] = [\n" + "\n".join(cam_lines) + "\n];\n\n"
+        "/** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */\n"
+        "export const LANDMARK_OF: Record<string, string> = {\n" + "\n".join(uniq_links) + "\n};\n\n"
+        "/** 나라별 대표 랜드마크 목록과 살아 있는 카메라 수 */\n"
+        "export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number }[] = [\n"
+        + "\n".join(names) + "\n];\n",
+        encoding="utf-8",
+    )
+    print(f"→ {OUT_TS.relative_to(REPO)}: 새 카메라 {len(cam_lines)}대, 연결 {len(uniq_links)}대, 명소 {len(names)}곳")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--write-only":
+        write_ts(load_landmarks(), json.loads(STATE.read_text()))
+        sys.exit(0)
+    sys.exit(main())

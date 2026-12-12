@@ -3,6 +3,7 @@
 // Dynamic: Windy Webcams API v3 (by viewport bounding box)
 
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
+import { LANDMARK_CCTVS, LANDMARK_OF } from '../data/landmarkCCTVs';
 
 let _lastError: string | null = null;
 let _lastLatency = 0;
@@ -550,7 +551,9 @@ export function subscribeSelectedCCTV(fn: () => void) {
 }
 
 // ── Merged static list: hand-curated + verified public webcams ────
-const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS];
+// 나라별 대표 랜드마크 카메라(2026-12-12, scripts/landmarks/fill-landmark-cctvs.py 가 생성)를 함께 싣는다
+const _staticIds = new Set([...STATIC_CCTVS, ...PUBLIC_CCTVS].map((c) => c.id));
+const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS, ...LANDMARK_CCTVS.filter((c) => !_staticIds.has(c.id))];
 
 // ── External store for all CCTVs (static + windy) ────────────
 let _allCCTVsSnapshot: CCTVData[] = [...ALL_STATIC_CCTVS];
@@ -664,8 +667,17 @@ const LANDMARK_NAME_RE = new RegExp([
   'smeaton', 'lighthouse', 'shrine', 'temple', 'volcano', 'sakurajima',
 ].join('|'), 'i');
 
+// 나라별 대표 랜드마크 목록(world-landmarks.tsv)과 대조해 찾은 카메라 → 명소 한글 이름
+const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF };
+for (const c of LANDMARK_CCTVS) _landmarkNameOf[c.id] = c.city;
+
 export function isLandmarkCam(cam: CCTVData): boolean {
-  return cam.type === 'landmark' || LANDMARK_NAME_RE.test(cam.name);
+  return cam.type === 'landmark' || cam.id in _landmarkNameOf || LANDMARK_NAME_RE.test(cam.name);
+}
+
+/** 대표 랜드마크에 연결된 카메라면 그 명소의 한글 이름(예: '에펠탑'), 아니면 null */
+export function landmarkNameOf(cam: CCTVData): string | null {
+  return _landmarkNameOf[cam.id] ?? null;
 }
 
 /** Get total count */
