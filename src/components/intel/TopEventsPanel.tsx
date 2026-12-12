@@ -50,7 +50,7 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
     <li
       role="button"
       tabIndex={0}
-      aria-label={`${rank}위 ${ev.title}, ${sev.label}, ${when}. 누르면 그곳으로 이동합니다`}
+      aria-label={`${rank}위 ${ev.title}${ev.topic ? `, ${ev.topic}` : ''}, ${sev.label}, ${when}. 누르면 그곳으로 이동합니다`}
       onClick={go}
       onKeyDown={onActivate(go)}
       className={`group relative flex rounded-lg overflow-hidden border cursor-pointer transition-colors
@@ -63,6 +63,10 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
           <KindIcon kind={ev.kind} className={`mt-0.5 shrink-0 ${sev.text}`} />
           <div className="flex-1 min-w-0">
             <p className="text-[12.5px] leading-[1.35] text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
+            {/* 무슨 일인지 한 줄 — 제목(장소)·숫자만으로는 내용을 알 수 없다 */}
+            {ev.topic && (
+              <p className="text-[12px] leading-[1.4] text-zinc-200 line-clamp-1 mt-0.5" title={ev.topic}>{ev.topic}</p>
+            )}
             <div className="flex items-center gap-1 min-w-0">
               <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400 [word-break:keep-all]">
                 {/* 제목에 이미 유형 이름이 들어 있으면("보도 급증 — …", "호르무즈 해협 통항 −52%") 같은 말을 되풀이하지 않는다 */}

@@ -11,6 +11,8 @@ export interface IntelEvent {
   id: string;
   kind: EventKind;
   title: string;
+  /** 무슨 일인지 한 줄 (보도 급증: "러시아·군 — 교전·공격 관련 보도") */
+  topic?: string;
   summary?: string;
   lat: number;
   lng: number;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, X, MapPin, Plane, Ship, ShieldAlert, Thermometer, Wind, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
+import { ChevronDown, X, MapPin, Plane, Ship, ShieldAlert, Thermometer, Wind, ChevronRight, ExternalLink, RefreshCw, Sparkles, Eye } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { API, focusEvent, useIntelStore, type IntelEvent } from '@/store/useIntelStore';
+import { API, focusEvent, flyTo, useIntelStore, type IntelEvent } from '@/store/useIntelStore';
 import {
   KindIcon, SEVERITY_META, timeAgo, distanceKm, Spinner, Sparkline, NearbyCctvButtons, onActivate,
 } from './intel/common';
@@ -15,7 +15,7 @@ interface RegionResponse {
   weather: { temp: number; wind: number; weather_code: number } | null;
   counts: { flights: number; ships: number; mil: number };
   events: IntelEvent[];
-  news: { place: string; count2h: number; ratio: number; topUrls: string[] }[];
+  news: { place: string; count2h: number; ratio: number; topUrls: string[]; topic?: string }[];
   trend: { ships: { t: number; v: number }[]; news: { t: number; v: number }[] };
   summary: string | null;
   citations: { n: number; name: string; url: string }[];
@@ -100,34 +100,43 @@ export default function AreaBriefingPanel() {
   const [elapsed, setElapsed] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
+  // AI 요약은 사용자가 요청할 때만 만든다(지역을 누를 때마다 1분 기다리지 않게)
+  const [sumLoading, setSumLoading] = useState(false);
+  const [sumError, setSumError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const sumAbortRef = useRef<AbortController | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const activeLayers = useAppStore((s) => s.activeLayers);
+
+  const normalize = (body: RegionResponse): RegionResponse => ({
+    ...body,
+    events: body.events || [],
+    news: body.news || [],
+    citations: body.citations || [],
+    trend: body.trend || { ships: [], news: [] },
+    counts: body.counts || { flights: 0, ships: 0, mil: 0 },
+  });
+  const regionUrl = (t: { lat: number; lng: number }, withSummary: boolean) =>
+    API(`region?lat=${t.lat.toFixed(4)}&lng=${t.lng.toFixed(4)}&radiusKm=${RADIUS_KM}${withSummary ? '&summary=1' : ''}`);
 
   useEffect(() => {
     abortRef.current?.abort();
+    sumAbortRef.current?.abort();
     setData(null);
     setError(null);
+    setSumLoading(false);
+    setSumError(null);
     setMoreOpen(false);
     if (!target) { setLoading(false); return; }
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setLoading(true);
-    const url = API(`region?lat=${target.lat.toFixed(4)}&lng=${target.lng.toFixed(4)}&radiusKm=${RADIUS_KM}`);
-    fetch(url, { signal: ctrl.signal })
+    fetch(regionUrl(target, false), { signal: ctrl.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
         return res.json();
       })
-      .then((body: RegionResponse) => {
-        setData({
-          ...body,
-          events: body.events || [],
-          news: body.news || [],
-          citations: body.citations || [],
-          trend: body.trend || { ships: [], news: [] },
-          counts: body.counts || { flights: 0, ships: 0, mil: 0 },
-        });
-      })
+      .then((body: RegionResponse) => setData(normalize(body)))
       .catch((e) => {
         if (e.name === 'AbortError') return;
         setError(e.message || '불러오지 못했습니다');
@@ -138,12 +147,45 @@ export default function AreaBriefingPanel() {
     return () => ctrl.abort();
   }, [target?.lat, target?.lng, reloadKey]);
 
+  const makeSummary = () => {
+    if (!target) return;
+    sumAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    sumAbortRef.current = ctrl;
+    setSumLoading(true);
+    setSumError(null);
+    fetch(regionUrl(target, true), { signal: ctrl.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(res.status === 429 ? '요청이 많습니다. 잠시 후 다시 눌러 주세요' : `서버 응답 ${res.status}`);
+        return res.json();
+      })
+      .then((body: RegionResponse) => {
+        setData(normalize(body));
+        if (!body.summary) setSumError('요약을 만들지 못했습니다');
+      })
+      .catch((e) => {
+        if (e.name === 'AbortError') return;
+        setSumError(e.message || '요약을 만들지 못했습니다');
+      })
+      .finally(() => {
+        if (sumAbortRef.current === ctrl) setSumLoading(false);
+      });
+  };
+  const cancelSummary = () => { sumAbortRef.current?.abort(); setSumLoading(false); };
+
+  // 타일을 누르면: 그 종류 레이어를 켜고 이 지역으로 지도를 옮긴다. 폰은 시트가 지도를 가리므로 닫는다
+  const showOnMap = (layer: string) => {
+    if (!target) return;
+    flyTo({ lat: target.lat, lng: target.lng, altKm: 900 }, [layer]);
+    if (!window.matchMedia('(min-width: 768px)').matches) setTarget(null);
+  };
+
   useEffect(() => {
-    if (!loading) return;
+    if (!sumLoading) return;
     setElapsed(0);
     const id = setInterval(() => setElapsed((s) => s + 1), 1000);
     return () => clearInterval(id);
-  }, [loading]);
+  }, [sumLoading]);
 
   // 열릴 때 닫기 버튼에 포커스, Esc 로 닫기
   useEffect(() => {
@@ -206,7 +248,7 @@ export default function AreaBriefingPanel() {
           {loading && (
             <div className="flex items-center gap-2 text-[12.5px] text-zinc-300" aria-live="polite">
               <Spinner />
-              <span>지역 요약을 만드는 중… (최대 1분, {elapsed}초)</span>
+              <span>이 지역 정보를 불러오는 중…</span>
               <button type="button" onClick={cancel} className="ml-auto text-[11.5px] underline text-zinc-400 hover:text-zinc-100">취소</button>
             </div>
           )}
@@ -222,9 +264,31 @@ export default function AreaBriefingPanel() {
               </button>
             </div>
           )}
-          {data && (data.summary
-            ? <CitedText text={data.summary} citations={data.citations} />
-            : <p className="text-[12.5px] text-zinc-400">요약을 만들지 못했습니다. 아래 정보는 그대로 확인하실 수 있습니다.</p>)}
+          {data && data.summary && <CitedText text={data.summary} citations={data.citations} />}
+          {data && !data.summary && sumLoading && (
+            <div className="flex items-center gap-2 text-[12.5px] text-zinc-300" aria-live="polite">
+              <Spinner />
+              <span>AI 요약을 만드는 중… (최대 1분, {elapsed}초)</span>
+              <button type="button" onClick={cancelSummary} className="ml-auto text-[11.5px] underline text-zinc-400 hover:text-zinc-100">취소</button>
+            </div>
+          )}
+          {data && !data.summary && !sumLoading && (
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={makeSummary}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15
+                  text-[12.5px] text-zinc-100 text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+              >
+                <Sparkles size={14} aria-hidden="true" className="text-zinc-300 shrink-0" />
+                <span className="flex-1">{sumError ? 'AI 요약 다시 만들기' : 'AI 요약 만들기'}</span>
+                <span className="text-[11px] text-zinc-500 shrink-0">1분 이내</span>
+              </button>
+              {sumError
+                ? <p role="alert" className="text-[11.5px] text-zinc-400">{sumError}. 아래 정보는 그대로 보실 수 있습니다.</p>
+                : <p className="text-[11px] text-zinc-500">지금 관측·사건·보도를 세 문장으로 정리합니다.</p>}
+            </div>
+          )}
         </section>
 
         {/* 날씨 + 숫자 */}
@@ -238,15 +302,34 @@ export default function AreaBriefingPanel() {
             )}
             <div className="grid grid-cols-3 gap-1.5">
               {[
-                { icon: Plane, label: '항공기', v: data.counts.flights },
-                { icon: Ship, label: '선박', v: data.counts.ships },
-                { icon: ShieldAlert, label: '군용기', v: data.counts.mil },
-              ].map(({ icon: Icon, label, v }) => (
-                <div key={label} className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1.5">
-                  <p className="flex items-center gap-1 text-[10.5px] text-zinc-500"><Icon size={11} aria-hidden="true" />{label}</p>
-                  <p className="text-[15px] font-semibold text-zinc-50 tabular-nums">{(v ?? 0).toLocaleString()}</p>
-                </div>
-              ))}
+                { icon: Plane, label: '항공기', unit: '대', v: data.counts.flights, layer: 'flights' },
+                { icon: Ship, label: '선박', unit: '척', v: data.counts.ships, layer: 'ships' },
+                { icon: ShieldAlert, label: '군용기', unit: '대', v: data.counts.mil, layer: 'mil' },
+              ].map(({ icon: Icon, label, unit, v, layer }) => {
+                const n = v ?? 0;
+                const on = activeLayers.includes(layer);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={n === 0}
+                    aria-pressed={on}
+                    onClick={() => showOnMap(layer)}
+                    aria-label={n === 0 ? `${label} 없음` : `${label} ${n.toLocaleString()}${unit} — 지도에 표시${on ? '(표시 중)' : ''}`}
+                    className={`rounded-lg border px-2 py-1.5 text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                      disabled:opacity-50 disabled:cursor-default
+                      ${on ? 'bg-white/[0.10] border-white/30' : 'bg-white/[0.04] border-white/10 enabled:hover:bg-white/[0.09]'}`}
+                  >
+                    <p className="flex items-center gap-1 text-[10.5px] text-zinc-500"><Icon size={11} aria-hidden="true" />{label}</p>
+                    <p className="text-[15px] font-semibold text-zinc-50 tabular-nums">{n.toLocaleString()}</p>
+                    {n > 0 && (
+                      <p className={`flex items-center gap-0.5 text-[10px] ${on ? 'text-zinc-200' : 'text-zinc-500'}`}>
+                        <Eye size={10} aria-hidden="true" />{on ? '지도에 표시 중' : '지도에서 보기'}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </section>
         )}
@@ -284,6 +367,7 @@ export default function AreaBriefingPanel() {
                         <li key={i} className="text-[12px] text-zinc-300">
                           <span className="text-zinc-100">{n.place}</span>
                           <span className="text-zinc-500"> · 2시간 {n.count2h}건 (평소의 {n.ratio.toFixed(1)}배)</span>
+                          {n.topic && <p className="text-[11.5px] text-zinc-300">{n.topic}</p>}
                           <div className="flex flex-wrap gap-x-2">
                             {n.topUrls.slice(0, 3).map((u) => (
                               <a key={u} href={u} target="_blank" rel="noopener noreferrer"

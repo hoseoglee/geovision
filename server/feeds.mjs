@@ -395,9 +395,12 @@ export function parseGdeltExport(csv) {
     const lat = Number(r[56]), lng = Number(r[57]);
     if (!r[56] || !validLatLng(lat, lng)) continue;
     const k = cell1(lat, lng);
-    const a = agg[k] || (agg[k] = { n: 0, c: 0, names: {}, urls: [] });
+    const a = agg[k] || (agg[k] = { n: 0, c: 0, names: {}, urls: [], roots: {}, actors: {} });
     a.n++;
     const root = parseInt(r[28], 10); if (root >= 14 && root <= 20) a.c++;
+    // '무슨 일인지' 한 줄 요약 재료: 사건 유형(CAMEO 대분류)과 행위자 이름
+    const rc = r[28]?.trim(); if (/^\d{2}$/.test(rc)) a.roots[rc] = (a.roots[rc] || 0) + 1;
+    for (const an of [r[6], r[16]]) { const s = an?.trim(); if (s) a.actors[s] = (a.actors[s] || 0) + 1; }
     const nm = cleanPlaceName(r[52]); if (nm) a.names[nm] = (a.names[nm] || 0) + 1;
     const url = r[60]?.trim(), men = Number(r[31]) || 0;
     if (url && !a.urls.some((u) => u[0] === url)) { a.urls.push([url, men]); if (a.urls.length > 6) { a.urls.sort((x, y) => y[1] - x[1]); a.urls.length = 3; } }
@@ -405,8 +408,85 @@ export function parseGdeltExport(csv) {
   for (const a of Object.values(agg)) {
     a.urls.sort((x, y) => y[1] - x[1]); a.urls.length = Math.min(a.urls.length, 3);
     a.names = Object.fromEntries(Object.entries(a.names).sort((x, y) => y[1] - x[1]).slice(0, 3));
+    a.actors = Object.fromEntries(Object.entries(a.actors).sort((x, y) => y[1] - x[1]).slice(0, 6));
   }
   return agg;
+}
+
+// ── 보도 급증 한 줄 요약 — GDELT 사건 유형(CAMEO)과 행위자로 "누가·어떤 일" 을 만든다(LLM 없이 즉시) ──
+// 둘을 '·' 로 잇기 때문에 각 이름은 '·' 없는 한 낱말로
+const ROOT_KO = {
+  '01': '성명', '02': '요청', '03': '협력 의사', '04': '회담', '05': '외교 협력',
+  '06': '실질 협력', '07': '원조', '08': '양보', '09': '조사', '10': '요구', '11': '비난',
+  '12': '거부', '13': '위협', '14': '시위', '15': '무력 과시', '16': '제재',
+  '17': '체포', '18': '공격', '19': '교전', '20': '대량 폭력',
+};
+const ROLE_KO = {
+  POLICE: '경찰', 'POLICE OFFICER': '경찰', OFFICER: '경찰', GOVERNMENT: '정부', MILITARY: '군', ARMY: '군',
+  SOLDIER: '군인', TROOP: '군', 'SECURITY FORCE': '보안군', 'SECURITY FORCES': '보안군', PRESIDENT: '대통령',
+  'PRIME MINISTER': '총리', MINISTER: '장관', PROTESTER: '시위대', PROTESTERS: '시위대', STUDENT: '학생',
+  STUDENTS: '학생', OPPOSITION: '야권', REBEL: '반군', REBELS: '반군', MILITANT: '무장세력', MILITANTS: '무장세력',
+  TERRORIST: '테러범', CIVILIAN: '민간인', COURT: '법원', JUDGE: '판사', PARLIAMENT: '의회', LAWMAKER: '의원',
+  CONGRESS: '의회', SENATE: '상원', COMPANY: '기업', BUSINESS: '기업', JOURNALIST: '기자', PRISON: '교도소',
+  PRISONER: '수감자', CRIMINAL: '범죄자', SUSPECT: '용의자', ATTACKER: '공격자', GUNMAN: '총격범',
+  CHILDREN: '어린이', CHILD: '어린이', WOMEN: '여성', WOMAN: '여성', CITIZEN: '시민', RESIDENTS: '주민',
+  RESIDENT: '주민', MAYOR: '시장', OFFICIAL: '관리', OFFICIALS: '관리', AUTHORITIES: '당국',
+  FIREFIGHTER: '소방관', FIREFIGHTERS: '소방관', DOCTOR: '의사', HOSPITAL: '병원', TEACHER: '교사',
+  WORKER: '노동자', WORKERS: '노동자', UNION: '노조', MIGRANT: '이주민', MIGRANTS: '이주민', REFUGEE: '난민',
+  REFUGEES: '난민', VICTIM: '피해자', POLITICIAN: '정치인', ACTIVIST: '활동가', LEADER: '지도자',
+  AIRLINE: '항공사', SCHOOL: '학교', UNIVERSITY: '대학', CHURCH: '교회', MOSQUE: '모스크', ISLAMIC: '이슬람',
+  MUSLIM: '무슬림', ISLAMIST: '이슬람주의자', POPE: '교황', KING: '국왕', HAMAS: '하마스', HEZBOLLAH: '헤즈볼라',
+  TALIBAN: '탈레반', HOUTHI: '후티', HOUTHIS: '후티', NATO: '나토', 'EUROPEAN UNION': '유럽연합',
+  'UNITED NATIONS': '유엔', 'THE US': '미국', AMERICAN: '미국', BRITAIN: '영국', BRITISH: '영국', UK: '영국',
+  KOREA: '한국', RUSSIAN: '러시아', UKRAINIAN: '우크라이나', CHINESE: '중국', ISRAELI: '이스라엘',
+  PALESTINIAN: '팔레스타인', IRANIAN: '이란', 'CZECH REPUBLIC': '체코',
+};
+// 한 줄 요약에 쓸모없는 행위자(출처 매체 종류 등)
+const ACTOR_NOISE = new Set(['BLOG', 'ONLINE', 'INTERNET', 'WEBSITE', 'MEDIA', 'NEWSPAPER', 'COMPANY']);
+// 나라 이름(영문 대문자) → 한국어. Node ICU 의 지역 이름표를 그대로 쓴다
+const COUNTRY_KO = (() => {
+  const m = new Map();
+  try {
+    const en = new Intl.DisplayNames(['en'], { type: 'region' }), ko = new Intl.DisplayNames(['ko'], { type: 'region' });
+    for (let i = 65; i < 91; i++) for (let j = 65; j < 91; j++) {
+      const c = String.fromCharCode(i, j); let e, k;
+      try { e = en.of(c); k = ko.of(c); } catch { continue; }
+      if (e && k && e !== c && k !== c) m.set(e.toUpperCase(), k);
+    }
+  } catch { /* ICU 없음 — 영문 그대로 */ }
+  return m;
+})();
+function actorKo(name) {
+  const u = name.toUpperCase();
+  return ROLE_KO[u] || COUNTRY_KO.get(u) || name.toLowerCase().replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
+}
+/** roots·actors 집계 → "소방관·경찰 — 교전 관련 보도". 재료가 없으면 null */
+export function newsTopic(roots, actors, place = '') {
+  const total = Object.values(roots || {}).reduce((s, v) => s + v, 0);
+  if (!total) return null;
+  // 분쟁성 유형(13~20)은 덜 흔해도 '무슨 일'의 핵심이라 15% 이상이면 앞에 둔다
+  const isHot = (rc) => Number(rc) >= 13;
+  const picked = Object.entries(roots)
+    .filter(([rc, v]) => ROOT_KO[rc] && v / total >= (isHot(rc) ? 0.15 : 0.2))
+    .sort((a, b) => (isHot(b[0]) - isHot(a[0])) || b[1] - a[1])
+    .slice(0, 2).map(([rc]) => ROOT_KO[rc]);
+  if (!picked.length) {
+    const top = Object.entries(roots).sort((a, b) => b[1] - a[1])[0];
+    if (top && ROOT_KO[top[0]]) picked.push(ROOT_KO[top[0]]);
+  }
+  // 행위자: 잡음 제외, 제목(장소)에 이미 있는 이름은 다른 행위자가 있으면 뒤로
+  const placeU = String(place).toUpperCase();
+  const names = [];
+  for (const [an] of Object.entries(actors || {}).sort((a, b) => b[1] - a[1])) {
+    const u = an.toUpperCase();
+    if (ACTOR_NOISE.has(u)) continue;
+    const ko = actorKo(an);
+    if (!names.some((x) => x.ko === ko)) names.push({ ko, inPlace: placeU.includes(u) });
+  }
+  names.sort((a, b) => a.inPlace - b.inPlace);
+  const who = names.slice(0, 2).map((x) => x.ko).join('·');
+  const what = picked.join('·');
+  return who ? `${who} — ${what} 관련 보도` : `${what} 관련 보도`;
 }
 async function fetchSlot(ms) {
   const r = await fetchRaw(slotUrl(ms), { timeout: 60_000 });
@@ -427,7 +507,12 @@ async function pollNews() {
   news.missing = (news.missing || []).filter((k) => k > keep);
   // 최신부터 거꾸로 24h 채움(첫 실행 백필 포함) — 최근 2h 가 먼저 채워지도록, 순차 1개씩
   const todo = [];
-  for (let t = latest; t > keep; t -= SLOT) if (!news.slots[t] && !news.missing.includes(t)) todo.push(t);
+  for (let t = latest; t > keep; t -= SLOT) {
+    const s = news.slots[t];
+    // 최근 2h 슬롯이 유형·행위자 집계 전(옛 형식)이면 한 번 다시 받는다 — 한 줄 요약(topic)이 배포 직후부터 나오도록
+    const old = s && t > latest - 2 * HOUR && Object.values(s).length > 0 && !Object.values(s)[0].roots;
+    if ((!s || old) && !news.missing.includes(t)) todo.push(t);
+  }
   let fetched = 0, errs = 0;
   for (const t of todo) {
     try {
@@ -477,8 +562,10 @@ function buildNews(latest) {
       const L = labels[k] || (labels[k] = {});
       for (const [nm, c] of Object.entries(a.names)) L[nm] = (L[nm] || 0) + c;
       if (+t < winStart) continue;
-      const x = cur[k] || (cur[k] = { n: 0, c: 0, urls: [] });
+      const x = cur[k] || (cur[k] = { n: 0, c: 0, urls: [], roots: {}, actors: {} });
       x.n += a.n; x.c += a.c; x.urls.push(...a.urls);
+      for (const [rc, v] of Object.entries(a.roots || {})) x.roots[rc] = (x.roots[rc] || 0) + v;
+      for (const [an, v] of Object.entries(a.actors || {})) x.actors[an] = (x.actors[an] || 0) + v;
     }
   }
   const hours = Object.keys(news.hourly).map(Number).filter((h) => h < winStart);
@@ -498,7 +585,7 @@ function buildNews(latest) {
     // 이미 저장된 슬롯(news_state.json)에는 정리 전 이름이 남아 있어 출력 직전에도 한 번 더 정리한다
     const label = cleanPlaceName(Object.entries(labels[k] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '') || k;
     // 기준선 이력이 6시간 미만(첫 백필 중)이면 비교가 무의미하므로 spike 판정 보류
-    items.push({ place: label, lat, lng, cell: k, count2h: x.n, baseline2h: +baseline.toFixed(2), ratio: +ratio.toFixed(2), conflict: +(x.c / x.n).toFixed(3), topUrls: urls, spike: spanH >= 6 && ratio >= 3 && x.n >= 10 });
+    items.push({ place: label, lat, lng, cell: k, count2h: x.n, baseline2h: +baseline.toFixed(2), ratio: +ratio.toFixed(2), conflict: +(x.c / x.n).toFixed(3), topUrls: urls, topic: newsTopic(x.roots, x.actors, label), spike: spanH >= 6 && ratio >= 3 && x.n >= 10 });
   }
   items.sort((a, b) => b.ratio - a.ratio);
   setFeed('news', items.slice(0, 600), { latestSlot: latest, slots: Object.keys(news.slots).length, historyHours: spanH, baselineMode: spanH >= 72 ? 'history' : spanH >= 6 ? 'own-or-median' : 'warming-up', median2h: median });
