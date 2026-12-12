@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { ChevronRight, ChevronDown, RefreshCw, CircleCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronRight, ChevronDown, RefreshCw, CircleCheck, X } from 'lucide-react';
 import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStore';
 import {
   KindIcon, KIND_META, SEVERITY_META, timeAgo, staleDataLabel, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
@@ -120,9 +121,17 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
 /** "지금 중요한 사건" 목록 — 첫 화면 */
 const FOLD_N = 4;
 
-export default function TopEventsPanel({ compact = false }: { compact?: boolean }) {
+export default function TopEventsPanel({ compact = false, expanded = false }: { compact?: boolean; expanded?: boolean }) {
   // 사건 카드가 왼쪽 패널을 다 차지해 아래 메뉴(지도에 표시·더 보기)가 밀려나던 문제 — 기본은 상위 몇 건만
-  const [showAll, setShowAll] = useState(false);
+  // (별도 카드로 띄울 때는 자리가 넉넉하니 처음부터 전부)
+  const [showAll, setShowAll] = useState(expanded);
+  // 카드에서는 세계/한국을 골라 본다(선택 기억). 폰 시트(compact)는 예전처럼 둘 다
+  const [scope, setScopeState] = useState<'world' | 'kr'>(() => {
+    try { return localStorage.getItem('gv.eventsScope') === 'kr' ? 'kr' : 'world'; } catch { return 'world'; }
+  });
+  const setScope = (v: 'world' | 'kr') => { setScopeState(v); try { localStorage.setItem('gv.eventsScope', v); } catch { /* 무시 */ } };
+  const showWorld = !expanded || scope === 'world';
+  const showKr = !expanded || scope === 'kr';
   const selectedId = useIntelStore((s) => s.selectedEventId);
   const collapse = () => {
     setShowAll(false);
@@ -140,8 +149,25 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
 
   return (
     <section aria-labelledby="top-events-title">
-      <div className={`flex items-center mb-1.5 ${compact ? 'justify-end' : 'justify-between'}`}>
-        <h3 id="top-events-title" className={compact ? 'sr-only' : 'text-[13px] font-semibold text-zinc-100'}>지금 중요한 사건</h3>
+      <div className={`flex items-center ${expanded ? 'mb-2.5' : 'mb-1.5'} ${compact ? 'justify-end' : 'justify-between'}`}>
+        <h3 id="top-events-title" className={compact || expanded ? 'sr-only' : 'text-[13px] font-semibold text-zinc-100'}>지금 중요한 사건</h3>
+        {expanded && (
+        <div role="tablist" aria-label="사건 범위" className="inline-flex p-0.5 rounded-lg bg-white/[0.06] border border-white/10">
+          {([['world', '세계', events.length], ['kr', '한국', domestic.length]] as const).map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={scope === id}
+              onClick={() => setScope(id)}
+              className={`px-3.5 py-1 rounded-md text-[12.5px] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                ${scope === id ? 'bg-white/15 text-zinc-50 font-semibold' : 'text-zinc-400 hover:text-zinc-100'}`}
+            >
+              {label} <span className="text-[11px] font-normal text-zinc-400">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
         {/* 펼친 채 위쪽을 보던 사람이 목록 끝까지 내려가지 않고 접을 수 있게 */}
         {showAll && (
           <button
@@ -166,7 +192,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
       </div>
 
       {/* 실제 사건 수로 계산한 한 줄 상황 — 예전 THREAT ASSESSMENT 대체 */}
-      {events.length > 0 && !compact && (
+      {showWorld && events.length > 0 && !compact && (
         <p className="text-[11.5px] text-zinc-400 mb-2">
           {critical > 0 && <span className="text-[#ff453a]">심각 {critical}건</span>}
           {critical > 0 && warning > 0 && ' · '}
@@ -176,17 +202,17 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
         </p>
       )}
 
-      {error && events.length === 0 && (
+      {showWorld && error && events.length === 0 && (
         <div role="alert" className="rounded-lg border border-[#ff453a]/30 bg-[#ff453a]/5 px-3 py-2 text-[12px] text-zinc-300">
           사건 목록을 불러오지 못했습니다. ({error})
           <button type="button" onClick={() => fetchTop()} className="ml-2 underline text-zinc-100">다시 시도</button>
         </div>
       )}
-      {error && events.length > 0 && (
+      {showWorld && error && events.length > 0 && (
         <p className="text-[11px] text-[#ff9f0a] mb-1">최신 정보를 받지 못해 이전 목록을 보여드립니다.</p>
       )}
 
-      {!error && events.length === 0 && (loading || !lastCheckedAt) && (
+      {showWorld && !error && events.length === 0 && (loading || !lastCheckedAt) && (
         <ul className="space-y-1.5" aria-busy="true" aria-label="사건 불러오는 중">
           {[0, 1, 2].map((i) => (
             <li key={i} className="h-12 rounded-lg bg-white/[0.04] animate-pulse" />
@@ -194,14 +220,14 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
         </ul>
       )}
 
-      {!error && events.length === 0 && !loading && lastCheckedAt && (
+      {showWorld && !error && events.length === 0 && !loading && lastCheckedAt && (
         <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-3 text-center">
           <p className="text-[12.5px] text-zinc-300">지금 큰 사건이 없습니다</p>
           <p className="text-[11px] text-zinc-500 mt-0.5">{clock(lastCheckedAt)}에 확인했습니다. 2분마다 다시 확인합니다.</p>
         </div>
       )}
 
-      {events.length > 0 && (
+      {showWorld && events.length > 0 && (
         <>
           <ol className="space-y-1">
             {events.map((ev, i) => (i < FOLD_N || showAll || ev.id === selectedId) && (
@@ -221,10 +247,16 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
           )}
         </>
       )}
-      {domestic.length > 0 && (
-        <div className="mt-3" role="group" aria-labelledby="kr-events-title">
+      {expanded && scope === 'kr' && domestic.length === 0 && (
+        <p className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-3 text-center text-[12.5px] text-zinc-300">
+          최근 24시간 동안 국내 재난문자·기상특보·지진이 없습니다
+        </p>
+      )}
+      {showKr && domestic.length > 0 && (
+        <div className={expanded ? '' : 'mt-3'} role="group" aria-labelledby="kr-events-title">
           <h3 id="kr-events-title" className="text-[13px] font-semibold text-zinc-50 mb-1">
-            우리나라 <span className="text-[11.5px] font-normal text-zinc-400">· 최근 24시간 재난문자·특보·지진</span>
+            {expanded ? <span className="text-[11.5px] font-normal text-zinc-400">최근 24시간 재난문자·특보·지진 · 누르면 그곳으로 이동합니다</span>
+              : <>우리나라 <span className="text-[11.5px] font-normal text-zinc-400">· 최근 24시간 재난문자·특보·지진</span></>}
           </h3>
           <ul className="space-y-1">
             {domestic.map((ev) => {
@@ -255,5 +287,104 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
       )}
       {!compact && <MarketStrip />}
     </section>
+  );
+}
+
+/**
+ * PC 왼쪽 패널의 "지금 중요한 사건" 한 줄 (2026-12-12 — 사건 목록이 패널을 너무 많이 차지).
+ * 누르면 지도 위에 별도 카드로 목록을 띄운다. 열림 상태는 기억한다.
+ */
+const CARD_KEY = 'gv.eventsCardOpen';
+export function TopEventsLauncher() {
+  const events = useIntelStore((s) => s.events);
+  const domestic = useIntelStore((s) => s.domestic);
+  const loading = useIntelStore((s) => s.loading);
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(CARD_KEY) === '1'; } catch { return false; }
+  });
+  const [left, setLeft] = useState(332);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const critical = events.filter((e) => e.severity === 'critical').length;
+  const warning = events.filter((e) => e.severity === 'warning').length;
+  const top = events[0];
+
+  const setOpenSaved = (v: boolean) => {
+    setOpen(v);
+    try { localStorage.setItem(CARD_KEY, v ? '1' : '0'); } catch { /* 저장 못 해도 동작은 그대로 */ }
+  };
+  const close = () => { setOpenSaved(false); requestAnimationFrame(() => btnRef.current?.focus()); };
+
+  // 카드는 왼쪽 패널 바로 오른쪽에 붙인다(패널을 접으면 왼쪽 끝으로)
+  useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const panel = btnRef.current?.closest('[data-map-occluder="left"]') as HTMLElement | null;
+      const r = (panel ?? btnRef.current)?.getBoundingClientRect();
+      setLeft(r && r.width > 0 ? Math.round(r.right + 12) : 12);
+    };
+    place();
+    window.addEventListener('resize', place);
+    const t = setInterval(place, 600); // 패널 접기·펼치기 애니메이션 따라가기
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    requestAnimationFrame(() => closeRef.current?.focus());
+    return () => { window.removeEventListener('resize', place); clearInterval(t); window.removeEventListener('keydown', onKey); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => (open ? close() : setOpenSaved(true))}
+        aria-expanded={open}
+        aria-controls="top-events-card"
+        className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+          ${open ? 'bg-white/[0.12] border-white/30' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
+      >
+        <span className="flex items-center gap-2">
+          <span className="text-[13px] font-semibold text-zinc-50">지금 중요한 사건</span>
+          <span className="text-[11.5px]">
+            {critical > 0 && <span className="text-[#ff453a]">심각 {critical}</span>}
+            {critical > 0 && warning > 0 && <span className="text-zinc-500"> · </span>}
+            {warning > 0 && <span className="text-[#ff9f0a]">주의 {warning}</span>}
+            {domestic.length > 0 && <span className="text-zinc-400"> · 국내 {domestic.length}</span>}
+          </span>
+          <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? '닫기' : '목록 보기'}</span>
+          <ChevronRight size={14} aria-hidden="true" className={`text-zinc-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+        <span className="block mt-1 text-[12px] text-zinc-300 truncate">
+          {top ? <>1위 · {top.title}</> : loading ? '불러오는 중…' : '지금 큰 사건이 없습니다'}
+        </span>
+      </button>
+      {open && createPortal(
+        <div
+          id="top-events-card"
+          role="dialog"
+          aria-label="지금 중요한 사건"
+          className="hidden md:flex fixed z-40 top-16 w-[380px] max-h-[calc(100vh-120px)] flex-col rounded-2xl border border-white/15 bg-zinc-950/90 backdrop-blur-xl shadow-2xl"
+          style={{ left }}
+        >
+          <div className="flex items-center px-4 pt-3 pb-1">
+            <h2 className="flex-1 text-[14px] font-semibold text-zinc-50">지금 중요한 사건</h2>
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={close}
+              aria-label="사건 카드 닫기 (Esc)"
+              className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 scrollbar-thin scrollbar-thumb-zinc-700">
+            <TopEventsPanel expanded />
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

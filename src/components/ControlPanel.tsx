@@ -18,7 +18,7 @@ import CCTVFilter from './CCTVFilter';
 import { CCTV_KINDS } from '@/providers/CCTVProvider';
 import { MeasurementControls } from './MeasurementPanel';
 import AnalyticsDashboard from './AnalyticsDashboard';
-import TopEventsPanel from './intel/TopEventsPanel';
+import { TopEventsLauncher } from './intel/TopEventsPanel';
 import CyberKevPanel from './intel/CyberKevPanel';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
@@ -346,7 +346,7 @@ export default function ControlPanel() {
         {/* 폰: 레이어 칩을 맨 위로(flex order), PC: 원래 순서(md:order-none) */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-5 scrollbar-thin scrollbar-thumb-zinc-700">
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
-          <div className="hidden md:block"><TopEventsPanel /></div>
+          <div className="hidden md:block"><TopEventsLauncher /></div>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
