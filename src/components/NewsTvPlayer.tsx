@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, LoaderCircle, Volume2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, LoaderCircle, Tv, Volume2, X } from 'lucide-react';
 import { useNewsTvStore, newsTvPlayUrl } from '@/store/useNewsTvStore';
 import { countryKo } from '@/store/useRadioStore';
 import YouTubeLive from './YouTubeLive';
@@ -81,6 +81,8 @@ export default function NewsTvPlayer() {
   const cur = useNewsTvStore((s) => s.current);
   const select = useNewsTvStore((s) => s.select);
   const w = useBoxWidth();
+  // 접으면 영상은 숨기고 소리는 계속(라디오 창과 같은 동작)
+  const [mini, setMini] = useState(false);
   useEffect(() => {
     if (!cur) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[data-side-card]')) select(null); };
@@ -93,7 +95,9 @@ export default function NewsTvPlayer() {
     <div role="dialog" aria-label={`뉴스 보기 — ${cur.n}`}
       className="fixed z-[45] left-2 right-2 bottom-[5.5rem] md:left-auto md:right-4 md:bottom-24 md:w-[420px]
         rounded-2xl overflow-hidden border border-white/15 bg-zinc-950/95 backdrop-blur-xl shadow-2xl">
-      <div className="flex items-center gap-2 pl-3 pr-1 py-1">
+      <div className="flex items-center gap-2 pl-4 pr-2 pt-2 pb-1">
+        <Tv size={16} aria-hidden="true" className="text-sky-300 shrink-0" />
+        <h2 className="text-[14px] font-semibold text-zinc-50 shrink-0">뉴스</h2>
         <span className="inline-flex items-center gap-1 px-1.5 py-px rounded text-[10.5px] font-semibold bg-red-500/90 text-white shrink-0">
           <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />실시간
         </span>
@@ -101,6 +105,9 @@ export default function NewsTvPlayer() {
           <span className="block text-[13px] font-semibold text-zinc-50 truncate" title={cur.n}>{cur.n}</span>
           <span className="block text-[11px] text-zinc-400 truncate">{sub}</span>
         </span>
+        <button type="button" onClick={() => setMini(!mini)} aria-expanded={!mini} aria-label={mini ? '뉴스 영상 펼치기' : '뉴스 영상 접기 — 소리는 계속 나옵니다'} className={BTN}>
+          {mini ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+        </button>
         {cur.hp && (
           <a href={cur.yt ? `https://www.youtube.com/watch?v=${cur.yt}` : cur.hp} target="_blank" rel="noopener noreferrer"
             aria-label={`${cur.n} ${cur.yt ? '유튜브에서' : '누리집에서'} 열기 (새 창)`} title={cur.yt ? '유튜브에서 보기' : '방송사 누리집'} className={BTN}>
@@ -111,9 +118,11 @@ export default function NewsTvPlayer() {
           <X size={16} aria-hidden="true" />
         </button>
       </div>
+      <div className={mini ? 'h-0 overflow-hidden' : ''}>
       {cur.yt
         ? <YouTubeLive key={cur.yt} videoId={cur.yt} width={w} height={Math.round((w * 9) / 16)} title={cur.n} />
         : <HlsNews key={cur.id} src={newsTvPlayUrl(cur)} title={cur.n} />}
+      </div>
     </div>
   );
 }
