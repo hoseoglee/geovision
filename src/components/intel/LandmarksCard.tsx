@@ -1,7 +1,9 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { MapPin, Play, Search } from 'lucide-react';
+import { ChevronDown, MapPin, Play, Search } from 'lucide-react';
+import type { CCTVData } from '@/providers/CCTVProvider';
+import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
-import { camsForLandmark, getAllCCTVs, setSelectedCCTV, subscribeAllCCTVs } from '@/providers/CCTVProvider';
+import { camsForLandmark, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -48,16 +50,24 @@ function LandmarkList({ list }: { list: Lm[] }) {
     return [...m.entries()];
   }, [list, q]);
 
-  const go = (l: Lm) => {
-    const cams = camsForLandmark(l.name);
-    flyTo({ lat: l.lat, lng: l.lng, altKm: 4 });
+  // 카메라가 여러 대인 명소는 펼쳐서 한 대씩 골라 본다(2026-12-12 사용자 요청)
+  const [openName, setOpenName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
+  const playing = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV);
+
+  const play = (l: Lm, cam: CCTVData | undefined) => {
+    flyTo({ lat: cam?.lat ?? l.lat, lng: cam?.lng ?? l.lng, altKm: 4 });
     setMapFocus({ id: `landmark:${l.name}`, lat: l.lat, lng: l.lng, label: l.name });
-    if (cams[0]) setSelectedCCTV(cams[0]);
+    if (cam) setSelectedCCTV(cam);
     setCurrentName(l.name);
     localStorage.setItem('gv.landmarkPlaying', l.name);
-    // 폰: 지도와 영상이 보이게 메뉴 서랍을 닫는다
-    if (!window.matchMedia('(min-width: 768px)').matches) setMobilePanelOpen(false);
   };
+  const go = (l: Lm) => {
+    play(l, camsForLandmark(l.name)[0]);
+    setOpenName(l.n > 1 ? l.name : null);
+    // 폰: 하나뿐이면 지도와 영상이 보이게 서랍을 닫는다(여러 대면 고를 수 있게 둔다)
+    if (l.n <= 1 && !window.matchMedia('(min-width: 768px)').matches) setMobilePanelOpen(false);
+  };
+  const kindOf = (c: CCTVData) => (c.hlsUrl || c.embedUrl?.includes('youtube') ? '실시간' : c.source === 'windy' ? 'Windy' : c.imageUrl || c.videoUrl ? '정지화면' : '공식 페이지');
 
   return (
     <div>
@@ -78,20 +88,54 @@ function LandmarkList({ list }: { list: Lm[] }) {
           <ul className="space-y-1">
             {items.map((l) => (
               <li key={l.name}>
-                <button
-                  type="button"
-                  onClick={() => go(l)}
-                  aria-label={`${l.name}, 카메라 ${l.n}대. 누르면 그곳으로 가서 바로 재생합니다`}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-                    ${currentName === l.name ? 'bg-amber-300/15 border-amber-300/50' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
-                >
-                  {currentName === l.name
-                    ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
-                    : <MapPin size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
-                  <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{l.name}</span>
-                  <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? '재생 중' : `${l.n}대`}</span>
-                  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500 shrink-0"><path d="m9 18 6-6-6-6" /></svg>
-                </button>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => go(l)}
+                    aria-label={`${l.name}, 카메라 ${l.n}대. 누르면 그곳으로 가서 바로 재생합니다`}
+                    className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                      ${currentName === l.name ? 'bg-amber-300/15 border-amber-300/50' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
+                  >
+                    {currentName === l.name
+                      ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
+                      : <MapPin size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
+                    <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{l.name}</span>
+                    <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? '재생 중' : `${l.n}대`}</span>
+                  </button>
+                  {l.n > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenName(openName === l.name ? null : l.name)}
+                      aria-expanded={openName === l.name}
+                      aria-label={`${l.name} 카메라 ${l.n}대 ${openName === l.name ? '접기' : '펼쳐서 고르기'}`}
+                      className="w-8 shrink-0 flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+                    >
+                      <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openName === l.name ? 'rotate-180' : ''}`} />
+                    </button>
+                  )}
+                </div>
+                {openName === l.name && (
+                  <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={`${l.name} 카메라`}>
+                    {camsForLandmark(l.name).map((c, k) => {
+                      const on = playing?.id === c.id;
+                      return (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            onClick={() => play(l, c)}
+                            aria-current={on || undefined}
+                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                              ${on ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-300 hover:bg-white/[0.06]'}`}
+                          >
+                            <span className="text-[11px] text-zinc-500 w-4 shrink-0 text-right">{k + 1}</span>
+                            <span className="flex-1 min-w-0 truncate text-[12px]">{cleanName(c)}</span>
+                            <span className={`text-[10.5px] shrink-0 ${on ? 'text-amber-300' : 'text-zinc-500'}`}>{on ? '재생 중' : kindOf(c)}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

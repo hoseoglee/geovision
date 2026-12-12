@@ -1923,7 +1923,6 @@ export const LANDMARK_OF: Record<string, string> = {
   'new-york-las-vegas-aerie-view-live': '라스베이거스 스트립',
   'vegas-strip': '라스베이거스 스트립',
   'vegas-strip-2': '라스베이거스 스트립',
-  'niagara-falls-niagara-falls-live-cam-2': '나이아가라 폭포(미국)',
   'niagara-falls-earthcam-live-niagara-falls': '나이아가라 폭포(미국)',
   'washington-washington-dc-live-from-axis-communicat': '워싱턴 백악관·의사당',
   'washington-dc-white-house-live-cam-washington-dc-u': '워싱턴 백악관·의사당',

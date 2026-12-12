@@ -160,7 +160,7 @@ export function useNearbyCctvs(lat: number | undefined, lng: number | undefined,
 }
 
 /** 카메라 이름의 이모지·장식 기호를 걷어내고, 비면 도시 이름으로 */
-function cleanName(c: CCTVData) {
+export function cleanName(c: CCTVData) {
   const n = c.name.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s+/g, ' ').trim();
   return n || c.city || '생중계';
 }
