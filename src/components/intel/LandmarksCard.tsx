@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Search, Star } from 'lucide-react';
+import { MapPin, Play, Search } from 'lucide-react';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
 import { camsForLandmark, getAllCCTVs, setSelectedCCTV, subscribeAllCCTVs } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
@@ -35,7 +35,8 @@ export function LandmarksLauncher() {
 
 function LandmarkList({ list }: { list: Lm[] }) {
   const [q, setQ] = useState('');
-  const [currentName, setCurrentName] = useState<string | null>(null);
+  // 카드를 다시 열어도 지금 재생 중인 명소가 보이게(기억)
+  const [currentName, setCurrentName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
   const setMapFocus = useAppStore((s) => s.setMapFocus);
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
 
@@ -53,6 +54,7 @@ function LandmarkList({ list }: { list: Lm[] }) {
     setMapFocus({ id: `landmark:${l.name}`, lat: l.lat, lng: l.lng, label: l.name });
     if (cams[0]) setSelectedCCTV(cams[0]);
     setCurrentName(l.name);
+    localStorage.setItem('gv.landmarkPlaying', l.name);
     // 폰: 지도와 영상이 보이게 메뉴 서랍을 닫는다
     if (!window.matchMedia('(min-width: 768px)').matches) setMobilePanelOpen(false);
   };
@@ -83,7 +85,9 @@ function LandmarkList({ list }: { list: Lm[] }) {
                   className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                     ${currentName === l.name ? 'bg-amber-300/15 border-amber-300/50' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
                 >
-                  <Star size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
+                  {currentName === l.name
+                    ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
+                    : <MapPin size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
                   <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{l.name}</span>
                   <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? '재생 중' : `${l.n}대`}</span>
                   <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500 shrink-0"><path d="m9 18 6-6-6-6" /></svg>

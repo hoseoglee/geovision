@@ -23,6 +23,8 @@ function setCurrent(v: SideCardId | null) {
   listeners.forEach((f) => f());
 }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+/** 카드가 열리고 닫힐 때 — CCTV 창이 카드를 피해 자리를 옮기는 데 쓴다 */
+export const subscribeSideCard = subscribe;
 
 export function useSideCard(id: SideCardId): [boolean, (open: boolean) => void] {
   const cur = useSyncExternalStore(subscribe, () => current);

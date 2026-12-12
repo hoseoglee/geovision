@@ -89,7 +89,7 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
               text-purple-400 border-purple-500/40 bg-purple-900/30 hover:bg-purple-800/40"
           >
             <span className="text-xs">◉</span>
-            <span>AI ANALYZE</span>
+            <span>AI 로 화면 분석</span>
           </button>
         </div>
       )}
@@ -98,7 +98,7 @@ export default function CCTVAnalysis({ cctv }: { cctv: CCTVData }) {
       {loading && (
         <div className="px-3 py-3 text-center">
           <span className="text-purple-400 text-[10px] font-bold tracking-widest animate-pulse">
-            ANALYZING FEED...
+            화면 분석 중…
           </span>
         </div>
       )}
