@@ -58,7 +58,7 @@ export function LandmarksLauncher() {
       </div>
       {tab === 'landmark'
         ? <LandmarkList key="lm" list={list} placeholder="명소·나라 이름으로 찾기 (예: 에펠, 일본)" />
-        : <LandmarkList key="city" list={cities} limit={CITY_SHOW} placeholder="도시·나라 이름으로 찾기 (예: 취리히, 스위스)" />}
+        : <LandmarkList key="city" list={cities} limit={CITY_SHOW} placeholder="도시(영문)·나라 이름으로 찾기 (예: Tokyo, 스위스)" />}
     </MenuCardItem>
   );
 }
@@ -163,10 +163,13 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                             aria-checked={checked}
                             aria-label={`${cleanName(c)} 동시 보기에 ${checked ? '빼기' : '더하기'}`}
                             onClick={() => setFullMsg(!toggleMultiCCTV(c))}
-                            className={`w-5 h-5 shrink-0 flex items-center justify-center rounded border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-                              ${checked ? 'bg-amber-300 border-amber-300 text-zinc-900' : 'border-white/25 text-transparent hover:border-white/50'}`}
+                            className="w-8 h-8 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
                           >
-                            <Check size={12} aria-hidden="true" />
+                            {/* 보이는 네모는 작게, 누르는 영역은 넓게(폰 손가락) */}
+                            <span className={`w-5 h-5 flex items-center justify-center rounded border transition-colors
+                              ${checked ? 'bg-amber-300 border-amber-300 text-zinc-900' : 'border-white/25 text-transparent hover:border-white/50'}`}>
+                              <Check size={12} aria-hidden="true" />
+                            </span>
                           </button>
                           <button
                             type="button"

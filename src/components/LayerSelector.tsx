@@ -39,7 +39,7 @@ export const GROUPS: { title: string; layers: LayerDef[] }[] = [
       { id: 'conflict', label: '분쟁 사건', source: 'ACLED·UCDP', hint: '최근 7일 교전·폭격·시위·민간인 공격, 사망자 수' },
       { id: 'notam', label: '공역 제한', source: 'EASA·FAA', hint: 'EASA 분쟁지역 회보(국가 단위) + 미국 FAA 임시 비행제한' },
       { id: 'tsunami', label: '쓰나미', source: 'NOAA', hint: '미국 쓰나미경보센터 회보 — 최근 72시간, 경보·주의보·권고는 강조' },
-      { id: 'airraid', label: '우크라이나 경보', source: 'alerts.in.ua', hint: '실시간 공습·포격 경보, 주(州) 단위' },
+      { id: 'airraid', label: '우크라 공습경보', source: 'alerts.in.ua', hint: '실시간 공습·포격 경보, 주(州) 단위' },
       { id: 'grid', label: '전력망', source: 'ENTSO-E·EIA', hint: '유럽 발전설비 비계획 정지 · 미국 수요 vs 예측 편차' },
       { id: 'bgp', label: '인터넷 경로', source: 'Cloudflare', hint: 'BGP 하이재킹·경로 누출·국가 트래픽 급감, 최근 7일' },
       { id: 'outbreaks', label: '감염병 발생', source: 'WHO', hint: 'WHO 질병 발생 소식 최근 60일, 나라 중심에 표시' },

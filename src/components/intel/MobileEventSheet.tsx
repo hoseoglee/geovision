@@ -1,4 +1,5 @@
-import { ChevronUp, History, Layers, LocateFixed, Star, Video } from 'lucide-react';
+import { ChevronUp, History, Layers, LocateFixed, MapPin, Video } from 'lucide-react';
+import { openSideCard } from './SideCard';
 import { useAppStore } from '@/store/useAppStore';
 import { useIntelStore } from '@/store/useIntelStore';
 import TopEventsPanel from './TopEventsPanel';
@@ -16,9 +17,6 @@ export default function MobileEventSheet() {
   const setPanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
   const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
   const toggleOverlay = useAppStore((s) => s.toggleOverlay);
-  const landmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
-  const setLandmarkOnly = useAppStore((s) => s.setCctvLandmarkOnly);
-  const landmarkOn = cctvOn && landmarkOnly;
   const nearbyOpen = useAppStore((s) => s.nearbyCctvOpen);
   const setNearbyOpen = useAppStore((s) => s.setNearbyCctvOpen);
   // 내 근처 CCTV 창이 같은 자리(화면 아래)에 뜨므로 그동안은 숨긴다
@@ -42,7 +40,7 @@ export default function MobileEventSheet() {
             text-zinc-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
           <Layers size={17} aria-hidden="true" />
-          <span className="text-[10.5px] leading-none">레이어</span>
+          <span className="text-[10.5px] leading-none">메뉴</span>
           {layersOn > 0 && (
             <span aria-hidden="true" className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zinc-100 text-zinc-900 text-[10.5px] font-semibold leading-[18px] text-center">
               {layersOn}
@@ -64,20 +62,16 @@ export default function MobileEventSheet() {
           <Video size={17} aria-hidden="true" />
           <span className="text-[10.5px] leading-none">{cctvOn ? 'CCTV 켜짐' : 'CCTV'}</span>
         </button>
-        {/* 랜드마크 CCTV 만 보기(2026-12-12) — 꺼진 상태에서 누르면 CCTV 도 같이 켜진다. 다시 누르면 전체 CCTV 로 */}
+        {/* 주요 명소 카드 열기(2026-12-12 디자인 검토 — 예전 '랜드마크'는 CCTV 필터라 명소 목록·동시 보기에 닿지 못했다. 필터는 '지도에 표시' 카드에) */}
         <button
           type="button"
-          aria-pressed={landmarkOn}
-          onClick={() => setLandmarkOnly(!landmarkOn)}
-          aria-label={landmarkOn ? '랜드마크 CCTV 만 보기 끄기 — 전체 CCTV 표시' : '랜드마크를 비추는 CCTV 만 보기'}
-          className={`relative ml-1.5 my-1.5 px-2.5 flex flex-col items-center justify-center gap-0.5 rounded-xl border
-            focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-            ${landmarkOn ? 'bg-amber-400/20 text-amber-300 border-amber-300/70' : 'border-white/10 bg-white/[0.06] text-zinc-200 active:bg-white/[0.14]'}`}
+          onClick={() => openSideCard('landmarks')}
+          aria-label="주요 명소 열기 — 명소·도시 전경 카메라 목록"
+          className="relative ml-1.5 my-1.5 px-2.5 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-300/40 bg-white/[0.06]
+            text-amber-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
-          {landmarkOn && <span aria-hidden="true" className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-300" />}
-          {/* 지도의 랜드마크 CCTV 별 모양과 같은 아이콘 */}
-          <Star size={17} aria-hidden="true" />
-          <span className="text-[10.5px] leading-none whitespace-nowrap">{landmarkOn ? '랜드마크만' : '랜드마크'}</span>
+          <MapPin size={17} aria-hidden="true" />
+          <span className="text-[10.5px] leading-none whitespace-nowrap">명소</span>
         </button>
         {/* 내 근처 CCTV(2026-12-12) — 내 위치를 찾아 가까운 카메라 목록을 띄우고 가장 가까운 영상을 바로 연다 */}
         <button
