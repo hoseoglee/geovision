@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { ChevronRight, ChevronDown, RefreshCw, CircleCheck, X } from 'lucide-react';
+import { SideCard, SideCardButton, useSideCard } from './SideCard';
+import { ChevronRight, ChevronDown, RefreshCw, CircleCheck } from 'lucide-react';
 import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStore';
 import {
   KindIcon, KIND_META, SEVERITY_META, timeAgo, staleDataLabel, clock, onActivate, Spinner, SourceLinks, NearbyCctvButtons,
@@ -292,98 +292,35 @@ export default function TopEventsPanel({ compact = false, expanded = false }: { 
 
 /**
  * PC 왼쪽 패널의 "지금 중요한 사건" 한 줄 (2026-12-12 — 사건 목록이 패널을 너무 많이 차지).
- * 누르면 지도 위에 별도 카드로 목록을 띄운다. 열림 상태는 기억한다.
+ * 누르면 지도 위에 별도 카드(세계/한국 탭)로 목록을 띄운다.
  */
-const CARD_KEY = 'gv.eventsCardOpen';
 export function TopEventsLauncher() {
   const events = useIntelStore((s) => s.events);
   const domestic = useIntelStore((s) => s.domestic);
   const loading = useIntelStore((s) => s.loading);
-  const [open, setOpen] = useState(() => {
-    try { return localStorage.getItem(CARD_KEY) === '1'; } catch { return false; }
-  });
-  const [left, setLeft] = useState(332);
+  const [open, setOpen] = useSideCard('events');
   const btnRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const critical = events.filter((e) => e.severity === 'critical').length;
   const warning = events.filter((e) => e.severity === 'warning').length;
   const top = events[0];
-
-  const setOpenSaved = (v: boolean) => {
-    setOpen(v);
-    try { localStorage.setItem(CARD_KEY, v ? '1' : '0'); } catch { /* 저장 못 해도 동작은 그대로 */ }
-  };
-  const close = () => { setOpenSaved(false); requestAnimationFrame(() => btnRef.current?.focus()); };
-
-  // 카드는 왼쪽 패널 바로 오른쪽에 붙인다(패널을 접으면 왼쪽 끝으로)
-  useEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const panel = btnRef.current?.closest('[data-map-occluder="left"]') as HTMLElement | null;
-      const r = (panel ?? btnRef.current)?.getBoundingClientRect();
-      setLeft(r && r.width > 0 ? Math.round(r.right + 12) : 12);
-    };
-    place();
-    window.addEventListener('resize', place);
-    const t = setInterval(place, 600); // 패널 접기·펼치기 애니메이션 따라가기
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    requestAnimationFrame(() => closeRef.current?.focus());
-    return () => { window.removeEventListener('resize', place); clearInterval(t); window.removeEventListener('keydown', onKey); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
+  const close = () => { setOpen(false); requestAnimationFrame(() => btnRef.current?.focus()); };
   return (
     <>
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={() => (open ? close() : setOpenSaved(true))}
-        aria-expanded={open}
-        aria-controls="top-events-card"
-        className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-          ${open ? 'bg-white/[0.12] border-white/30' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
-      >
-        <span className="flex items-center gap-2">
-          <span className="text-[13px] font-semibold text-zinc-50">지금 중요한 사건</span>
-          <span className="text-[11.5px]">
-            {critical > 0 && <span className="text-[#ff453a]">심각 {critical}</span>}
-            {critical > 0 && warning > 0 && <span className="text-zinc-500"> · </span>}
-            {warning > 0 && <span className="text-[#ff9f0a]">주의 {warning}</span>}
-            {domestic.length > 0 && <span className="text-zinc-400"> · 국내 {domestic.length}</span>}
-          </span>
-          <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? '닫기' : '목록 보기'}</span>
-          <ChevronRight size={14} aria-hidden="true" className={`text-zinc-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </span>
-        <span className="block mt-1 text-[12px] text-zinc-300 truncate">
-          {top ? <>1위 · {top.title}</> : loading ? '불러오는 중…' : '지금 큰 사건이 없습니다'}
-        </span>
-      </button>
-      {open && createPortal(
-        <div
-          id="top-events-card"
-          role="dialog"
-          aria-label="지금 중요한 사건"
-          className="hidden md:flex fixed z-40 top-16 w-[380px] max-h-[calc(100vh-120px)] flex-col rounded-2xl border border-white/15 bg-zinc-950/90 backdrop-blur-xl shadow-2xl"
-          style={{ left }}
-        >
-          <div className="flex items-center px-4 pt-3 pb-1">
-            <h2 className="flex-1 text-[14px] font-semibold text-zinc-50">지금 중요한 사건</h2>
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={close}
-              aria-label="사건 카드 닫기 (Esc)"
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 scrollbar-thin scrollbar-thumb-zinc-700">
-            <TopEventsPanel expanded />
-          </div>
-        </div>,
-        document.body,
+      <SideCardButton
+        btnRef={btnRef} open={open} onClick={() => (open ? close() : setOpen(true))} controls="top-events-card"
+        title="지금 중요한 사건"
+        badge={<>
+          {critical > 0 && <span className="text-[#ff453a]">심각 {critical}</span>}
+          {critical > 0 && warning > 0 && <span className="text-zinc-500"> · </span>}
+          {warning > 0 && <span className="text-[#ff9f0a]">주의 {warning}</span>}
+          {domestic.length > 0 && <span className="text-zinc-400"> · 국내 {domestic.length}</span>}
+        </>}
+        line={top ? <>1위 · {top.title}</> : loading ? '불러오는 중…' : '지금 큰 사건이 없습니다'}
+      />
+      {open && (
+        <SideCard id="top-events-card" title="지금 중요한 사건" anchorRef={btnRef} onClose={close}>
+          <TopEventsPanel expanded />
+        </SideCard>
       )}
     </>
   );

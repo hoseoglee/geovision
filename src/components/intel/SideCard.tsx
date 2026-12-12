@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+
+/**
+ * 왼쪽 패널의 한 줄 메뉴를 누르면 지도 위에 띄우는 별도 카드 (2026-12-12).
+ * 한 번에 하나만 열린다(사건 ↔ 명소). 어느 카드가 열려 있었는지 기억한다.
+ */
+export type SideCardId = 'events' | 'landmarks';
+const KEY = 'gv.sideCard';
+let current: SideCardId | null = (() => {
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v === 'events' || v === 'landmarks') return v;
+    return localStorage.getItem('gv.eventsCardOpen') === '1' ? 'events' : null; // 예전 저장값
+  } catch { return null; }
+})();
+const listeners = new Set<() => void>();
+function setCurrent(v: SideCardId | null) {
+  current = v;
+  try { localStorage.setItem(KEY, v ?? ''); } catch { /* 저장 못 해도 동작은 그대로 */ }
+  listeners.forEach((f) => f());
+}
+const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+
+export function useSideCard(id: SideCardId): [boolean, (open: boolean) => void] {
+  const cur = useSyncExternalStore(subscribe, () => current);
+  return [cur === id, (open) => setCurrent(open ? id : current === id ? null : current)];
+}
+
+export function SideCard({
+  id, title, anchorRef, onClose, children,
+}: { id: string; title: string; anchorRef: RefObject<HTMLElement | null>; onClose: () => void; children: ReactNode }) {
+  const [left, setLeft] = useState<number | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    // PC: 왼쪽 패널 바로 오른쪽에 붙인다(패널을 접으면 왼쪽 끝). 폰: 화면 양옆 여백만 두고 가득
+    const place = () => {
+      if (!window.matchMedia('(min-width: 768px)').matches) { setLeft(null); return; }
+      const panel = anchorRef.current?.closest('[data-map-occluder="left"]') as HTMLElement | null;
+      const r = panel?.getBoundingClientRect();
+      setLeft(r && r.width > 40 ? Math.round(r.right + 12) : 12);
+    };
+    place();
+    window.addEventListener('resize', place);
+    const t = setInterval(place, 600); // 패널 접기·펼치기 애니메이션 따라가기
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    requestAnimationFrame(() => closeRef.current?.focus());
+    return () => { window.removeEventListener('resize', place); clearInterval(t); window.removeEventListener('keydown', onKey); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return createPortal(
+    <div
+      id={id}
+      role="dialog"
+      aria-label={title}
+      className={`fixed z-40 top-16 flex flex-col rounded-2xl border border-white/15 bg-zinc-950/90 backdrop-blur-xl shadow-2xl
+        max-h-[calc(100vh-120px)] ${left === null ? 'left-3 right-3' : 'w-[380px]'}`}
+      style={left === null ? undefined : { left }}
+    >
+      <div className="flex items-center px-4 pt-3 pb-1">
+        <h2 className="flex-1 text-[14px] font-semibold text-zinc-50">{title}</h2>
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          aria-label={`${title} 닫기 (Esc)`}
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 scrollbar-thin scrollbar-thumb-zinc-700">{children}</div>
+    </div>,
+    document.body,
+  );
+}
+
+/** 왼쪽 패널의 한 줄 메뉴 버튼 모양 (사건·명소 공통) */
+export function SideCardButton({
+  btnRef, open, onClick, controls, title, badge, line,
+}: {
+  btnRef: RefObject<HTMLButtonElement>; open: boolean; onClick: () => void; controls: string;
+  title: string; badge?: ReactNode; line: ReactNode;
+}) {
+  return (
+    <button
+      ref={btnRef}
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-controls={controls}
+      className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+        ${open ? 'bg-white/[0.12] border-white/30' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
+    >
+      <span className="flex items-center gap-2">
+        <span className="text-[13px] font-semibold text-zinc-50">{title}</span>
+        {badge && <span className="text-[11.5px]">{badge}</span>}
+        <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? '닫기' : '목록 보기'}</span>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          className={`text-zinc-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}><path d="m9 18 6-6-6-6" /></svg>
+      </span>
+      <span className="block mt-1 text-[12px] text-zinc-300 truncate">{line}</span>
+    </button>
+  );
+}

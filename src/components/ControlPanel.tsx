@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, History, LocateFixed, ShieldCheck, Star, Video, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History, LocateFixed, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -19,6 +19,7 @@ import { CCTV_KINDS } from '@/providers/CCTVProvider';
 import { MeasurementControls } from './MeasurementPanel';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
+import { LandmarksLauncher } from './intel/LandmarksCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
@@ -51,8 +52,6 @@ function CoreLayers() {
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
   // 폰에서는 레이어 메뉴가 화면을 덮으므로 닫고 근처 CCTV 창을 띄운다
   const setNearbyOpen = (v: boolean) => { setMobilePanelOpen(false); setNearbyOpenRaw(v); };
-  const setExposureOpenRaw = useAppStore((s) => s.setExposureOpen);
-  const openExposure = () => { setMobilePanelOpen(false); setExposureOpenRaw(true); };
   return (
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
@@ -115,19 +114,6 @@ function CoreLayers() {
           <span className="inline-flex items-center gap-1">
             <LocateFixed size={12} aria-hidden="true" />
             내 근처 CCTV 찾기
-          </span>
-        </button>
-        {/* 노출된 내 카메라 점검(2026-12-12) — 집 카메라가 Insecam 같은 곳에 보일 수 있는지 확인 */}
-        <button
-          type="button"
-          onClick={openExposure}
-          title="집 카메라가 인터넷에서 보이는지 점검"
-          className="col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-            bg-white/[0.04] text-zinc-200 border-white/20 hover:bg-white/10"
-        >
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck size={12} aria-hidden="true" />
-            내 카메라 노출 점검 ›
           </span>
         </button>
       </div>
@@ -347,6 +333,8 @@ export default function ControlPanel() {
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-5 scrollbar-thin scrollbar-thumb-zinc-700">
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsLauncher /></div>
+          {/* 주요 명소 — 사건 아래. 폰 서랍에서도 보인다 */}
+          <LandmarksLauncher />
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
