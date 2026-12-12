@@ -711,10 +711,11 @@ function rebuildSnapshot() {
 // ── 외부 공개 CCTV DB (2026-12-12) ─────────────────────────
 // 서버(server/extcams.mjs)가 모아 둔 런던·홍콩·싱가포르·핀란드·캘리포니아 교통 카메라 + EarthCam 정지화면.
 // 수천 대라 처음부터 다 받지 않고, 지도가 그 지역에 가까이 갔을 때 보이는 범위만 받는다.
-const EXTRA_PROVIDER: Record<string, string> = { tfl: 'London TfL', sg: 'Singapore LTA', hk: 'Hong Kong TD', fi: 'Finland Digitraffic', caltrans: 'Caltrans', earthcam: 'EarthCam', skyline: 'SkylineWebcams',
+const EXTRA_PROVIDER: Record<string, string> = { tfl: 'London TfL', sg: 'Singapore LTA', hk: 'Hong Kong TD', fi: 'Finland Digitraffic', caltrans: 'Caltrans', earthcam: 'EarthCam', earthcamdir: 'EarthCam 색인', skyline: 'SkylineWebcams',
   no: 'Norway Vegvesen', ny511: '511NY', mn511: '511MN', drivebc: 'DriveBC', on511: '511 Ontario', ab511: '511 Alberta',
   ga511: '511GA', az511: 'AZ511', ct511: 'CTroads', id511: '511 Idaho', pa511: '511PA' };
-const WEBCAM_SRC = new Set(['earthcam', 'skyline']);
+const WEBCAM_SRC = new Set(['earthcam', 'earthcamdir', 'skyline']);
+const EARTHCAM_SRC = new Set(['earthcam', 'earthcamdir']);
 let extraCams: CCTVData[] = [];
 const extraIds = new Set<string>();
 const extraDone = new Set<string>();
@@ -726,17 +727,17 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/extra?bbox=${w},${s},${e},${n}&limit=1500`);
     if (!res.ok) { extraDone.delete(key); return; }
-    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; provider?: string; src: string }[] };
+    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; provider?: string; src: string }[] };
     let added = 0;
     for (const c of body.items || []) {
       if (extraIds.has(c.id)) continue;
       extraIds.add(c.id);
       const img = c.imageUrl?.startsWith('@sg:') ? `${import.meta.env.BASE_URL}api/cctv/img?sg=${c.imageUrl.slice(4)}` : c.imageUrl;
       extraCams.push({
-        id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: '',
+        id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
         imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
         // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라
-        type: WEBCAM_SRC.has(c.src) ? 'city' : 'traffic', source: c.src === 'skyline' ? 'skyline' : c.src === 'earthcam' ? 'earthcam' : 'gov',
+        type: WEBCAM_SRC.has(c.src) ? 'city' : 'traffic', source: c.src === 'skyline' ? 'skyline' : EARTHCAM_SRC.has(c.src) ? 'earthcam' : 'gov',
       });
       added++;
     }
@@ -843,9 +844,10 @@ const SCENIC_CATEGORIES = new Set([
 export function cctvKindOf(cam: CCTVData): CctvKind {
   if (isLandmarkCam(cam)) return 'landmark';
   if (cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || cam.categories?.includes('traffic')) return 'traffic';
+  // SkylineWebcams·EarthCam(색인된 유튜브 웹캠 포함)은 관광지 전경 중심, Windy 는 카테고리로 판정
+  if (cam.source === 'skyline' || cam.source === 'earthcam') return 'scenic';
   if (cam.embedUrl?.includes('youtube')) return 'broadcast';
-  // SkylineWebcams·EarthCam 은 관광지 전경 중심, Windy 는 카테고리로 판정
-  if (cam.source === 'skyline' || cam.source === 'earthcam' || cam.type === 'city' || cam.categories?.some((c) => SCENIC_CATEGORIES.has(c))) return 'scenic';
+  if (cam.type === 'city' || cam.categories?.some((c) => SCENIC_CATEGORIES.has(c))) return 'scenic';
   return 'webcam';
 }
 
