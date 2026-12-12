@@ -720,16 +720,26 @@ def _http_json(url: str, timeout: int = 30):
 
 
 GEO_CACHE: dict = {}
+# 속령은 OSM 에서 본국 코드로 나오는 경우가 많다(미국령 버진아일랜드 → us, 퀴라소·신트마르턴 → nl) → 둘 다 허용
+PARENT_CC = {**dict.fromkeys(["VI", "PR", "GU", "AS", "MP", "UM"], "US"), **dict.fromkeys(["CW", "SX", "AW", "BQ"], "NL"),
+             **dict.fromkeys(["GP", "MQ", "RE", "YT", "GF", "PF", "NC", "BL", "MF", "PM", "WF"], "FR"),
+             **dict.fromkeys(["GI", "BM", "KY", "VG", "TC", "AI", "MS", "FK", "GG", "JE", "IM"], "GB"),
+             **dict.fromkeys(["FO", "GL"], "DK"), "AX": "FI", "HK": "CN", "MO": "CN", "SJ": "NO"}
+
+
+def cc_set(cc: str) -> set[str]:
+    cc = cc.upper()
+    return {c for c in (cc, PARENT_CC.get(cc)) if c}
 
 
 def nominatim(q: str, cc: str) -> list[dict] | None:
-    key = f"nom|{q}|{cc}"
+    key = f"nom|{q}|{cc}" if cc.upper() not in PARENT_CC else f"nom|{q}|{cc}+"
     if key in GEO_CACHE:
         return GEO_CACHE[key]
     _geo_wait("nom", 1.1)  # Nominatim 이용 정책: 초당 1회
     params = {"format": "jsonv2", "limit": 5, "addressdetails": 1, "q": q, "accept-language": "en"}
     if cc:
-        params["countrycodes"] = cc.lower()
+        params["countrycodes"] = ",".join(sorted(c.lower() for c in cc_set(cc)))
     try:
         arr = _http_json("https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(params))
     except Exception as e:
@@ -745,7 +755,7 @@ def nominatim(q: str, cc: str) -> list[dict] | None:
 
 
 def photon(q: str, cc: str) -> list[dict] | None:
-    key = f"photon|{q}|{cc}"
+    key = f"photon|{q}|{cc}" if cc.upper() not in PARENT_CC else f"photon|{q}|{cc}+"
     if key in GEO_CACHE:
         return GEO_CACHE[key]
     _geo_wait("photon", 1.0)
@@ -764,7 +774,7 @@ def photon(q: str, cc: str) -> list[dict] | None:
                      "ctx": " ".join(str(p.get(k) or "") for k in ("city", "locality", "district", "county", "state")).lower(),
                      "cc": (p.get("countrycode") or "").upper(), "city": p.get("city") or p.get("locality") or p.get("name") if ptype == "city" else p.get("city", "")})
     if cc:
-        hits = [h for h in hits if h["cc"] == cc.upper()]
+        hits = [h for h in hits if h["cc"] in cc_set(cc)]
     GEO_CACHE[key] = hits
     return hits
 
@@ -811,7 +821,7 @@ def pick(hits: list[dict], kind: str, cc: str, q: str = "") -> dict | None:
         if not hits:
             return None
     if cc:
-        hits = [h for h in hits if not h["cc"] or h["cc"] == cc.upper()] or []
+        hits = [h for h in hits if not h["cc"] or h["cc"] in cc_set(cc)]
     if not hits:
         return None
     want = KIND_MATCH.get(kind, set())
@@ -855,7 +865,7 @@ def locate(vid: str, r: dict) -> dict:
             prec = precision(h)
             hit = {"lat": round(h["lat"], 6), "lng": round(h["lng"], 6), "precision": prec, "locSource": "map_search",
                    "locQuery": q, "locGeocoder": geocoder, "osmName": h["name"], "city": h.get("city") or r.get("city") or "",
-                   "country": h.get("cc") or cc}
+                   "country": cc or h.get("cc")}
             if best is None or PREC_ORDER[prec] < PREC_ORDER[best["precision"]]:
                 best = hit
             break
@@ -899,6 +909,58 @@ def cmd_geo(args) -> int:
     return 0
 
 
+# ── 공공 기관 HLS 실시간 영상 (미국 주 교통국) ─────────────────
+# 뉴욕주(NYSDOT)·미네소타(MnDOT) 511 지도가 쓰는 공개 목록(키 없음). 영상 주소가 CORS '*' 로 열려 있어 브라우저가 바로 재생한다.
+# 조지아·펜실베이니아 511 은 영상에 인증 토큰이 필요해(isVideoAuthRequired) 넣지 않는다.
+CARS = [("ny511", "https://api-511x-nysdot.carsprogram.org/cameras/map-features", "New York", "https://511ny.org", "511NY"),
+        ("mn511", "https://api-511x-mn.carsprogram.org/cameras/map-features", "Minnesota", "https://511mn.org", "511MN")]
+
+
+def hls_alive(url: str) -> bool:
+    """마스터 → 첫 화질 목록까지 받아 영상 조각(#EXTINF)이 있고 끝 표시(#EXT-X-ENDLIST)가 없으면 '지금 방송 중'."""
+    try:
+        body = urllib.request.urlopen(urllib.request.Request(url, headers=GEO_UA), timeout=8).read(200_000).decode("utf-8", "replace")
+        if "#EXT-X-STREAM-INF" in body:
+            var = next(l for l in body.splitlines() if l and not l.startswith("#"))
+            body = urllib.request.urlopen(urllib.request.Request(urllib.parse.urljoin(url, var), headers=GEO_UA), timeout=8).read(200_000).decode("utf-8", "replace")
+        return "#EXTINF" in body and "#EXT-X-ENDLIST" not in body
+    except Exception:
+        return False
+
+
+def cmd_hls(args) -> int:
+    res = {}
+    for src, api, state, site, label in CARS:
+        try:
+            d = _http_json(api, timeout=90)
+        except Exception as e:
+            log(f"[hls] {src} 목록 실패: {e} — 지난 결과 유지")
+            res.update({k: v for k, v in load("hls.json", {}).items() if v.get("src") == src})
+            continue
+        items = []
+        for f in d.get("features") or []:
+            pp = f.get("properties") or {}
+            if pp.get("public") is False:
+                continue
+            lng, lat = (f.get("geometry") or {}).get("coordinates") or [None, None]
+            for i, v in enumerate(pp.get("views") or []):
+                u = v.get("url") or ""
+                if v.get("broken") or ".m3u8" not in u or not isinstance(lat, (int, float)):
+                    continue
+                city = re.sub(r"^(in|near)\s+", "", (pp.get("location") or {}).get("cityReference") or "", flags=re.I)
+                items.append({"id": f"hls-{src}-{pp.get('id')}-{i}", "dupOf": f"{src}-{pp.get('id')}-{i}", "name": v.get("name") or pp.get("name") or "",
+                              "city": city, "region": state, "country": "US", "lat": round(lat + i * 0.0002, 6), "lng": round(lng, 6),
+                              "hlsUrl": u, "pageUrl": f"{site}/camera/{pp.get('id')}", "provider": f"{label} 실시간 영상", "src": src})
+        with ThreadPoolExecutor(8) as ex:
+            for it, ok in zip(items, ex.map(lambda it: hls_alive(it["hlsUrl"]), items)):
+                it.update(alive=ok, checkedAt=now())
+                res[it["id"]] = it
+        log(f"[hls] {src} 영상 카메라 {len(items)} · 방송 중 {sum(1 for it in items if it['alive'])}")
+        save("hls.json", {**load("hls.json", {}), **res})
+    save("hls.json", res)
+    return 0
+
+
 # ── 출력 ─────────────────────────────────────────────────
 KIND_LABEL = {"city_music": "도시 전경(음악)", "traffic": "교통", "city": "도시", "street": "거리", "beach": "해변", "harbor": "항구", "ski": "스키장", "mountain": "산",
               "wildlife": "야생동물", "nest": "둥지", "airport": "공항", "railway": "철도", "river": "강", "lake": "호수",
@@ -936,8 +998,13 @@ def cmd_build(args) -> int:
             cams.append(rec)
         else:
             unlocated.append(rec)
+    for h in load("hls.json", {}).values():
+        if h.get("alive"):
+            cams.append({**{k: h[k] for k in ("id", "dupOf", "name", "city", "region", "country", "lat", "lng", "hlsUrl", "pageUrl", "provider", "checkedAt")},
+                         "kind": "traffic", "source": f"dot-hls-{h['src']}", "precision": "exact", "locSource": "operator",
+                         "lastLiveAt": h["checkedAt"], "channel": "", "lang": "en"})
     from collections import Counter
-    out = {"updatedAt": int(time.time() * 1000), "count": len(cams), "unlocatedCount": len(unlocated),
+    out = {"updatedAt": int(time.time() * 1000), "count": len(cams), "bySource": dict(Counter(c["source"] for c in cams)), "unlocatedCount": len(unlocated),
            "precision": dict(Counter(c["precision"] for c in cams)), "cams": cams, "unlocated": unlocated}
     save("", out, OUT)
     log(f"[build] 지도에 올림 {len(cams)} · 위치 못 찾음 {len(unlocated)} · {out['precision']}")
@@ -1041,7 +1108,7 @@ def cmd_stats(args) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["search", "channels", "probe", "llm", "geo", "build", "refresh", "stats"])
+    ap.add_argument("cmd", choices=["search", "channels", "probe", "llm", "geo", "hls", "build", "refresh", "stats"])
     ap.add_argument("--max-min", type=float, default=0, help="이 분 수가 지나면 저장하고 멈춤(다음 실행이 이어감)")
     ap.add_argument("--stale-days", type=float, default=0, help="search/channels: 이 일수보다 오래된 검색어·채널은 다시 봄(주간 신규 발굴)")
     ap.add_argument("--follow", action="store_true", help="llm/geo: 앞 단계 결과가 계속 들어오는 동안 기다리며 처리")

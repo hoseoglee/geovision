@@ -727,7 +727,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/extra?bbox=${w},${s},${e},${n}&limit=1500`);
     if (!res.ok) { extraDone.delete(key); return; }
-    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; provider?: string; src: string; kind?: string }[] };
+    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; provider?: string; src: string; kind?: string }[] };
     let added = 0;
     for (const c of body.items || []) {
       if (extraIds.has(c.id)) continue;
@@ -736,6 +736,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
       extraCams.push({
         id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
         imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
+        ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
         // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
         // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
         ...(c.src === 'livecams'

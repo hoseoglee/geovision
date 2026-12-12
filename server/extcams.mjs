@@ -159,9 +159,10 @@ const LIVE_KIND = { city_music: '도시 전경(음악)', traffic: '교통', city
 async function liveFromFile() {
   const d = JSON.parse(await fs.promises.readFile(LIVE_FILE, 'utf8'));
   return (d.cams || []).map((c) => ({
-    id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl, pageUrl: c.pageUrl,
-    provider: ['YouTube 라이브', LIVE_KIND[c.kind], c.channel].filter(Boolean).join(' · '), src: 'livecams',
-    kind: c.kind, precision: c.precision, checkedAt: c.checkedAt, live: true,
+    id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl, hlsUrl: c.hlsUrl, pageUrl: c.pageUrl,
+    // hlsUrl = 주 교통국 공개 실시간 영상(511NY·511MN) — 같은 카메라의 정지화면 판(dupOf)은 범위 조회에서 뺀다
+    provider: c.hlsUrl ? c.provider : ['YouTube 라이브', LIVE_KIND[c.kind], c.channel].filter(Boolean).join(' · '), src: 'livecams',
+    kind: c.kind, precision: c.precision, checkedAt: c.checkedAt, live: true, dupOf: c.dupOf,
   }));
 }
 // 라이브 목록은 재점검(6시간)마다 바뀐다 → 12시간 전체 갱신을 기다리지 않고 파일이 바뀌면 그 출처만 바로 갈아 끼운다
@@ -276,7 +277,8 @@ export async function extCamsRoute(req, res, url, p, json) {
     const all = db.cams.filter((c) => c.lat >= s && c.lat <= n && inLng(c.lng));
     // 실시간 영상(라이브)은 먼저 다 담고, 남은 자리를 정지화면 카메라로 채운다 — 교통 카메라 수천 대 칸에서 라이브가 밀려나지 않게
     const live = all.filter((c) => c.src === 'livecams').slice(0, limit);
-    const hit = all.filter((c) => c.src !== 'livecams');
+    const dup = new Set(live.map((c) => c.dupOf).filter(Boolean));
+    const hit = all.filter((c) => c.src !== 'livecams' && !dup.has(c.id));
     const room = limit - live.length;
     // 한도를 넘으면 앞쪽 출처만 나오지 않게 칸 전체에서 고르게 뽑는다(애틀랜타처럼 한 칸에 수천 대)
     const step = hit.length / Math.max(room, 1);

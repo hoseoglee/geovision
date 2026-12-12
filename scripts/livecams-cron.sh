@@ -13,6 +13,7 @@ flock -n 9 || { echo "$(date '+%F %T') 다른 실행 중 — 건너뜀"; exit 0;
 echo "$(date '+%F %T') 시작 $1"
 case "$1" in
   refresh)
+    timeout 30m python3 -u scripts/livecams.py hls
     timeout 330m python3 -u scripts/livecams.py refresh --max-min 300 ;;
   discover)
     timeout 190m python3 -u scripts/livecams.py search --stale-days 6 --max-min 180
