@@ -45,6 +45,8 @@ function CoreLayers() {
   const cctvKinds = useAppStore((s) => s.cctvKinds);
   const toggleCctvKind = useAppStore((s) => s.toggleCctvKind);
   const onlyCctvKind = useAppStore((s) => s.onlyCctvKind);
+  // 폰엔 마우스 올림이 없어 title 설명이 안 보인다 → 마지막으로 누른 종류의 설명을 칩 아래 한 줄로
+  const [lastKind, setLastKind] = useState<string | null>(null);
   const setNearbyOpenRaw = useAppStore((s) => s.setNearbyCctvOpen);
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
   // 폰에서는 레이어 메뉴가 화면을 덮으므로 닫고 근처 CCTV 창을 띄운다
@@ -142,7 +144,7 @@ function CoreLayers() {
                 aria-pressed={on}
                 title={k.hint}
                 aria-label={`${k.label} CCTV ${on ? '끄기' : '켜기'} — ${k.hint}`}
-                onClick={() => (cctvOn ? toggleCctvKind(k.id) : onlyCctvKind(k.id))}
+                onClick={() => { setLastKind(k.id); (cctvOn ? toggleCctvKind(k.id) : onlyCctvKind(k.id)); }}
                 className={`px-1 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                   ${on ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : `bg-white/[0.04] border-white/15 hover:bg-white/10 ${cctvOn ? 'text-zinc-300' : 'text-zinc-500'}`}`}
               >
@@ -154,6 +156,12 @@ function CoreLayers() {
             );
           })}
         </div>
+        {(() => {
+          const shown = CCTV_KINDS.find((k) => k.id === lastKind) ?? (cctvOn && cctvKinds.length === 1 ? CCTV_KINDS.find((k) => k.id === cctvKinds[0]) : undefined);
+          return shown ? (
+            <p className="mt-1 text-[10.5px] leading-snug text-zinc-500" aria-live="polite">{shown.label} — {shown.hint}</p>
+          ) : null;
+        })()}
       </div>
     </section>
   );

@@ -783,7 +783,7 @@ export const CCTV_KINDS: { id: CctvKind; label: string; hint: string }[] = [
   { id: 'broadcast', label: '방송', hint: '유튜브 실시간 방송' },
   { id: 'traffic', label: '교통', hint: '도로·교통 기관이 공개한 카메라' },
   { id: 'scenic', label: '전경', hint: '도시·풍경·바다·강·산을 넓게 비추는 공개 웹캠' },
-  { id: 'webcam', label: '웹캠', hint: '그 밖의 공개 웹캠(기상 관측·공항·실내 등)' },
+  { id: 'webcam', label: '기타', hint: '그 밖의 공개 웹캠(기상 관측·공항·실내 등)' },
 ];
 // Windy 카테고리 중 '넓은 전경'으로 보는 것 — 기상(meteo)·공항·실내·수영장 등은 제외
 const SCENIC_CATEGORIES = new Set([
