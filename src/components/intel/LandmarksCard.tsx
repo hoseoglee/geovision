@@ -3,6 +3,7 @@ import { Check, ChevronDown, MapPin, Play, Search } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
+import { EXTRA_LANDMARKS } from '@/data/officialLandmarkCams';
 import { MULTI_MAX, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, scenicCities, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
@@ -23,7 +24,8 @@ export function LandmarksLauncher() {
   // 카메라 목록(재생 불가로 빠지는 것 포함)이 바뀌면 다시 센다
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const list: Lm[] = useMemo(
-    () => WORLD_LANDMARKS.map(({ cams: _c, ...l }) => ({ ...l, n: camsForLandmark(l.name).length })).filter((l) => l.n > 0),
+    () => [...WORLD_LANDMARKS.map(({ cams: _c, ...l }) => l), ...EXTRA_LANDMARKS.filter((e) => !WORLD_LANDMARKS.some((w) => w.name === e.name))]
+      .map((l) => ({ ...l, n: camsForLandmark(l.name).length })).filter((l) => l.n > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all],
   );
