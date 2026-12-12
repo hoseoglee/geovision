@@ -65,7 +65,9 @@ function EventCard({ ev, rank }: { ev: IntelEvent; rank: number }) {
             <p className="text-[12.5px] leading-[1.35] text-zinc-50 font-medium line-clamp-2">{ev.title}</p>
             {/* 무슨 일인지 한 줄 — 제목(장소)·숫자만으로는 내용을 알 수 없다 */}
             {ev.topic && (
-              <p className="text-[12px] leading-[1.4] text-zinc-200 line-clamp-1 mt-0.5" title={ev.topic}>{ev.topic}</p>
+              <p className={`text-[12px] leading-[1.4] line-clamp-2 mt-0.5 ${ev.topicAuto ? 'text-zinc-400' : 'text-zinc-200'}`} title={ev.topic}>
+                {ev.topicAuto && <span className="text-zinc-500">AI 요약 준비 중 · </span>}{ev.topic}
+              </p>
             )}
             <div className="flex items-center gap-1 min-w-0">
               <p data-meta className="flex-1 min-w-0 text-[11px] leading-[1.45] py-px text-zinc-400 [word-break:keep-all]">

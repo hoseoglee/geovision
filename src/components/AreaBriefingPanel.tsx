@@ -7,6 +7,9 @@ import {
 } from './intel/common';
 import SatCompareButton from './intel/SatCompareButton';
 
+// 받침 유무로 을/를 (항공기를·선박을)
+const objParticle = (w: string) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '을' : '를'; };
+
 interface RegionResponse {
   lat: number;
   lng: number;
@@ -18,6 +21,7 @@ interface RegionResponse {
   news: { place: string; count2h: number; ratio: number; topUrls: string[]; topic?: string }[];
   trend: { ships: { t: number; v: number }[]; news: { t: number; v: number }[] };
   summary: string | null;
+  summaryAt?: number | null;
   citations: { n: number; name: string; url: string }[];
 }
 
@@ -107,6 +111,13 @@ export default function AreaBriefingPanel() {
   const sumAbortRef = useRef<AbortController | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const activeLayers = useAppStore((s) => s.activeLayers);
+  // 폰에서 타일을 눌러 시트를 닫은 뒤 같은 지역으로 돌아올 길
+  const [reopen, setReopen] = useState<{ target: { lat: number; lng: number }; label: string } | null>(null);
+  useEffect(() => {
+    if (!reopen) return;
+    const id = setTimeout(() => setReopen(null), 8000);
+    return () => clearTimeout(id);
+  }, [reopen]);
 
   const normalize = (body: RegionResponse): RegionResponse => ({
     ...body,
@@ -116,8 +127,8 @@ export default function AreaBriefingPanel() {
     trend: body.trend || { ships: [], news: [] },
     counts: body.counts || { flights: 0, ships: 0, mil: 0 },
   });
-  const regionUrl = (t: { lat: number; lng: number }, withSummary: boolean) =>
-    API(`region?lat=${t.lat.toFixed(4)}&lng=${t.lng.toFixed(4)}&radiusKm=${RADIUS_KM}${withSummary ? '&summary=1' : ''}`);
+  const regionUrl = (t: { lat: number; lng: number }, withSummary: false | '1' | 'force') =>
+    API(`region?lat=${t.lat.toFixed(4)}&lng=${t.lng.toFixed(4)}&radiusKm=${RADIUS_KM}${withSummary ? `&summary=${withSummary}` : ''}`);
 
   useEffect(() => {
     abortRef.current?.abort();
@@ -147,21 +158,22 @@ export default function AreaBriefingPanel() {
     return () => ctrl.abort();
   }, [target?.lat, target?.lng, reloadKey]);
 
-  const makeSummary = () => {
+  const makeSummary = (force = false) => {
     if (!target) return;
     sumAbortRef.current?.abort();
     const ctrl = new AbortController();
     sumAbortRef.current = ctrl;
     setSumLoading(true);
     setSumError(null);
-    fetch(regionUrl(target, true), { signal: ctrl.signal })
+    fetch(regionUrl(target, force ? 'force' : '1'), { signal: ctrl.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(res.status === 429 ? '요청이 많습니다. 잠시 후 다시 눌러 주세요' : `서버 응답 ${res.status}`);
         return res.json();
       })
       .then((body: RegionResponse) => {
-        setData(normalize(body));
-        if (!body.summary) setSumError('요약을 만들지 못했습니다');
+        // 다시 만들기가 실패하면 이전 요약을 지우지 않는다
+        if (body.summary || !force) setData(normalize(body));
+        if (!body.summary) setSumError(force ? '새 요약을 만들지 못해 이전 요약을 그대로 둡니다' : '요약을 만들지 못했습니다');
       })
       .catch((e) => {
         if (e.name === 'AbortError') return;
@@ -174,10 +186,13 @@ export default function AreaBriefingPanel() {
   const cancelSummary = () => { sumAbortRef.current?.abort(); setSumLoading(false); };
 
   // 타일을 누르면: 그 종류 레이어를 켜고 이 지역으로 지도를 옮긴다. 폰은 시트가 지도를 가리므로 닫는다
-  const showOnMap = (layer: string) => {
+  const showOnMap = (layer: string, label: string) => {
     if (!target) return;
     flyTo({ lat: target.lat, lng: target.lng, altKm: 900 }, [layer]);
-    if (!window.matchMedia('(min-width: 768px)').matches) setTarget(null);
+    if (!window.matchMedia('(min-width: 768px)').matches) {
+      setReopen({ target, label });
+      setTarget(null);
+    }
   };
 
   useEffect(() => {
@@ -208,7 +223,26 @@ export default function AreaBriefingPanel() {
     return topEvents.filter((e) => distanceKm(target.lat, target.lng, e.lat, e.lng) <= RADIUS_KM);
   }, [target, topEvents]);
 
-  if (!target) return null;
+  if (!target) {
+    if (!reopen) return null;
+    return (
+      <div role="status" className="md:hidden fixed left-3 right-3 bottom-24 z-50 flex items-center gap-2 px-3 py-2.5 rounded-xl
+        bg-zinc-900/95 backdrop-blur-xl border border-white/15 shadow-2xl text-[12.5px] text-zinc-100">
+        <Eye size={14} aria-hidden="true" className="text-zinc-300 shrink-0" />
+        <span className="flex-1 min-w-0 truncate">{reopen.label}{objParticle(reopen.label)} 지도에 표시했습니다</span>
+        <button
+          type="button"
+          onClick={() => { setTarget(reopen.target); setReopen(null); }}
+          className="shrink-0 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-50 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+        >
+          지역 다시 보기
+        </button>
+        <button type="button" aria-label="알림 닫기" onClick={() => setReopen(null)} className="shrink-0 p-1 text-zinc-400 hover:text-zinc-100">
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
 
   const cancel = () => { abortRef.current?.abort(); setLoading(false); setError('취소했습니다'); };
   const events = data ? data.events : localEvents;
@@ -218,7 +252,7 @@ export default function AreaBriefingPanel() {
   return (
     <aside
       aria-label="지역 상황"
-      className="fixed z-50 flex flex-col bg-zinc-900/90 backdrop-blur-md border border-white/10 shadow-2xl
+      className="fixed z-50 flex flex-col bg-zinc-900/95 backdrop-blur-xl border border-white/10 shadow-2xl
         inset-x-2 bottom-2 max-h-[70vh] rounded-2xl
         md:inset-x-auto md:bottom-auto md:top-[84px] md:right-4 md:w-[360px] md:max-h-[calc(100vh-7rem)] md:rounded-xl"
     >
@@ -264,11 +298,29 @@ export default function AreaBriefingPanel() {
               </button>
             </div>
           )}
-          {data && data.summary && <CitedText text={data.summary} citations={data.citations} />}
+          {data && data.summary && (
+            <>
+              <CitedText text={data.summary} citations={data.citations} />
+              <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500" aria-live="polite">
+                {sumLoading ? (
+                  <><Spinner /><span>새 요약을 만드는 중… {elapsed}초 경과</span>
+                    <button type="button" onClick={cancelSummary} className="underline hover:text-zinc-200">취소</button></>
+                ) : (
+                  <>
+                    <span>AI 요약 · {data.summaryAt ? timeAgo(data.summaryAt) : '방금'} 작성</span>
+                    <button type="button" onClick={() => makeSummary(true)} className="inline-flex items-center gap-0.5 underline hover:text-zinc-200">
+                      <RefreshCw size={10} aria-hidden="true" /> 다시 만들기
+                    </button>
+                  </>
+                )}
+              </div>
+              {sumError && !sumLoading && <p role="alert" className="mt-0.5 text-[11px] text-zinc-400">{sumError}</p>}
+            </>
+          )}
           {data && !data.summary && sumLoading && (
             <div className="flex items-center gap-2 text-[12.5px] text-zinc-300" aria-live="polite">
               <Spinner />
-              <span>AI 요약을 만드는 중… (최대 1분, {elapsed}초)</span>
+              <span>AI 요약을 만드는 중… {elapsed}초 경과 · 최대 1분</span>
               <button type="button" onClick={cancelSummary} className="ml-auto text-[11.5px] underline text-zinc-400 hover:text-zinc-100">취소</button>
             </div>
           )}
@@ -276,7 +328,7 @@ export default function AreaBriefingPanel() {
             <div className="space-y-1">
               <button
                 type="button"
-                onClick={makeSummary}
+                onClick={() => makeSummary()}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15
                   text-[12.5px] text-zinc-100 text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
               >
@@ -314,7 +366,7 @@ export default function AreaBriefingPanel() {
                     type="button"
                     disabled={n === 0}
                     aria-pressed={on}
-                    onClick={() => showOnMap(layer)}
+                    onClick={() => showOnMap(layer, label)}
                     aria-label={n === 0 ? `${label} 없음` : `${label} ${n.toLocaleString()}${unit} — 지도에 표시${on ? '(표시 중)' : ''}`}
                     className={`rounded-lg border px-2 py-1.5 text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       disabled:opacity-50 disabled:cursor-default
