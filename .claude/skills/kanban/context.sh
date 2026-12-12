@@ -26,11 +26,12 @@ WORKSPACE="$HOME/workspace"
 DISPLAY_NAME="${PROJECT#project_}"
 
 # ─── 역할 프롬프트 로드 (독립 스킬 우선 → 칸반 프롬프트 폴백) ───
-# 역할 → 스킬 매핑: 기획→기획자, 개발→developer, 리뷰→검증자, 아이디어→kanban/prompts
+# 역할 → 스킬 매핑: 기획→planner, 개발→developer, 리뷰→verifier, 아이디어→kanban/prompts
+# (2026-07-17: 기획자/검증자(한국어 alias)는 planner/verifier로 통합됨 — 스킬 트리거 3중복 정리)
 declare -A ROLE_SKILL_MAP=(
-  ["기획"]="기획자"
+  ["기획"]="planner"
   ["개발"]="developer"
-  ["리뷰"]="검증자"
+  ["리뷰"]="verifier"
 )
 SKILL_NAME="${ROLE_SKILL_MAP[$ROLE]:-}"
 SKILL_FILE="$SOUL/skills/${SKILL_NAME}/SKILL.md"

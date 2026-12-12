@@ -1,3 +1,7 @@
+---
+id: 01KNYHAF1J1Y6SYTZDN0XHPN28
+urn: urn:anima:doc:anima:improve_mode
+---
 # Improve 모드 상세 (/developer improve)
 
 `/developer improve`는 현재 프로젝트의 우려 사항을 자동으로 탐색하고, 사용자에게 선택지를 제시한 뒤, 선택된 항목을 개발 프로세스(Phase 1~8)로 실행한다.

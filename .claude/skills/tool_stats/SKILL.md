@@ -1,10 +1,15 @@
 ---
+urn: urn:anima:skill:anima:tool_stats
+id: 01KNYHAFP63Z2NZR41TWD6MF8X
 name: tool_stats
 description: "도구/스킬 사용 통계 스킬. '도구 통계', '사용량 확인', 'tool stats', '스킬 사용량', '얼마나 썼어' 등 요청 시 트리거. 보고서 분석으로 스킬 사용 빈도를 집계한다. DO NOT TRIGGER: 토큰 확인만 하는 경우."
 user_invocable: true
 ---
-
 # tool_stats — 도구/스킬 사용 통계
+
+## 사용자에게 주는 가치
+- **스킬/도구 사용 빈도 통계 — 어떤 스킬을 얼마나 썼는지**
+
 
 세션에서 사용한 도구/스킬 통계를 수집하고 보고하는 스킬.
 
@@ -80,3 +85,14 @@ date: {날짜}
 |------|----------|--------|
 | 2026-03-07 | 초기 생성 | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

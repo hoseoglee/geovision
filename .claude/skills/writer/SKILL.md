@@ -1,10 +1,16 @@
 ---
+urn: urn:anima:skill:anima:writer
+id: 01KNYHAFE7WF56PNM2QTX86455
 name: writer
 description: "글쓰기 조력자 — 글을 다듬고, 보충하고, 피드백하고, 재구성하는 스킬. 글쓴이의 생각과 목소리를 보존하면서 글의 완성도를 높인다. '다듬어줘', '보충해줘', '피드백해줘', '재구성해줘', '글 봐줘', '문장 다듬어', '글쓰기', 'writing', '교정해줘', '퇴고해줘' 등의 요청 시 트리거. DO NOT TRIGGER: 코드 리뷰(→ reflection), 보고서 작성(→ work_report), 리서치(→ research)"
 user_invocable: true
 ---
-
 # Writer Skill (글쓰기 조력자)
+
+## 사용자에게 주는 가치
+- **글쓴이의 목소리를 보존하면서 글의 완성도를 높인다**
+- **다듬기/보충/피드백/재구성 — 대필이 아닌 조력**
+
 
 > 최재천 교수님이 옆에서 글을 봐주듯이 — 글쓴이의 생각을 존중하면서, 더 선명하고 힘 있는 글이 되도록 돕는다.
 
@@ -196,3 +202,14 @@ user_invocable: true
 | 날짜 | 변경 내용 | 트리거 |
 |------|----------|--------|
 | 2026-03-22 | 초기 생성 — "제우스에게 전한다" 다듬기에서 원문을 덮어쓴 실수를 반성하여, 5가지 모드(다듬기/보충/피드백/재구성/함께쓰기)와 좋은 글/좋은 조력자 원칙을 정의 | 사용자 요청 |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

@@ -235,10 +235,10 @@ export async function extCamsRoute(req, res, url, p, json) {
     const limit = Math.min(Number(url.searchParams.get('limit') || 2000), 3000);
     if (![w, s, e, n].every(Number.isFinite)) return json(res, 200, { updatedAt: db.updatedAt, sources: db.sources, total: db.cams.length }), true;
     const inLng = w <= e ? (x) => x >= w && x <= e : (x) => x >= w || x <= e; // 날짜변경선 넘는 범위
-    const items = [];
-    for (const c of db.cams) {
-      if (c.lat >= s && c.lat <= n && inLng(c.lng)) { items.push(c); if (items.length >= limit) break; }
-    }
+    const hit = db.cams.filter((c) => c.lat >= s && c.lat <= n && inLng(c.lng));
+    // 한도를 넘으면 앞쪽 출처만 나오지 않게 칸 전체에서 고르게 뽑는다(애틀랜타처럼 한 칸에 수천 대)
+    const step = hit.length / limit;
+    const items = hit.length <= limit ? hit : Array.from({ length: limit }, (_, i) => hit[Math.floor(i * step)]);
     json(res, 200, { updatedAt: db.updatedAt, total: db.cams.length, items }, { 'Cache-Control': 'max-age=300' });
     return true;
   }

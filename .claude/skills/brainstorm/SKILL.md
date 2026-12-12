@@ -1,4 +1,6 @@
 ---
+urn: urn:anima:skill:anima:brainstorm
+id: 01KNYHAF6J9WB988XVS6WFFSST
 name: brainstorm
 description: |
   외부 탐색 + 다양한 브레인스토밍 기법으로 새로운 아이디어를 발굴하고, 평가/정제하여 실행 가능한 아이디어로 수렴하는 스킬.
@@ -6,8 +8,12 @@ description: |
   DO NOT TRIGGER: 이미 결정된 사항의 구현, 단순 비교/분석, 의사결정(→ decompose 스킬)
 user_invocable: true
 ---
-
 # Brainstorm Skill
+
+## 사용자에게 주는 가치
+- **"뭐 좋은 방법 없을까?" → 다양한 기법으로 아이디어 발산**
+- **평가/정제로 실행 가능한 아이디어로 수렴**
+
 
 새로운 아이디어를 발굴하는 것이 핵심 목표. 외부 세계를 적극 탐색하고, 다양한 관점에서 발산한 뒤, 기존에 없는 조합을 찾아낸다.
 
@@ -267,3 +273,14 @@ Phase 1~6 전체 실행. 최종 출력:
 - [ ] Top 아이디어에 "왜 새로운지"(차별점)가 명시됨
 - [ ] Top 아이디어에 프로토타입 방법이 포함됨
 - [ ] New & Now 분류 아이디어가 하나 이상 도출됨
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

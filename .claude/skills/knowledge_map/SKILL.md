@@ -1,10 +1,15 @@
 ---
+urn: urn:anima:skill:anima:knowledge_map
+id: 01KNYHAF5EAXYTFA900A3M88G6
 name: knowledge_map
-description: "지식 맵/문서 관계 분석 스킬. '지식 맵 만들어', '문서 관계 분석', 'knowledge map', '지식 그래프', '문서 맵' 등 요청 시 트리거. papyrus 문서의 wikilink를 분석하여 관계 맵을 생성한다. DO NOT TRIGGER: 단순 문서 검색, 파일 찾기."
+description: "지식 맵/문서 관계 분석 스킬. '지식 맵 만들어', '문서 관계 분석', 'knowledge map', 'papyrus 지식 그래프', '문서 맵' 등 요청 시 트리거. papyrus 문서의 wikilink를 분석하여 관계 맵을 생성한다. DO NOT TRIGGER: 단순 문서 검색, 파일 찾기, 코드/커뮤니티 탐지용 범용 지식그래프(→ graphify)."
 user_invocable: true
 ---
-
 # knowledge_map — 프로젝트별 지식 그래프
+
+## 사용자에게 주는 가치
+- **papyrus 문서의 wikilink 관계를 분석하여 지식 맵 생성**
+
 
 papyrus 문서들의 wikilink 관계를 분석하여 프로젝트 지식 맵을 생성하는 스킬.
 
@@ -72,3 +77,14 @@ graph LR
 |------|----------|--------|
 | 2026-03-07 | 초기 생성 | 사용자 요청 |
 | 2026-03-10 | 검증 기준, 변경 이력 추가 | /anima improve |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.
