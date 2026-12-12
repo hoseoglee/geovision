@@ -12,6 +12,7 @@ export default function MobileEventSheet() {
   const historyOpen = useIntelStore((s) => s.historyOpen);
   const regionOpen = useAppStore((s) => !!s.areaBriefingTarget);
   const panelOpen = useIntelStore((s) => s.mobilePanelOpen);
+  const layersOn = useAppStore((s) => s.activeLayers.length);
   const setPanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
   if (regionOpen || historyOpen || panelOpen) return null;
 
@@ -28,12 +29,17 @@ export default function MobileEventSheet() {
         <button
           type="button"
           onClick={() => setPanelOpen(true)}
-          aria-label="지도 메뉴 열기 — 레이어·범례·도구"
-          className="ml-2 my-1.5 px-3 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.06]
+          aria-label={`지도 메뉴 열기 — 레이어·범례·도구${layersOn ? ` (${layersOn}개 켜짐)` : ''}`}
+          className="relative ml-2 my-1.5 px-3 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.06]
             text-zinc-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
           <Layers size={17} aria-hidden="true" />
           <span className="text-[10.5px] leading-none">레이어</span>
+          {layersOn > 0 && (
+            <span aria-hidden="true" className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zinc-100 text-zinc-900 text-[10.5px] font-semibold leading-[18px] text-center">
+              {layersOn}
+            </span>
+          )}
         </button>
         <button
           type="button"
