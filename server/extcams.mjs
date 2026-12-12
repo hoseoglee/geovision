@@ -135,6 +135,14 @@ export const COLLECTORS = {
   // SkylineWebcams 전체(켜진 카메라 약 2,600대) — 좌표는 사이트가 안 줘서 scripts/skyline-catalog.py 가
   // 도시 이름을 지오코딩해 /state/skyline_cams.json 으로 만들어 둔다. 여기서는 그 파일만 읽는다(지오코딩 안 함).
   // 영상은 사이트가 외부 재생을 막으므로(copyright_violation) 정지화면 + 원본 링크만. id 는 랜드마크 목록과 같은 sk-<번호>.
+  // EarthCam 지도 검색의 '색인 카메라'(제3자 웹캠 수천 대) — scripts/earthcam-catalog.py 가 칸을 나눠 받고 죽은 링크를 걸러
+  // /state/earthcam_dir.json 으로 만들어 둔다. 썸네일은 색인 당시 옛 사진이라 안 쓴다 → 유튜브는 재생, 나머지는 원본 링크만.
+  async earthcamdir() {
+    const d = JSON.parse(await fs.promises.readFile(path.join(STATE_DIR, 'earthcam_dir.json'), 'utf8'));
+    // 출처는 실제 영상이 있는 원본 사이트 이름으로 보여 준다(예: 'steyr.at · EarthCam 색인')
+    const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    return (d.cams || []).map((c) => ({ ...c, provider: `${c.embedUrl ? 'YouTube' : host(c.pageUrl) || 'EarthCam'} · EarthCam 색인` }));
+  },
   async skyline() {
     const d = JSON.parse(await fs.promises.readFile(path.join(STATE_DIR, 'skyline_cams.json'), 'utf8'));
     return (d.cams || []).map(({ geo, ...c }) => c);
