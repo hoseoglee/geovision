@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, History, LocateFixed, Star, Video, X } from 'lucide-react';
+import { Check, ChevronDown, Lock, ChevronLeft, ChevronRight, History, LocateFixed, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -7,12 +7,11 @@ import { useIntelStore } from '@/store/useIntelStore';
 import { NewsClusterButton } from './NewsClusterTimelapse';
 import { OilPricePanelToggle } from './OilPricePanel';
 import { BeforeAfterToggle } from './BeforeAfterSlider';
-import { GROUPS as LAYER_GROUPS, SWATCH, keyHint } from './LayerSelector';
+import { GROUPS as LAYER_GROUPS, keyHint } from './LayerSelector';
 import HeatmapControls from './HeatmapControls';
 import FilterControls from './FilterControls';
 import Legend from './Legend';
 import { OVERLAYS } from './OverlaySelector';
-import { MenuIcon } from './MenuIcon';
 import { fetchFeedStatus, type FeedStatusEntry } from '@/providers/feedClient';
 import { LAYER_FEED } from '@/providers/IntelFeedsProvider';
 import { GeofenceControls } from './GeofencePanel';
@@ -26,8 +25,8 @@ import { MenuCardItem } from './intel/SideCard';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
 const CORE_LAYERS: { id: string; label: string }[] = [
-  { id: 'earthquakes', label: '지진' },
-  { id: 'gdacs', label: '재난' },
+  { id: 'earthquakes', label: '세계 지진' },
+  { id: 'gdacs', label: '세계 재난' },
   { id: 'outages', label: '인터넷 끊김' },
   { id: 'newsSpikes', label: '보도 급증' },
   { id: 'chokepointFlow', label: '해협 통항' },
@@ -202,23 +201,42 @@ function MoreLayerChips() {
     return () => { alive = false; clearInterval(t); };
   }, []);
   const core = new Set(CORE_LAYERS.map((l) => l.id));
+  // '지도 위 정보' 24개는 한 묶음이 너무 길어 배경·기상 / 시설로 나눈다(디자인 검토)
+  const FACILITY = new Set(['military', 'nuclear', 'ports', 'pipelines', 'refineries', 'desalination', 'cables', 'sensorCoverage', 'traffic', 'terrain3d']);
+  const ov = (o: (typeof OVERLAYS)[number]) => ({ id: o.id, label: o.label, hint: '', source: undefined as string | undefined, overlay: o.id });
   const groups = [
     ...LAYER_GROUPS.map((g) => ({ title: g.title, items: g.layers.filter((l) => !core.has(l.id) && !l.overlay) })),
-    { title: '지도 위 정보', items: OVERLAYS.filter((o) => o.id !== 'cctv').map((o) => ({ id: o.id, label: o.label, hint: '', source: undefined as string | undefined, overlay: o.id })) },
+    { title: '배경·기상', items: OVERLAYS.filter((o) => o.id !== 'cctv' && !FACILITY.has(o.id)).map(ov) },
+    { title: '시설·인프라', items: OVERLAYS.filter((o) => FACILITY.has(o.id)).map(ov) },
   ].filter((g) => g.items.length);
+  const isOn = (l: { id: string; overlay?: string }) => (l.overlay ? overlays.includes(l.id) : active.includes(l.id));
+  // 켜진 것이 있는 묶음만 처음부터 펼친다
+  const [openG, setOpenG] = useState<Set<string>>(() => new Set(groups.filter((g) => g.items.some(isOn)).map((g) => g.title)));
+  const flip = (t: string) => setOpenG((p) => { const n = new Set(p); if (n.has(t)) n.delete(t); else n.add(t); return n; });
   return (
-    <div className="mt-3 space-y-2.5">
-      {groups.map((g) => (
-        <section key={g.title} aria-label={g.title}>
-          <h4 className="text-[11px] text-zinc-400 mb-1">{g.title}</h4>
-          <div className="grid grid-cols-3 gap-1.5">
+    <div className="mt-3">
+      <p className="text-[11px] text-zinc-500 mb-1">더 많은 항목 · 묶음을 눌러 펼칩니다</p>
+      {groups.map((g) => {
+        const onN = g.items.filter(isOn).length;
+        const opened = openG.has(g.title);
+        return (
+        <section key={g.title} aria-label={g.title} className="border-t border-white/[0.06]">
+          <button type="button" aria-expanded={opened} onClick={() => flip(g.title)}
+            className="w-full flex items-center gap-2 py-2 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded">
+            <h4 className="text-[12px] font-medium text-zinc-200">{g.title}</h4>
+            <span className="text-[11px] text-zinc-500">{onN ? <span className="text-zinc-200">{onN}개 켜짐</span> : `${g.items.length}개`}</span>
+            <ChevronDown size={14} aria-hidden="true" className={`ml-auto text-zinc-500 transition-transform ${opened ? 'rotate-180' : ''}`} />
+          </button>
+          {opened && (
+          <div className="grid grid-cols-3 gap-1.5 pb-2">
             {g.items.map((l) => {
-              const isOverlay = 'overlay' in l && !!l.overlay;
-              const on = isOverlay ? overlays.includes(l.id) : active.includes(l.id);
+              const isOverlay = !!l.overlay;
+              const on = isOn(l);
               const key = isOverlay ? null : keyHint(status?.[LAYER_FEED[l.id] ?? l.id]);
               const locked = !!key?.full && !on;
               const n = counts[l.id];
-              const desc = [l.hint, l.source && `출처 ${l.source}`, key?.info].filter(Boolean).join(' · ');
+              const keyText = key ? (key.full ? '준비 중 — 데이터 연결 후 켤 수 있어요' : '일부 출처는 준비 중') : '';
+              const desc = [l.hint, l.source && `출처 ${l.source}`, keyText].filter(Boolean).join(' · ');
               return (
                 <button
                   key={l.id}
@@ -231,22 +249,24 @@ function MoreLayerChips() {
                     if (locked) return;
                     if (isOverlay) toggleOverlay(l.id); else toggle(l.id);
                   }}
-                  className={`${CHIP} ${locked ? 'bg-transparent text-zinc-600 border-white/10 cursor-not-allowed' : on ? CHIP_ON : CHIP_OFF}`}
+                  className={`${CHIP} ${locked ? 'bg-transparent text-zinc-500 border-dashed border-white/20 cursor-not-allowed' : on ? CHIP_ON : CHIP_OFF}`}
                 >
                   <span className="inline-flex items-center gap-1 max-w-full">
-                    {on ? <Check size={11} aria-hidden="true" className="shrink-0" /> : <MenuIcon id={l.id} size={12} />}
+                    {on && <Check size={11} aria-hidden="true" className="shrink-0" />}
+                    {locked && <Lock size={10} aria-hidden="true" className="shrink-0" />}
                     <span className="truncate">{l.label}</span>
-                    {SWATCH[l.id] && <span aria-hidden="true" className={`shrink-0 inline-block w-1.5 h-1.5 rounded-full ${SWATCH[l.id]}`} />}
                     {on && !isOverlay && n !== undefined && <span className="shrink-0 text-[10px] tabular-nums text-zinc-500">{n === 0 ? '없음' : n.toLocaleString()}</span>}
                   </span>
-                  {locked && <span className="sr-only"> (키 대기 — 아직 켤 수 없음)</span>}
+                  {locked && <span className="sr-only"> (준비 중 — 아직 켤 수 없음)</span>}
                 </button>
               );
             })}
           </div>
-          {info?.group === g.title && <p className="mt-1 text-[10.5px] leading-snug text-zinc-500" aria-live="polite">{info.text}</p>}
+          )}
+          {opened && info?.group === g.title && <p className="-mt-1 pb-2 text-[10.5px] leading-snug text-zinc-400" aria-live="polite">{info.text}</p>}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }
