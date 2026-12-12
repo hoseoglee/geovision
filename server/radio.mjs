@@ -29,6 +29,9 @@ const NAME_QUERIES = ['BBC World Service', 'BBC Radio 4', 'BBC Radio 5', 'BBC Ne
   '1010 WINS', 'CGTN', 'China Radio International', 'RTHK', 'Cadena SER', 'Radio Nacional', 'Europe 1', 'WDR 5', 'NDR Info',
   'Inforadio', 'BR24', 'MDR Aktuell', 'Rai Radio 1', 'Radio 24', 'CBN', 'SBS Radio', 'Radio Australia', 'Radio Canada International'];
 const BROADCASTER_RE = /bbc world service|bbc radio [45]|bbc news|\bnpr\b|france ?info|deutsche welle|\bdw\b|deutschlandfunk|\bkbs\b.*(1|라디오|news|world|한민족)|kbs ?1|kbs world|\bnhk\b|\bytn\b|tbs efm|arirang|abc news|abc radio national|cbc radio ?(one|1)|ici (radio-canada )?premi[eè]re|\brnz\b|\brfi\b|voice of america|\bvoa\b|radio free (europe|asia)|radio liberty|svoboda|\bcnn\b|bloomberg|al ?jazeera|sky news|\blbc\b|times radio|1010 wins|cgtn|china radio international|rthk|cadena ser|radio nacional|europe 1|wdr ?5|ndr info|inforadio|br24|mdr aktuell|rai radio 1|radio 24|\bcbn\b|sbs radio|radio australia|radio canada international/i;
+// 이름이 방송사와 겹치지만 뉴스가 아닌 것(예: Neue Deutsche Welle = 음악 장르)
+const NOT_BROADCASTER_RE = /neue deutsche welle|\bndw\b/i;
+const isCast = (name) => BROADCASTER_RE.test(name) && !NOT_BROADCASTER_RE.test(name);
 // 다시듣기·팟캐스트(라이브 아님)
 const ONDEMAND_RE = /podcast|episode|on-?demand|\/archive\/|catchup|replay|aod\b/i;
 
@@ -140,7 +143,7 @@ export async function refreshRadio() {
       await sleep(1200);
     }
     for (const name of NAME_QUERIES) {
-      try { for (const s of await rbSearch(servers, { name })) if (BROADCASTER_RE.test(s.name)) raw.set(s.stationuuid, s); }
+      try { for (const s of await rbSearch(servers, { name })) if (isCast(s.name)) raw.set(s.stationuuid, s); }
       catch (e) { console.warn('[radio] name', name, e.message); }
       await sleep(1200);
     }
@@ -211,7 +214,7 @@ export async function refreshRadio() {
         id: s.stationuuid, n: s.name.trim().replace(/\s+/g, ' ').slice(0, 120), cc: (s.countrycode || '').toUpperCase(), cn: s.country || '',
         st: s.state || '', lang: s.language || '', lat: +(+lat).toFixed(4), lng: +(+lng).toFixed(4), ap,
         u: url, hls, px, hp: /^https?:\/\//i.test(s.homepage || '') ? s.homepage : '', fav, br: s.bitrate || 0, codec: s.codec || '',
-        v: s.votes || 0, cast: BROADCASTER_RE.test(s.name) ? 1 : 0, chk: s.lastcheckoktime_iso8601 || '',
+        v: s.votes || 0, cast: isCast(s.name) ? 1 : 0,
       });
     }
     Object.assign(c, { approxGeo: approx, droppedNoGeo: noGeo, final: stations.length, tookSec: Math.round((Date.now() - t0) / 1000) });
