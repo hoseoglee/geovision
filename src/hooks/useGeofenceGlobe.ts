@@ -41,7 +41,7 @@ export function useGeofenceGlobe(viewerRef: React.MutableRefObject<Cesium.Viewer
       const color = Cesium.Color.fromCssColorString(gf.color);
       const fill = color.withAlpha(0.15);
       const outline = color.withAlpha(gf.enabled ? 0.7 : 0.2);
-      const lbl = { text: gf.name, font: '10px monospace', fillColor: color, style: Cesium.LabelStyle.FILL_AND_OUTLINE, outlineWidth: 2, outlineColor: Cesium.Color.BLACK, scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3), show: false, disableDepthTestDistance: Number.POSITIVE_INFINITY };
+      const lbl = { text: gf.name, font: '600 14px Pretendard, system-ui, sans-serif', fillColor: color, style: Cesium.LabelStyle.FILL_AND_OUTLINE, outlineWidth: 2, outlineColor: Cesium.Color.BLACK, scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.9), show: false, disableDepthTestDistance: Number.POSITIVE_INFINITY };
       if (gf.shape === 'polygon' && gf.vertices.length >= 3) {
         entitiesRef.current.push(viewer.entities.add({ name: gf.name, polygon: { hierarchy: new Cesium.PolygonHierarchy(gf.vertices.map(v => Cesium.Cartesian3.fromDegrees(v.lng, v.lat))), material: fill, outline: true, outlineColor: outline, outlineWidth: 2, heightReference: Cesium.HeightReference.CLAMP_TO_GROUND }, label: { ...lbl, verticalOrigin: Cesium.VerticalOrigin.CENTER, horizontalOrigin: Cesium.HorizontalOrigin.CENTER } }));
       } else if (gf.shape === 'circle' && gf.center && gf.radiusKm) {

@@ -65,7 +65,7 @@ export function useInfoWarfareGlobe(
           },
           label: {
             text: node.label.slice(0, 30),
-            font: '9px monospace',
+            font: '600 14px Pretendard, system-ui, sans-serif',
             fillColor: color,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
@@ -89,7 +89,7 @@ export function useInfoWarfareGlobe(
           position: Cesium.Cartesian3.fromDegrees(first.lng, first.lat, 50000),
           label: {
             text: `⚡ ${pattern.title}`,
-            font: `${isCritical ? 12 : 10}px monospace`,
+            font: `600 ${isCritical ? 16 : 14}px Pretendard, system-ui, sans-serif`,
             fillColor: PATTERN_COLORS[pattern.patternType] ?? Cesium.Color.RED,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 3,
@@ -97,7 +97,7 @@ export function useInfoWarfareGlobe(
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -20),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1.2, 5e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1.2, 5e6, 0.9),
           },
         });
         entitiesRef.current.push(titleEntity);
