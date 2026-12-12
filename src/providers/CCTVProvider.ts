@@ -5,6 +5,7 @@
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
 import { LANDMARK_CCTVS, LANDMARK_OF } from '../data/landmarkCCTVs';
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
+import { OFFICIAL_LANDMARK_CCTVS } from '../data/officialLandmarkCams';
 
 let _lastError: string | null = null;
 let _lastLatency = 0;
@@ -25,7 +26,7 @@ export interface CCTVData {
   type: 'traffic' | 'city' | 'port' | 'landmark' | 'webcam';
   /** Windy 카테고리(city·landscape·coast·meteo·airport …) — '전경' 분류에 쓴다 */
   categories?: string[];
-  source: 'static' | 'youtube' | 'windy' | 'its' | 'gov' | 'earthcam' | 'skyline';
+  source: 'static' | 'youtube' | 'windy' | 'its' | 'gov' | 'earthcam' | 'skyline' | 'official';
   /** 몇 분마다 바뀌는 정지화면(공공 교통 카메라·EarthCam·Skyline) — 뷰어가 주기적으로 새로 받는다 */
   imageUrl?: string;
   /** 짧은 영상 조각(mp4, 런던 TfL) — 반복 재생 */
@@ -617,7 +618,7 @@ export function subscribeSelectedCCTV(fn: () => void) {
 // ── Merged static list: hand-curated + verified public webcams ────
 // 나라별 대표 랜드마크 카메라(2026-12-12, scripts/landmarks/fill-landmark-cctvs.py 가 생성)를 함께 싣는다
 const _staticIds = new Set([...STATIC_CCTVS, ...PUBLIC_CCTVS].map((c) => c.id));
-const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS, ...LANDMARK_CCTVS.filter((c) => !_staticIds.has(c.id)), ...SITE_LANDMARK_CCTVS];
+const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS, ...LANDMARK_CCTVS.filter((c) => !_staticIds.has(c.id)), ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS];
 
 // ── External store for all CCTVs (static + windy) ────────────
 let _allCCTVsSnapshot: CCTVData[] = [...ALL_STATIC_CCTVS];
@@ -769,7 +770,7 @@ const LANDMARK_NAME_RE = new RegExp([
 
 // 나라별 대표 랜드마크 목록(world-landmarks.tsv)과 대조해 찾은 카메라 → 명소 한글 이름
 const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF };
-for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS]) _landmarkNameOf[c.id] = c.city;
+for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) _landmarkNameOf[c.id] = c.city;
 
 export function isLandmarkCam(cam: CCTVData): boolean {
   return cam.type === 'landmark' || cam.id in _landmarkNameOf || LANDMARK_NAME_RE.test(cam.name);
