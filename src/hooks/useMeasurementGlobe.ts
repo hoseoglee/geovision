@@ -127,7 +127,7 @@ export function useMeasurementGlobe(viewerRef: React.MutableRefObject<Cesium.Vie
         position: Cesium.Cartesian3.fromDegrees(lastPt.lng, lastPt.lat),
         label: {
           text: formatDistance(total, unit),
-          font: '13px monospace',
+          font: '600 14px Pretendard, system-ui, sans-serif',
           fillColor: Cesium.Color.YELLOW,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 3,
@@ -135,7 +135,7 @@ export function useMeasurementGlobe(viewerRef: React.MutableRefObject<Cesium.Vie
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -14),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.4),
+          scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.9),
         },
       }));
     }
@@ -158,7 +158,7 @@ export function useMeasurementGlobe(viewerRef: React.MutableRefObject<Cesium.Vie
         position: Cesium.Cartesian3.fromDegrees(center.lng, center.lat),
         label: {
           text: formatArea(area, unit),
-          font: '13px monospace',
+          font: '600 14px Pretendard, system-ui, sans-serif',
           fillColor: Cesium.Color.YELLOW,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 3,
@@ -166,7 +166,7 @@ export function useMeasurementGlobe(viewerRef: React.MutableRefObject<Cesium.Vie
           verticalOrigin: Cesium.VerticalOrigin.CENTER,
           horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.4),
+          scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.9),
         },
       }));
     }
@@ -217,7 +217,7 @@ function renderDistance(
         position: Cesium.Cartesian3.fromDegrees(mid.lng, mid.lat),
         label: {
           text: formatDistance(segments[i], u),
-          font: '10px monospace',
+          font: '600 14px Pretendard, system-ui, sans-serif',
           fillColor: Cesium.Color.ORANGE.withAlpha(0.8),
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 2,
@@ -225,7 +225,7 @@ function renderDistance(
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -6),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.3),
+          scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.9),
         },
       }));
     }
@@ -237,7 +237,7 @@ function renderDistance(
     position: Cesium.Cartesian3.fromDegrees(last.lng, last.lat),
     label: {
       text: `TOTAL: ${formatDistance(total, u)}`,
-      font: '12px monospace',
+      font: '600 14px Pretendard, system-ui, sans-serif',
       fillColor: Cesium.Color.ORANGE,
       style: Cesium.LabelStyle.FILL_AND_OUTLINE,
       outlineWidth: 3,
@@ -245,7 +245,7 @@ function renderDistance(
       verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
       pixelOffset: new Cesium.Cartesian2(0, -14),
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.4),
+      scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.9),
     },
   }));
 }
@@ -288,7 +288,7 @@ function renderArea(
     position: Cesium.Cartesian3.fromDegrees(center.lng, center.lat),
     label: {
       text: formatArea(area, u),
-      font: '13px monospace',
+      font: '600 14px Pretendard, system-ui, sans-serif',
       fillColor: Cesium.Color.ORANGE,
       style: Cesium.LabelStyle.FILL_AND_OUTLINE,
       outlineWidth: 3,
@@ -296,7 +296,7 @@ function renderArea(
       verticalOrigin: Cesium.VerticalOrigin.CENTER,
       horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.4),
+      scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 5e6, 0.9),
     },
   }));
 }
@@ -344,7 +344,7 @@ function renderRangeRing(
       position: Cesium.Cartesian3.fromDegrees(center.lng, labelLat),
       label: {
         text: formatDistance(rKm, u),
-        font: '10px monospace',
+        font: '600 14px Pretendard, system-ui, sans-serif',
         fillColor: Cesium.Color.RED.withAlpha(0.8),
         style: Cesium.LabelStyle.FILL_AND_OUTLINE,
         outlineWidth: 2,
@@ -352,7 +352,7 @@ function renderRangeRing(
         verticalOrigin: Cesium.VerticalOrigin.CENTER,
         horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 1e7, 0.3),
+        scaleByDistance: new Cesium.NearFarScalar(1e4, 1, 1e7, 0.9),
       },
     }));
   }
