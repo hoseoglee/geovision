@@ -1713,6 +1713,17 @@ export const LANDMARK_CCTVS: CCTVData[] = [
     type: 'landmark',
     source: 'windy',
   },
+  {
+    id: 'lm-ca-quebec-city-chateau-frontenac-LIuxkx5Dexg',
+    name: '🔴LIVE Québec City | Château Frontenac • Harbor • Yacht Club Québec •Sky Cam • Radar 24/7',
+    city: '퀘벡 샤토 프롱트낙',
+    country: 'CA',
+    lat: 46.813095,
+    lng: -71.206157,
+    embedUrl: 'https://www.youtube.com/embed/LIuxkx5Dexg?autoplay=1&mute=1',
+    type: 'landmark',
+    source: 'youtube',
+  },
 ];
 
 /** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */
@@ -1994,6 +2005,11 @@ export const LANDMARK_OF: Record<string, string> = {
   'melbourne-melbourne-city-life-247': '멜버른',
   'auckland-skyline-1': '오클랜드 스카이타워',
   'auckland-skyline-2': '오클랜드 스카이타워',
+  'toronto-port-de-qubec': '퀘벡 샤토 프롱트낙',
+  'toronto-ottawa-ontario-canada-live-camera': '오타와 국회의사당',
+  'toronto-live-o-train-ottawa-bayview-station-line-1': '오타와 국회의사당',
+  'toronto-live-o-train-ottawa-cyrville-station-line-': '오타와 국회의사당',
+  'montreal-live-montreal-trudeau-airport-cyul-247-we': '몬트리올 구항구',
 };
 
 /** 나라별 대표 랜드마크 목록과 살아 있는 카메라 수 */
@@ -2178,4 +2194,8 @@ export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: 
   { cc: 'NZ', country: '뉴질랜드', name: '오클랜드 스카이타워', lat: -36.8485, lng: 174.7622, cams: 1 },
   { cc: 'NZ', country: '뉴질랜드', name: '퀸스타운', lat: -45.0312, lng: 168.6626, cams: 1 },
   { cc: 'AQ', country: '남극', name: '남극 기지', lat: -77.846, lng: 166.668, cams: 2 },
+  { cc: 'CA', country: '캐나다', name: '퀘벡 샤토 프롱트낙', lat: 46.8118, lng: -71.2054, cams: 2 },
+  { cc: 'CA', country: '캐나다', name: '오타와 국회의사당', lat: 45.4236, lng: -75.7009, cams: 2 },
+  { cc: 'CA', country: '캐나다', name: '몬트리올 구항구', lat: 45.5075, lng: -73.554, cams: 0 },
+  { cc: 'CA', country: '캐나다', name: '밴쿠버 캐나다 플레이스', lat: 49.2888, lng: -123.1111, cams: 2 },
 ];
