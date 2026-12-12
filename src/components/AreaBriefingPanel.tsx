@@ -252,7 +252,7 @@ export default function AreaBriefingPanel() {
   return (
     <aside
       aria-label="지역 상황"
-      className="fixed z-50 flex flex-col bg-zinc-900/95 backdrop-blur-xl border border-white/10 shadow-2xl
+      className="fixed z-50 flex flex-col bg-zinc-900 md:bg-zinc-900/95 backdrop-blur-xl border border-white/10 shadow-2xl
         inset-x-2 bottom-2 max-h-[70vh] rounded-2xl
         md:inset-x-auto md:bottom-auto md:top-[84px] md:right-4 md:w-[360px] md:max-h-[calc(100vh-7rem)] md:rounded-xl"
     >
