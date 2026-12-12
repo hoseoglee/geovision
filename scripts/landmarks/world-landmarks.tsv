@@ -183,3 +183,392 @@ CA	캐나다	퀘벡 샤토 프롱트낙	Quebec City Chateau Frontenac	46.8118	-7
 CA	캐나다	오타와 국회의사당	Ottawa Parliament Hill	45.4236	-75.7009	ottawa|parliament hill
 CA	캐나다	몬트리올 구항구	Montreal Old Port	45.5075	-73.5540	montreal|montréal|old port|vieux-port
 CA	캐나다	밴쿠버 캐나다 플레이스	Vancouver Canada Place	49.2888	-123.1111	canada place|vancouver harbour|vancouver city|coal harbour
+US	미국	브루클린 브리지	Brooklyn Bridge	40.7061	-73.9969	brooklyn bridge|ponte di brooklyn
+US	미국	센트럴 파크	Central Park New York	40.7829	-73.9654	central park|bethesda fountain
+US	미국	원 월드 트레이드 센터	One World Trade Center	40.7127	-74.0134	one world trade center|freedom tower|world trade center|1 wtc
+US	미국	록펠러 센터	Rockefeller Center	40.7587	-73.9787	rockefeller center|rockefeller plaza|top of the rock|30 rock
+US	미국	그랜드 센트럴 터미널	Grand Central Terminal	40.7527	-73.9772	grand central|grand central terminal
+US	미국	코니아일랜드	Coney Island	40.5749	-73.9859	coney island|luna park|cyclone
+US	미국	앨커트래즈 섬	Alcatraz Island	37.8267	-122.4230	alcatraz|alcatraz island
+US	미국	샌프란시스코 피셔맨스 워프	Fisherman's Wharf Pier 39 San Francisco	37.8087	-122.4098	fisherman's wharf|fishermans wharf|pier 39
+US	미국	산타모니카 피어	Santa Monica Pier	34.0094	-118.4973	santa monica pier|santa monica
+US	미국	베니스 비치	Venice Beach California	33.9850	-118.4695	venice beach|venice boardwalk
+US	미국	디즈니랜드	Disneyland Anaheim	33.8121	-117.9190	disneyland|sleeping beauty castle
+US	미국	월트 디즈니 월드 매직 킹덤	Magic Kingdom Walt Disney World	28.4177	-81.5812	magic kingdom|walt disney world|cinderella castle
+US	미국	케네디 우주센터	Kennedy Space Center	28.5862	-80.6508	kennedy space center|cape canaveral|launch complex 39|ksc
+US	미국	스페이스X 스타베이스	SpaceX Starbase Boca Chica	25.9970	-97.1560	starbase|boca chica|starship
+US	미국	러시모어산	Mount Rushmore	43.8791	-103.4591	mount rushmore|mt rushmore
+US	미국	요세미티 국립공원	Yosemite Valley	37.7456	-119.5936	yosemite|half dome|el capitan
+US	미국	레이니어산	Mount Rainier	46.8523	-121.7603	mount rainier|mt rainier
+US	미국	세인트헬렌스산	Mount St. Helens	46.1914	-122.1956	mount st helens|mt st helens|st. helens
+US	미국	디날리	Denali	63.0692	-151.0070	denali|mount mckinley
+US	미국	카트마이 브룩스 폭포	Katmai Brooks Falls bear cam	58.5545	-155.7779	brooks falls|katmai|bear cam|brooks river
+US	미국	마우나케아	Mauna Kea	19.8207	-155.4681	mauna kea|maunakea
+US	미국	다이아몬드 헤드	Diamond Head Honolulu	21.2620	-157.8060	diamond head|lēʻahi|leahi
+US	미국	하나우마 베이	Hanauma Bay	21.2690	-157.6938	hanauma bay|hanauma
+US	미국	아치스 국립공원 델리킷 아치	Delicate Arch Arches National Park	38.7436	-109.4993	delicate arch|arches national park
+US	미국	모뉴먼트 밸리	Monument Valley	36.9980	-110.0985	monument valley|mittens
+US	미국	워싱턴 기념탑	Washington Monument	38.8895	-77.0353	washington monument|national mall
+US	미국	링컨 기념관	Lincoln Memorial	38.8893	-77.0502	lincoln memorial|reflecting pool
+US	미국	필라델피아 자유의 종	Liberty Bell Independence Hall Philadelphia	39.9496	-75.1503	liberty bell|independence hall
+US	미국	내슈빌 브로드웨이	Nashville Lower Broadway	36.1612	-86.7775	lower broadway|nashville broadway|honky tonk
+US	미국	세인트루이스 게이트웨이 아치	Gateway Arch St. Louis	38.6247	-90.1848	gateway arch|st louis arch|st. louis arch
+US	미국	샌안토니오 리버워크	San Antonio River Walk	29.4241	-98.4881	river walk|riverwalk|alamo
+US	미국	시카고 네이비 피어	Navy Pier Chicago	41.8917	-87.6086	navy pier|centennial wheel
+US	미국	잭슨홀 타운 스퀘어	Jackson Hole Town Square	43.4799	-110.7624	jackson hole|town square jackson
+US	미국	베일 스키 리조트	Vail ski resort	39.6403	-106.3742	vail|vail mountain|vail village
+US	미국	레이크 타호	Lake Tahoe	39.0968	-120.0324	lake tahoe|tahoe|heavenly
+US	미국	몬터레이 베이 수족관	Monterey Bay Aquarium	36.6182	-121.9019	monterey bay aquarium|monterey bay|cannery row
+US	미국	샌디에이고 동물원	San Diego Zoo	32.7353	-117.1490	san diego zoo|balboa park
+JP	일본	아사쿠사 센소지	Asakusa Sensoji	35.7148	139.7967	sensoji|senso-ji|浅草寺|asakusa|浅草|kaminarimon
+JP	일본	신주쿠 가부키초	Shinjuku Kabukicho	35.6938	139.7034	kabukicho|歌舞伎町
+JP	일본	긴자	Ginza Tokyo	35.6717	139.7650	ginza|銀座|wako
+JP	일본	아키하바라	Akihabara	35.6984	139.7731	akihabara|秋葉原|akiba
+JP	일본	요코하마 미나토미라이	Yokohama Minato Mirai	35.4560	139.6320	minato mirai|みなとみらい
+JP	일본	교토 후시미 이나리 신사	Fushimi Inari Taisha	34.9671	135.7727	fushimi inari|伏見稲荷|senbon torii
+JP	일본	교토 금각사	Kinkakuji Kyoto	35.0394	135.7292	kinkakuji|kinkaku-ji|金閣寺|golden pavilion
+JP	일본	아라시야마 도게쓰교	Arashiyama Togetsukyo	35.0128	135.6778	arashiyama|嵐山|togetsukyo|渡月橋
+JP	일본	나라 도다이지·나라 공원	Nara Park Todaiji	34.6890	135.8398	todaiji|東大寺|nara park|奈良公園
+JP	일본	히메지성	Himeji Castle	34.8394	134.6939	himeji|姫路城|himeji castle
+JP	일본	미야지마 이쓰쿠시마 신사	Itsukushima Shrine Miyajima	34.2960	132.3198	miyajima|宮島|itsukushima|厳島
+JP	일본	히로시마 원폭돔	Hiroshima Atomic Bomb Dome	34.3955	132.4536	atomic bomb dome|原爆ドーム|peace memorial|genbaku
+JP	일본	삿포로 오도리 공원	Sapporo Odori Park TV Tower	43.0605	141.3497	odori park|大通公園|sapporo tv tower|さっぽろテレビ塔
+JP	일본	하코다테산	Mount Hakodate night view	41.7593	140.7043	hakodate|函館山
+JP	일본	니세코	Niseko ski	42.8625	140.6987	niseko|ニセコ|grand hirafu
+JP	일본	시라카와고	Shirakawa-go	36.2578	136.9061	shirakawa-go|shirakawago|白川郷
+JP	일본	오키나와 국제거리	Naha Kokusai Dori	26.2154	127.6855	kokusai dori|国際通り
+JP	일본	오키나와 츄라우미 수족관	Okinawa Churaumi Aquarium	26.6944	127.8779	churaumi|美ら海|kuroshio sea
+JP	일본	나고야성	Nagoya Castle	35.1856	136.8996	nagoya castle|名古屋城
+JP	일본	아소산	Mount Aso	32.8844	131.1043	mount aso|aso|阿蘇山|nakadake
+JP	일본	하코네 아시노코	Hakone Lake Ashi	35.2049	139.0247	hakone|箱根|lake ashi|芦ノ湖
+IT	이탈리아	베네치아 리알토 다리	Rialto Bridge Venice	45.4380	12.3359	rialto|ponte di rialto|grand canal|canal grande
+IT	이탈리아	부라노	Burano	45.4855	12.4170	burano|burano venezia
+IT	이탈리아	로마 스페인 계단	Spanish Steps Rome	41.9058	12.4823	spanish steps|piazza di spagna|trinità dei monti|scalinata
+IT	이탈리아	로마 판테온	Pantheon Rome	41.8986	12.4769	pantheon|piazza della rotonda
+IT	이탈리아	로마 나보나 광장	Piazza Navona	41.8992	12.4731	piazza navona|navona
+IT	이탈리아	아말피	Amalfi	40.6340	14.6027	amalfi|amalfi coast|costiera amalfitana
+IT	이탈리아	포지타노	Positano	40.6281	14.4850	positano|positano beach|spiaggia grande positano
+IT	이탈리아	카프리	Capri Piazzetta	40.5507	14.2426	capri|faraglioni|marina grande
+IT	이탈리아	친퀘테레 리오마조레	Cinque Terre Riomaggiore	44.0995	9.7377	cinque terre|riomaggiore|manarola|vernazza
+IT	이탈리아	코모 호수	Lake Como Bellagio	45.9850	9.2580	lake como|lago di como|como lake
+IT	이탈리아	스트롬볼리 화산	Stromboli volcano	38.7910	15.2130	stromboli|stromboli volcano
+IT	이탈리아	돌로미티 트레 치메	Tre Cime di Lavaredo Dolomites	46.6186	12.3020	tre cime|drei zinnen|lavaredo|dolomites|dolomiti
+IT	이탈리아	코르티나 담페초	Cortina d'Ampezzo	46.5405	12.1357	cortina|cortina d'ampezzo|ampezzo
+IT	이탈리아	베로나 아레나	Arena di Verona	45.4390	10.9944	arena di verona|verona arena|piazza bra
+IT	이탈리아	시에나 캄포 광장	Piazza del Campo Siena	43.3186	11.3317	piazza del campo|siena|torre del mangia
+IT	이탈리아	가르다 호수 시르미오네	Sirmione Lake Garda	45.4930	10.6080	lake garda|lago di garda|sirmione
+FR	프랑스	루브르 박물관	Louvre Museum	48.8606	2.3376	louvre|musée du louvre|louvre pyramid
+FR	프랑스	사크레쾨르 대성당	Sacre Coeur Montmartre	48.8867	2.3431	sacré-cœur|sacre coeur|sacré-coeur|montmartre
+FR	프랑스	베르사유 궁전	Palace of Versailles	48.8049	2.1204	versailles|château de versailles
+FR	프랑스	콩코르드 광장	Place de la Concorde	48.8656	2.3212	place de la concorde|concorde
+FR	프랑스	칸 크루아제트	Cannes Croisette	43.5513	7.0175	cannes|croisette|palais des festivals
+FR	프랑스	마르세유 구항구	Marseille Vieux-Port	43.2951	5.3743	vieux-port|vieux port|notre-dame de la garde
+FR	프랑스	보르도 물의 거울	Bordeaux Miroir d'eau Place de la Bourse	44.8413	-0.5698	miroir d'eau|place de la bourse
+FR	프랑스	스트라스부르 대성당	Strasbourg Cathedral	48.5818	7.7509	strasbourg|cathédrale de strasbourg|petite france
+FR	프랑스	카르카손	Carcassonne	43.2063	2.3637	carcassonne|cité de carcassonne
+FR	프랑스	비아리츠 그랑드 플라주	Biarritz Grande Plage	43.4832	-1.5586	biarritz|grande plage biarritz
+FR	프랑스	쿠르슈벨	Courchevel ski	45.4154	6.6347	courchevel|courchevel 1850
+FR	프랑스	발디제르	Val d'Isere ski	45.4486	6.9799	val d'isère|val d'isere|val disere
+FR	프랑스	리옹 푸르비에르 대성당	Lyon Fourviere	45.7622	4.8226	fourvière|fourviere
+FR	프랑스	에트르타 절벽	Etretat cliffs	49.7076	0.1990	étretat|etretat
+FR	프랑스	아비뇽 교황청	Avignon Palais des Papes	43.9509	4.8075	avignon|palais des papes|pont d'avignon
+FR	프랑스	퓌 드 돔	Puy de Dome	45.7725	2.9644	puy de dôme|puy de dome
+GB	영국	런던 아이	London Eye	51.5033	-0.1196	london eye|millennium wheel
+GB	영국	트래펄가 광장	Trafalgar Square London	51.5080	-0.1281	trafalgar square|nelson's column
+GB	영국	피카딜리 서커스	Piccadilly Circus	51.5100	-0.1347	piccadilly circus|piccadilly
+GB	영국	애비 로드 횡단보도	Abbey Road crossing	51.5320	-0.1779	abbey road|abbey road crossing
+GB	영국	세인트 폴 대성당	St Paul's Cathedral London	51.5138	-0.0984	st paul's cathedral|st pauls cathedral|st. paul's
+GB	영국	더 샤드	The Shard London	51.5045	-0.0865	the shard|shard london
+GB	영국	윈저성	Windsor Castle	51.4839	-0.6044	windsor castle|windsor
+GB	영국	브라이턴 피어	Brighton Palace Pier	50.8166	-0.1366	brighton pier|brighton palace pier|brighton
+GB	영국	블랙풀 타워	Blackpool Tower	53.8159	-3.0553	blackpool|blackpool tower|blackpool illuminations
+GB	영국	리버풀 피어 헤드	Liverpool Pier Head Royal Liver Building	53.4048	-2.9958	royal liver building|pier head|albert dock
+GB	영국	벤네비스	Ben Nevis	56.7969	-5.0036	ben nevis|beinn nibheis
+GB	영국	네스호	Loch Ness	57.3229	-4.4244	loch ness|urquhart|nessie
+GB	영국	도버 항	Port of Dover White Cliffs	51.1268	1.3302	dover|white cliffs of dover|port of dover
+GB	영국	에든버러 로열 마일	Royal Mile Edinburgh	55.9500	-3.1883	royal mile|high street edinburgh|st giles
+GB	영국	자이언츠 코즈웨이	Giant's Causeway	55.2408	-6.5116	giant's causeway|giants causeway
+GB	영국	바스 로만 바스	Roman Baths Bath	51.3811	-2.3590	roman baths|bath abbey
+ES	스페인	바르셀로나 라 람블라	La Rambla Barcelona	41.3809	2.1734	la rambla|las ramblas|rambla
+ES	스페인	구엘 공원	Park Guell Barcelona	41.4145	2.1527	park güell|park guell|parc güell
+ES	스페인	몬주익 매직 분수	Magic Fountain Montjuic	41.3712	2.1517	magic fountain|font màgica|montjuïc|montjuic
+ES	스페인	마드리드 마요르 광장	Plaza Mayor Madrid	40.4155	-3.7074	plaza mayor|plaza mayor madrid
+ES	스페인	세비야 스페인 광장	Plaza de Espana Seville	37.3772	-5.9869	plaza de españa|plaza de espana
+ES	스페인	세비야 대성당 히랄다	Seville Cathedral Giralda	37.3858	-5.9931	giralda|catedral de sevilla|seville cathedral
+ES	스페인	빌바오 구겐하임 미술관	Guggenheim Bilbao	43.2687	-2.9340	guggenheim bilbao|bilbao|guggenheim
+ES	스페인	산티아고 데 콤포스텔라 대성당	Santiago de Compostela Cathedral	42.8806	-8.5446	santiago de compostela|obradoiro|catedral de santiago
+ES	스페인	산세바스티안 라 콘차	San Sebastian La Concha	43.3180	-1.9862	la concha|san sebastián|san sebastian|donostia
+ES	스페인	테이데산	Mount Teide Tenerife	28.2724	-16.6425	teide|el teide|tenerife
+ES	스페인	라팔마 쿰브레 비에하 화산	La Palma volcano Cumbre Vieja	28.6130	-17.8660	la palma|cumbre vieja|tajogaite
+ES	스페인	베니도름	Benidorm	38.5340	-0.1310	benidorm|levante beach|playa de levante
+ES	스페인	발렌시아 예술과학도시	City of Arts and Sciences Valencia	39.4545	-0.3505	ciudad de las artes|city of arts and sciences
+ES	스페인	팔마 대성당	Palma Cathedral Mallorca	39.5675	2.6483	la seu|mallorca|majorca
+DE	독일	베를린 TV 타워	Berlin TV Tower Alexanderplatz	52.5208	13.4094	fernsehturm|berlin tv tower|alexanderplatz
+DE	독일	독일 국회의사당 라이히스타크	Reichstag Berlin	52.5186	13.3762	reichstag|bundestag|reichstagsgebäude
+DE	독일	함부르크 항구	Hamburg Harbour Landungsbrücken	53.5438	9.9661	hamburg harbour|hamburger hafen|landungsbrücken|hamburg port
+DE	독일	엘프필하모니	Elbphilharmonie Hamburg	53.5413	9.9841	elbphilharmonie|elphi
+DE	독일	추크슈피체	Zugspitze	47.4211	10.9853	zugspitze|zugspitze gipfel
+DE	독일	하이델베르크 성	Heidelberg Castle	49.4106	8.7153	heidelberg|heidelberger schloss|alte brücke
+DE	독일	드레스덴 성모교회	Dresden Frauenkirche	51.0519	13.7416	frauenkirche|neumarkt dresden
+DE	독일	로텐부르크	Rothenburg ob der Tauber	49.3769	10.1792	rothenburg|rothenburg ob der tauber|plönlein
+DE	독일	프랑크푸르트 뢰머베르크	Frankfurt Römerberg skyline	50.1106	8.6821	römerberg|mainhattan
+DE	독일	베를린 장벽 이스트사이드 갤러리	East Side Gallery Berlin Wall	52.5050	13.4396	east side gallery|berlin wall|oberbaumbrücke
+DE	독일	알리안츠 아레나	Allianz Arena Munich	48.2188	11.6247	allianz arena|allianz arena münchen
+DE	독일	쾨니히 호수	Königssee	47.5530	12.9800	königssee|konigssee|st. bartholomä
+DE	독일	뤼겐 쾨니히스슈툴	Königsstuhl Rügen	54.5737	13.6630	königsstuhl|rügen|ruegen|kreidefelsen
+CN	중국	상하이 동방명주	Oriental Pearl Tower Shanghai	31.2397	121.4998	oriental pearl|东方明珠|lujiazui|陆家嘴
+CN	중국	상하이 타워	Shanghai Tower	31.2335	121.5056	shanghai tower|上海中心
+CN	중국	베이징 천단	Temple of Heaven Beijing	39.8822	116.4066	temple of heaven|天坛|tiantan
+CN	중국	이화원	Summer Palace Beijing	39.9999	116.2755	summer palace|颐和园|kunming lake
+CN	중국	시안 병마용	Terracotta Army Xi'an	34.3841	109.2785	terracotta army|terracotta warriors|兵马俑
+CN	중국	양숴 리강	Li River Yangshuo	24.7787	110.4966	li river|漓江|yangshuo|阳朔
+CN	중국	황산	Huangshan Yellow Mountain	30.1350	118.1600	huangshan|黄山|yellow mountain
+CN	중국	장자제	Zhangjiajie National Forest Park	29.3238	110.4344	zhangjiajie|张家界|avatar mountains|tianzi
+CN	중국	항저우 서호	West Lake Hangzhou	30.2460	120.1470	west lake|西湖
+CN	중국	충칭 훙야둥	Hongyadong Chongqing	29.5627	106.5786	hongyadong|洪崖洞
+CN	중국	광저우 캔톤 타워	Canton Tower Guangzhou	23.1065	113.3245	canton tower|广州塔|guangzhou tower
+CN	중국	포탈라궁	Potala Palace Lhasa	29.6578	91.1170	potala|布达拉宫
+CH	스위스	루체른 카펠교	Chapel Bridge Lucerne	47.0517	8.3079	kapellbrücke|chapel bridge
+CH	스위스	리기산	Mount Rigi	47.0567	8.4853	rigi|rigi kulm
+CH	스위스	필라투스	Mount Pilatus	46.9792	8.2549	pilatus|pilatus kulm
+CH	스위스	생모리츠	St. Moritz	46.4908	9.8355	st. moritz|st moritz|sankt moritz
+CH	스위스	베른 치트글로게	Bern Zytglogge	46.9480	7.4475	zytglogge|bundeshaus
+CH	스위스	라인 폭포	Rhine Falls	47.6779	8.6153	rhine falls|rheinfall
+CH	스위스	시옹성	Chillon Castle Montreux	46.4142	6.9275	chillon|château de chillon
+CH	스위스	티틀리스	Titlis Engelberg	46.7720	8.4370	titlis|mount titlis|titlis rotair
+CH	스위스	그린델발트	Grindelwald	46.6242	8.0414	grindelwald|eiger|first grindelwald
+AT	오스트리아	쇤브룬 궁전	Schönbrunn Palace Vienna	48.1845	16.3122	schönbrunn|schonbrunn|schloss schönbrunn
+AT	오스트리아	빈 프라터 대관람차	Wiener Riesenrad Prater	48.2166	16.3958	riesenrad|prater|wiener riesenrad
+AT	오스트리아	인스브루크 황금지붕	Innsbruck Golden Roof	47.2687	11.3933	goldenes dachl|golden roof
+AT	오스트리아	그로스글로크너	Grossglockner	47.0742	12.6947	grossglockner|großglockner|kaiser-franz-josefs-höhe
+AT	오스트리아	키츠뷔엘	Kitzbühel ski	47.4467	12.3925	kitzbühel|kitzbuhel|hahnenkamm|streif
+AT	오스트리아	첼암제	Zell am See	47.3245	12.7968	zell am see|zeller see
+AT	오스트리아	생안톤	St. Anton am Arlberg	47.1297	10.2683	st. anton|st anton am arlberg|arlberg
+NL	네덜란드	암스테르담 국립미술관	Rijksmuseum Amsterdam	52.3600	4.8852	rijksmuseum|museumplein|i amsterdam
+NL	네덜란드	킨더다이크 풍차마을	Kinderdijk windmills	51.8850	4.6390	kinderdijk|kinderdijk windmills
+NL	네덜란드	로테르담 에라스뮈스 다리	Erasmus Bridge Rotterdam	51.9093	4.4868	erasmusbrug|erasmus bridge
+NL	네덜란드	큐켄호프	Keukenhof tulips	52.2695	4.5464	keukenhof|tulip fields|bollenstreek
+NL	네덜란드	스헤베닝언	Scheveningen beach	52.1135	4.2808	scheveningen|scheveningen pier
+NL	네덜란드	위트레흐트 돔 타워	Utrecht Dom Tower	52.0907	5.1214	domtoren|dom tower
+GR	그리스	미코노스	Mykonos	37.4467	25.3289	mykonos|μύκονος|little venice
+GR	그리스	메테오라	Meteora	39.7217	21.6306	meteora|μετέωρα
+GR	그리스	델포이	Delphi	38.4824	22.5010	delphi|δελφοί
+GR	그리스	코르푸	Corfu town	39.6243	19.9217	corfu|κέρκυρα|kerkyra
+GR	그리스	자킨토스 나바지오 해변	Navagio Beach Zakynthos	37.8590	20.6248	navagio|shipwreck beach|zakynthos|zante
+GR	그리스	크레타 하니아 항구	Chania harbour Crete	35.5177	24.0180	chania|χανιά
+GR	그리스	아테네 신타그마 광장	Syntagma Square Athens	37.9755	23.7348	syntagma|σύνταγμα|evzones
+GR	그리스	로도스 구시가	Rhodes town	36.4440	28.2270	rhodes|ρόδος|mandraki
+GR	그리스	올림포스산	Mount Olympus Greece	40.0859	22.3586	mount olympus|όλυμπος
+TR	튀르키예	갈라타 탑	Galata Tower Istanbul	41.0256	28.9742	galata|galata kulesi|galata tower
+TR	튀르키예	탁심 광장	Taksim Square	41.0370	28.9850	taksim|istiklal|i̇stiklal
+TR	튀르키예	그랜드 바자르	Grand Bazaar Istanbul	41.0107	28.9681	grand bazaar|kapalıçarşı|kapali carsi
+TR	튀르키예	파묵칼레	Pamukkale	37.9204	29.1206	pamukkale|hierapolis
+TR	튀르키예	에페수스	Ephesus	37.9395	27.3417	ephesus|efes
+TR	튀르키예	안탈리아 칼레이치	Antalya Kaleici harbour	36.8841	30.7056	kaleiçi|kaleici
+TR	튀르키예	보드룸	Bodrum Castle	37.0319	27.4290	bodrum|bodrum castle|bodrum marina
+TR	튀르키예	아라라트산	Mount Ararat	39.7019	44.2983	ararat|ağrı dağı|agri dagi
+TR	튀르키예	트라브존 쉬멜라 수도원	Sumela Monastery Trabzon	40.6900	39.6578	sumela|sümela
+PT	포르투갈	리스본 벨렝탑	Belem Tower Lisbon	38.6916	-9.2160	belém|belem tower|torre de belém
+PT	포르투갈	신트라 페나 궁전	Pena Palace Sintra	38.7876	-9.3906	pena palace|palácio da pena|sintra
+PT	포르투갈	나자레	Nazaré big waves	39.6049	-9.0857	nazaré|nazare|praia do norte
+PT	포르투갈	알가르브 베나길 동굴	Benagil Cave Algarve	37.0874	-8.4256	benagil|algarve|benagil cave
+PT	포르투갈	마데이라 푼샬	Funchal Madeira	32.6450	-16.9080	funchal|madeira
+PT	포르투갈	아조레스 세테 시다드스	Sete Cidades Azores	37.8600	-25.7900	sete cidades|azores|açores|são miguel
+MC	모나코	모나코 항구	Monaco Port Hercule Monte Carlo	43.7347	7.4206	monaco|monte carlo|monte-carlo|port hercule
+BE	벨기에	브뤼헤 마르크트	Bruges Markt	51.2089	3.2242	bruges|brugge|belfort
+BE	벨기에	아토미움	Atomium Brussels	50.8949	4.3415	atomium|atomium brussels|atomium bruxelles
+CZ	체코	체스키크룸로프	Cesky Krumlov	48.8127	14.3175	český krumlov|cesky krumlov|krumlov
+CZ	체코	프라하성	Prague Castle	50.0911	14.4016	prague castle|pražský hrad|prazsky hrad|hradčany
+HU	헝가리	세체니 온천	Szechenyi Thermal Bath	47.5186	19.0823	széchenyi|szechenyi
+HU	헝가리	어부의 요새	Fisherman's Bastion Budapest	47.5022	19.0347	fisherman's bastion|halászbástya|buda castle
+PL	폴란드	그단스크 드우기 타르크	Gdansk Long Market	54.3486	18.6530	gdańsk|gdansk|długi targ|neptune fountain
+PL	폴란드	자코파네	Zakopane	49.2992	19.9496	zakopane|krupówki|gubałówka|kasprowy
+SK	슬로바키아	브라티슬라바 성	Bratislava Castle	48.1421	17.1003	bratislava|bratislavský hrad
+HR	크로아티아	스플리트 디오클레티아누스 궁전	Split Diocletian's Palace	43.5081	16.4402	diocletian|riva split
+HR	크로아티아	플리트비체 호수	Plitvice Lakes	44.8654	15.5820	plitvice|plitvička jezera
+SI	슬로베니아	류블랴나 트리플 브리지	Ljubljana Triple Bridge	46.0514	14.5061	ljubljana|tromostovje|triple bridge|prešeren
+ME	몬테네그로	코토르	Kotor	42.4247	18.7712	kotor|bay of kotor|boka
+BA	보스니아 헤르체고비나	모스타르 다리	Mostar Old Bridge	43.3373	17.8150	mostar|stari most
+RS	세르비아	베오그라드 칼레메그단	Belgrade Kalemegdan	44.8232	20.4500	kalemegdan|калемегдан|beogradska tvrđava
+RO	루마니아	부쿠레슈티 의회궁	Palace of Parliament Bucharest	44.4275	26.0875	palace of parliament|palatul parlamentului
+BG	불가리아	릴라 수도원	Rila Monastery	42.1335	23.3401	rila monastery|rila|рилски манастир
+MT	몰타	발레타 그랜드 하버	Valletta Grand Harbour	35.8930	14.5150	valletta|grand harbour
+DK	덴마크	티볼리 공원	Tivoli Gardens Copenhagen	55.6737	12.5681	tivoli|tivoli gardens|tivoli copenhagen
+DK	덴마크	인어공주 동상	Little Mermaid Copenhagen	55.6929	12.5993	little mermaid|den lille havfrue|langelinie
+SE	스웨덴	유카스야르비 아이스호텔	Icehotel Jukkasjärvi Kiruna	67.8510	20.5950	icehotel|jukkasjärvi
+SE	스웨덴	외레순 다리	Oresund Bridge	55.5753	12.8270	øresund|öresund|oresund|øresundsbron
+NO	노르웨이	오슬로 오페라하우스	Oslo Opera House	59.9075	10.7531	oslo opera|operahuset|bjørvika
+NO	노르웨이	베르겐 브뤼겐	Bryggen Bergen	60.3975	5.3245	bryggen|fløyen
+NO	노르웨이	프레이케스톨렌	Preikestolen Pulpit Rock	58.9864	6.1882	preikestolen|pulpit rock|lysefjord
+NO	노르웨이	로포텐 레이네	Reine Lofoten	67.9325	13.0886	lofoten|reine|hamnøy
+NO	노르웨이	노르카프	North Cape Nordkapp	71.1710	25.7838	nordkapp|north cape
+FI	핀란드	헬싱키 대성당	Helsinki Cathedral Senate Square	60.1704	24.9522	helsinki cathedral|senaatintori|senate square|tuomiokirkko
+IS	아이슬란드	굴포스	Gullfoss	64.3271	-20.1199	gullfoss|gullfoss waterfall
+IS	아이슬란드	게이시르	Geysir Strokkur	64.3104	-20.3024	geysir|strokkur
+IS	아이슬란드	블루 라군	Blue Lagoon Iceland	63.8804	-22.4495	blue lagoon|bláa lónið
+IS	아이슬란드	요쿨살론	Jökulsárlón glacier lagoon	64.0784	-16.2306	jökulsárlón|jokulsarlon|diamond beach
+IE	아일랜드	모허 절벽	Cliffs of Moher	52.9715	-9.4309	cliffs of moher|moher
+LV	라트비아	리가 대성당 광장	Riga Dome Square	56.9490	24.1047	doma laukums|riga cathedral|rīgas doms
+LT	리투아니아	빌뉴스 대성당 광장	Vilnius Cathedral Square	54.6858	25.2877	katedros aikštė|gediminas
+RU	러시아	모스크바 시티	Moscow City skyline	55.7495	37.5378	moscow city|москва-сити|moskva city
+RU	러시아	바이칼호 리스트뱐카	Lake Baikal Listvyanka	51.8700	104.8300	baikal|байкал|listvyanka|листвянка
+RU	러시아	클류쳅스카야 화산	Klyuchevskaya Sopka Kamchatka	56.0560	160.6420	klyuchevskaya|ключевская|kamchatka|камчатка
+UA	우크라이나	리비우 시장광장	Lviv Rynok Square	49.8418	24.0317	площа ринок|rynok
+GE	조지아	카즈베기 게르게티 성삼위일체 교회	Gergeti Trinity Church Kazbegi	42.6625	44.6203	gergeti|kazbegi|stepantsminda|kazbek
+GI	지브롤터	지브롤터 바위	Rock of Gibraltar	36.1440	-5.3530	gibraltar|rock of gibraltar
+SM	산마리노	산마리노 과이타 탑	San Marino Guaita	43.9360	12.4470	san marino|guaita|monte titano
+BR	브라질	슈가로프 산	Sugarloaf Mountain Rio	-22.9486	-43.1566	sugarloaf|pão de açúcar|pao de acucar|bondinho
+BR	브라질	이파네마 해변	Ipanema Beach	-22.9868	-43.2050	ipanema|praia de ipanema|arpoador
+BR	브라질	마라카낭 경기장	Maracana Stadium	-22.9122	-43.2302	maracanã|maracana
+BR	브라질	살바도르 펠로우리뉴	Pelourinho Salvador	-12.9714	-38.5108	pelourinho|elevador lacerda
+BR	브라질	브라질리아 국회의사당	National Congress Brasilia	-15.7997	-47.8645	congresso nacional|brasília|esplanada dos ministérios
+BR	브라질	페르난두 지 노로냐	Fernando de Noronha	-3.8550	-32.4240	fernando de noronha|noronha
+BR	브라질	리우 삼보드로무	Sambadrome Rio Carnival	-22.9113	-43.1966	sambódromo|sambodromo|marquês de sapucaí
+AR	아르헨티나	라 보카 카미니토	Caminito La Boca	-34.6393	-58.3627	caminito|la boca|bombonera
+AR	아르헨티나	우수아이아	Ushuaia	-54.8019	-68.3030	ushuaia|beagle channel|canal beagle
+AR	아르헨티나	아콩카과	Aconcagua	-32.6532	-70.0109	aconcagua|cerro aconcagua
+AR	아르헨티나	바릴로체	Bariloche	-41.1335	-71.3103	bariloche|cerro catedral
+CL	칠레	토레스 델 파이네	Torres del Paine	-50.9423	-73.4068	torres del paine|parque nacional torres del paine
+CL	칠레	발파라이소	Valparaiso	-33.0472	-71.6127	valparaíso|valparaiso
+CL	칠레	비야리카 화산	Villarrica volcano Pucon	-39.4200	-71.9390	villarrica|volcán villarrica|rucapillán
+PE	페루	쿠스코 아르마스 광장	Plaza de Armas Cusco	-13.5167	-71.9787	plaza de armas cusco|plaza de armas del cusco|catedral del cusco
+PE	페루	티티카카 호수	Lake Titicaca Puno	-15.8402	-70.0219	titicaca|uros
+BO	볼리비아	우유니 소금사막	Salar de Uyuni	-20.1338	-67.4891	uyuni|salar de uyuni
+BO	볼리비아	라파스 텔레페리코	La Paz Teleferico	-16.4955	-68.1336	mi teleférico|illimani
+CO	콜롬비아	보고타 몬세라테	Monserrate Bogota	4.6058	-74.0560	monserrate|cerro de monserrate
+EC	에콰도르	코토팍시 화산	Cotopaxi volcano	-0.6838	-78.4378	cotopaxi|volcán cotopaxi
+EC	에콰도르	퉁구라우아 화산	Tungurahua volcano	-1.4670	-78.4420	tungurahua|volcán tungurahua
+MX	멕시코	치첸이차	Chichen Itza	20.6843	-88.5678	chichén itzá|chichen itza|el castillo kukulcán
+MX	멕시코	툴룸	Tulum	20.2148	-87.4290	tulum|tulum ruins
+MX	멕시코	플라야 델 카르멘	Playa del Carmen	20.6296	-87.0739	playa del carmen|quinta avenida
+MX	멕시코	테오티우아칸	Teotihuacan	19.6925	-98.8438	teotihuacán|teotihuacan|pirámide del sol
+MX	멕시코	푸에르토 바야르타 말레콘	Puerto Vallarta Malecon	20.6106	-105.2352	puerto vallarta|malecón vallarta
+MX	멕시코	콜리마 화산	Colima volcano	19.5140	-103.6200	volcán de colima|colima volcano|fuego de colima
+MX	멕시코	카보 산 루카스 엘 아르코	Cabo San Lucas El Arco	22.8760	-109.8930	cabo san lucas|el arco|los cabos
+MX	멕시코	멕시코시티 독립기념탑	Angel of Independence Mexico City	19.4270	-99.1677	ángel de la independencia|angel de la independencia|paseo de la reforma
+CR	코스타리카	아레날 화산	Arenal volcano	10.4626	-84.7032	arenal|arenal volcano
+GT	과테말라	푸에고 화산	Volcan de Fuego Guatemala	14.4747	-90.8806	volcán de fuego|volcan de fuego|fuego volcano
+GT	과테말라	안티구아 과테말라	Antigua Guatemala	14.5573	-90.7344	antigua guatemala|arco de santa catalina
+PR	푸에르토리코	산후안 엘 모로	El Morro San Juan	18.4709	-66.1238	el morro|castillo san felipe del morro|viejo san juan
+DO	도미니카 공화국	푼타카나	Punta Cana	18.5820	-68.4050	punta cana|bávaro|bavaro
+SX	신트마르턴	마호 비치	Maho Beach St Maarten	18.0400	-63.1200	maho beach|princess juliana|sxm|st maarten
+BS	바하마	나소 파라다이스 섬	Nassau Paradise Island	25.0780	-77.3430	paradise island|atlantis bahamas
+UY	우루과이	푼타 델 에스테	Punta del Este	-34.9600	-54.9400	punta del este|la mano|los dedos
+VE	베네수엘라	앙헬 폭포	Angel Falls	5.9701	-62.5362	angel falls|salto ángel|salto angel|kerepakupai
+CA	캐나다	휘슬러	Whistler Blackcomb	50.1163	-122.9574	whistler|blackcomb
+CA	캐나다	페기스 코브	Peggy's Cove	44.4925	-63.9172	peggy's cove|peggys cove
+CA	캐나다	처칠 북극곰	Churchill polar bears	58.7684	-94.1650	churchill polar bear|polar bear cam|churchill manitoba
+CA	캐나다	모레인 호수	Moraine Lake	51.3217	-116.1860	moraine lake|valley of the ten peaks
+CA	캐나다	몬트리올 노트르담 대성당	Notre-Dame Basilica Montreal	45.5045	-73.5561	notre-dame basilica|basilique notre-dame|place d'armes montréal
+CA	캐나다	빅토리아 이너 하버	Victoria Inner Harbour BC	48.4222	-123.3700	inner harbour|victoria bc|bc parliament
+CA	캐나다	펀디만 호프웰 록스	Hopewell Rocks Bay of Fundy	45.8230	-64.5750	hopewell rocks|bay of fundy
+CA	캐나다	옐로나이프 오로라	Yellowknife aurora	62.4540	-114.3718	yellowknife|aurora village
+CA	캐나다	몽트랑블랑	Mont Tremblant	46.2093	-74.5850	mont tremblant|tremblant
+AU	호주	시드니 하버 브리지	Sydney Harbour Bridge	-33.8523	151.2108	sydney harbour bridge|harbour bridge|circular quay
+AU	호주	본다이 비치	Bondi Beach	-33.8915	151.2767	bondi|bondi beach|bondi icebergs
+AU	호주	12사도 바위	Twelve Apostles Great Ocean Road	-38.6621	143.1051	twelve apostles|12 apostles|great ocean road
+AU	호주	바이런 베이	Byron Bay	-28.6474	153.6020	byron bay|the pass byron
+AU	호주	퍼스 코테슬로 비치	Cottesloe Beach Perth	-31.9959	115.7517	cottesloe|cottesloe beach
+AU	호주	화이트헤븐 비치	Whitehaven Beach Whitsundays	-20.2826	149.0386	whitehaven|whitsunday|whitsundays
+AU	호주	크레이들산	Cradle Mountain Tasmania	-41.6848	145.9510	cradle mountain|dove lake
+AU	호주	블루마운틴 세 자매봉	Three Sisters Blue Mountains	-33.7320	150.3120	three sisters|blue mountains|echo point
+NZ	뉴질랜드	밀포드 사운드	Milford Sound	-44.6414	167.8974	milford sound|piopiotahi|mitre peak
+NZ	뉴질랜드	마운트 쿡	Aoraki Mount Cook	-43.5950	170.1418	aoraki|mount cook|mt cook
+NZ	뉴질랜드	로토루아 테 푸이아	Te Puia Rotorua geyser	-38.1636	176.2536	rotorua|te puia|pōhutu|pohutu|whakarewarewa
+NZ	뉴질랜드	웰링턴 하버	Wellington Harbour	-41.2865	174.7762	wellington harbour|wellington waterfront|te whanganui-a-tara
+NZ	뉴질랜드	화카아리 화이트섬	Whakaari White Island volcano	-37.5210	177.1830	whakaari|white island
+NZ	뉴질랜드	테카포 호수	Lake Tekapo	-44.0047	170.4772	tekapo|lake tekapo|church of the good shepherd
+HK	홍콩	빅토리아 피크	Victoria Peak Hong Kong	22.2759	114.1455	victoria peak|the peak|太平山|山頂
+HK	홍콩	란터우 천단대불	Tian Tan Buddha Lantau	22.2540	113.9050	tian tan buddha|big buddha|天壇大佛|ngong ping|昂坪
+MO	마카오	마카오 타워	Macau Tower	22.1800	113.5370	macau tower|macao tower|澳門旅遊塔
+TW	대만	시먼딩	Ximending Taipei	25.0422	121.5079	ximending|西門町
+TW	대만	아리산	Alishan	23.5100	120.8030	alishan|阿里山
+TW	대만	타이루거 협곡	Taroko Gorge	24.1600	121.6210	taroko|太魯閣
+TW	대만	단수이	Tamsui	25.1696	121.4387	tamsui|danshui|淡水|fisherman's wharf tamsui
+SG	싱가포르	가든스 바이 더 베이	Gardens by the Bay	1.2816	103.8636	gardens by the bay|supertree
+SG	싱가포르	머라이언 공원	Merlion Park	1.2868	103.8545	merlion|merlion park|鱼尾狮
+SG	싱가포르	센토사	Sentosa	1.2494	103.8303	sentosa|siloso
+SG	싱가포르	쥬얼 창이 공항	Jewel Changi Airport	1.3601	103.9894	jewel changi|changi airport|rain vortex
+MY	말레이시아	바투 동굴	Batu Caves	3.2379	101.6840	batu caves|batu cave
+MY	말레이시아	키나발루산	Mount Kinabalu	6.0750	116.5580	kinabalu|mount kinabalu|gunung kinabalu
+MY	말레이시아	페낭 조지타운	George Town Penang	5.4141	100.3288	penang|george town penang|georgetown penang
+TH	태국	방콕 카오산 로드	Khao San Road Bangkok	13.7590	100.4970	khao san|khaosan|ถนนข้าวสาร
+TH	태국	치앙마이 도이수텝	Doi Suthep Chiang Mai	18.8048	98.9216	doi suthep|ดอยสุเทพ
+TH	태국	피피섬 마야 베이	Maya Bay Phi Phi	7.6779	98.7663	maya bay|phi phi|พีพี
+TH	태국	아유타야	Ayutthaya	14.3569	100.5676	ayutthaya|อยุธยา|wat mahathat
+VN	베트남	다낭 골든 브리지	Golden Bridge Ba Na Hills	15.9950	107.9960	golden bridge|cầu vàng|ba na hills|bà nà
+VN	베트남	호이안 구시가	Hoi An ancient town	15.8771	108.3260	hoi an|hội an|chùa cầu
+VN	베트남	나트랑 해변	Nha Trang beach	12.2388	109.1967	nha trang|nha trang beach|biển nha trang
+ID	인도네시아	발리 울루와뚜	Uluwatu Bali	-8.8291	115.0849	uluwatu|uluwatu temple|pura luhur uluwatu
+ID	인도네시아	브로모산	Mount Bromo	-7.9425	112.9530	bromo|gunung bromo
+ID	인도네시아	자카르타 모나스	Monas Jakarta	-6.1754	106.8272	monas|monumen nasional|national monument jakarta
+ID	인도네시아	아낙 크라카타우	Anak Krakatau	-6.1020	105.4230	krakatau|krakatoa|anak krakatau
+ID	인도네시아	발리 따나롯	Tanah Lot Bali	-8.6212	115.0868	tanah lot|pura tanah lot
+PH	필리핀	마욘 화산	Mayon volcano	13.2548	123.6861	mayon|mayon volcano|bulkang mayon
+PH	필리핀	탈 화산	Taal volcano	14.0113	120.9977	taal|taal volcano
+PH	필리핀	팔라완 엘니도	El Nido Palawan	11.1784	119.3920	el nido|palawan|bacuit
+KH	캄보디아	프놈펜 왕궁	Royal Palace Phnom Penh	11.5637	104.9310	royal palace phnom penh|sisowath quay
+LA	라오스	루앙프라방	Luang Prabang	19.8856	102.1347	luang prabang|phousi|ຫຼວງພະບາງ
+IN	인도	암리차르 황금사원	Golden Temple Amritsar	31.6200	74.8765	golden temple|harmandir sahib|ਹਰਿਮੰਦਰ ਸਾਹਿਬ
+IN	인도	자이푸르 하와 마할	Hawa Mahal Jaipur	26.9239	75.8267	hawa mahal|हवा महल
+IN	인도	첸나이 마리나 비치	Marina Beach Chennai	13.0500	80.2824	marina beach|மெரினா கடற்கரை
+IN	인도	고아 바가 비치	Baga Beach Goa	15.5560	73.7517	baga beach|baga goa
+NP	네팔	포카라 페와 호수	Phewa Lake Pokhara	28.2154	83.9465	phewa|pokhara|फेवा
+BT	부탄	탁상 사원	Paro Taktsang Tiger's Nest	27.4920	89.3633	taktsang|tiger's nest|tigers nest|paro
+LK	스리랑카	골 포트	Galle Fort	6.0260	80.2170	galle fort|galle lighthouse
+PK	파키스탄	파이살 모스크	Faisal Mosque Islamabad	33.7295	73.0372	faisal mosque|شاہ فیصل مسجد
+UZ	우즈베키스탄	사마르칸트 레기스탄	Registan Samarkand	39.6548	66.9757	registan|samarkand|samarqand|регистан
+KZ	카자흐스탄	알마티 메데우	Medeu Almaty	43.1570	77.0590	medeu|медеу|shymbulak
+KZ	카자흐스탄	아스타나 바이테렉	Bayterek Astana	51.1283	71.4305	bayterek|байтерек
+AE	아랍에미리트	부르즈 알 아랍	Burj Al Arab	25.1412	55.1853	burj al arab|برج العرب|jumeirah beach
+AE	아랍에미리트	팜 주메이라 아틀란티스	Atlantis The Palm Jumeirah	25.1304	55.1171	palm jumeirah|atlantis the palm|نخلة جميرا
+AE	아랍에미리트	두바이 프레임	Dubai Frame	25.2356	55.3003	dubai frame|zabeel park
+AE	아랍에미리트	루브르 아부다비	Louvre Abu Dhabi	24.5336	54.3985	louvre abu dhabi|saadiyat
+IL	이스라엘	하이파 바하이 정원	Bahai Gardens Haifa	32.8142	34.9870	bahá'í gardens|bahai gardens
+IL	이스라엘	사해 에인 보켁	Dead Sea Ein Bokek	31.2000	35.3620	dead sea|ים המלח|ein bokek|البحر الميت
+JO	요르단	와디 럼	Wadi Rum	29.5760	35.4200	wadi rum|وادي رم
+OM	오만	술탄 카부스 그랜드 모스크	Sultan Qaboos Grand Mosque Muscat	23.5838	58.3880	sultan qaboos|sultan qaboos grand mosque|جامع السلطان قابوس الأكبر
+KW	쿠웨이트	쿠웨이트 타워	Kuwait Towers	29.3895	48.0034	kuwait towers|أبراج الكويت
+SA	사우디아라비아	리야드 킹덤 센터	Kingdom Centre Riyadh	24.7114	46.6744	kingdom centre|kingdom tower riyadh|المملكة
+SA	사우디아라비아	알울라 헤그라	Hegra AlUla	26.7917	37.9533	hegra|alula|al-ula|mada'in salih|العلا
+LB	레바논	베이루트 비둘기 바위	Pigeon Rocks Raouche Beirut	33.8915	35.4706	raouché|raouche|pigeon rocks|beirut corniche
+IR	이란	이스파한 이맘 광장	Naqsh-e Jahan Square Isfahan	32.6575	51.6776	naqsh-e jahan|imam square
+EG	이집트	룩소르 카르나크 신전	Karnak Temple Luxor	25.7188	32.6573	karnak|karnak temple|الكرنك
+EG	이집트	아부심벨	Abu Simbel	22.3372	31.6258	abu simbel|أبو سمبل
+EG	이집트	샤름 엘 셰이크	Sharm El Sheikh	27.9158	34.3300	sharm el sheikh|naama bay|شرم الشيخ
+MA	모로코	셰프샤우엔	Chefchaouen	35.1688	-5.2636	chefchaouen|chaouen|شفشاون
+MA	모로코	하산 2세 모스크	Hassan II Mosque Casablanca	33.6083	-7.6325	hassan ii mosque|مسجد الحسن الثاني
+MA	모로코	페스 메디나	Fes medina	34.0640	-4.9730	fes el bali|fez medina|fes medina|فاس
+TN	튀니지	시디 부 사이드	Sidi Bou Said	36.8708	10.3416	sidi bou said|سيدي بو سعيد
+ZA	남아프리카공화국	희망봉 케이프 포인트	Cape of Good Hope Cape Point	-34.3568	18.4740	cape point|cape of good hope
+ZA	남아프리카공화국	볼더스 비치 펭귄	Boulders Beach penguins	-34.1975	18.4510	boulders beach|simon's town|african penguin
+ZA	남아프리카공화국	V&A 워터프런트	V&A Waterfront Cape Town	-33.9036	18.4207	v&a waterfront|waterfront cape town
+ZA	남아프리카공화국	템베 코끼리 공원	Tembe Elephant Park Africam	-27.0400	32.4200	tembe|africam tembe
+BW	보츠와나	오카방고 델타	Okavango Delta	-19.4000	23.0000	okavango|moremi
+TZ	탄자니아	세렝게티	Serengeti	-2.3333	34.8333	serengeti|serengeti national park
+TZ	탄자니아	응고롱고로 분화구	Ngorongoro Crater	-3.1750	35.5880	ngorongoro|ngorongoro crater
+TZ	탄자니아	잔지바르 스톤타운	Stone Town Zanzibar	-6.1630	39.1890	zanzibar|stone town
+KE	케냐	암보셀리	Amboseli	-2.6527	37.2606	amboseli|amboseli national park
+KE	케냐	나이로비 국립공원	Nairobi National Park	-1.3730	36.8580	nairobi national park|nairobi park
+MU	모리셔스	르 몬 브라반트	Le Morne Mauritius	-20.4560	57.3110	le morne|le morne brabant
+SC	세이셸	라디그 앙스 수스 다르장	Anse Source d'Argent La Digue	-4.3700	55.8270	anse source d'argent|la digue
+NA	나미비아	소서스플라이	Sossusvlei	-24.7333	15.2917	sossusvlei|deadvlei|dune 45
+MG	마다가스카르	바오밥 거리	Avenue of the Baobabs	-20.2508	44.4186	avenue of the baobabs|allée des baobabs
+RW	르완다	화산 국립공원	Volcanoes National Park Rwanda	-1.4667	29.5000	volcanoes national park|mountain gorilla
+CD	콩고민주공화국	니라공고 화산	Nyiragongo volcano	-1.5200	29.2500	nyiragongo|goma volcano
+SN	세네갈	아프리카 르네상스 기념상	African Renaissance Monument Dakar	14.7220	-17.4950	african renaissance|renaissance africaine
+ET	에티오피아	에르타 알레	Erta Ale volcano	13.6000	40.6700	erta ale|danakil
+KR	한국	해운대 해수욕장	Haeundae Beach Busan	35.1587	129.1604	해운대|haeundae
+KR	한국	부산항대교	Busan Harbor Bridge	35.0896	129.0626	부산항대교|busan harbor bridge|busan harbour bridge
+KR	한국	설악산	Seoraksan	38.1195	128.4656	설악산|seoraksan|대청봉|울산바위
+KR	한국	광화문 광장	Gwanghwamun Square	37.5725	126.9769	광화문|gwanghwamun|이순신 동상
+KR	한국	명동	Myeongdong Seoul	37.5636	126.9826	명동|myeongdong
+KR	한국	63빌딩	63 Building Yeouido	37.5198	126.9402	63빌딩|63 building|63스퀘어
+KR	한국	반포대교 달빛무지개분수	Banpo Bridge Rainbow Fountain	37.5133	126.9960	반포대교|banpo bridge|달빛무지개|moonlight rainbow fountain
+KR	한국	감천문화마을	Gamcheon Culture Village	35.0975	129.0106	감천문화마을|gamcheon|감천
+KR	한국	경주 불국사	Bulguksa Gyeongju	35.7900	129.3320	불국사|bulguksa|토함산
+KR	한국	전주 한옥마을	Jeonju Hanok Village	35.8150	127.1530	전주한옥마을|전주 한옥마을|jeonju hanok
+KR	한국	독도	Dokdo	37.2410	131.8650	독도|dokdo|獨島
+KR	한국	우도	Udo Island Jeju	33.5050	126.9530	우도|udo island
+KR	한국	동대문디자인플라자	Dongdaemun Design Plaza	37.5665	127.0092	ddp|동대문디자인플라자|dongdaemun design plaza|동대문
+KR	한국	남이섬	Nami Island	37.7910	127.5250	남이섬|nami island|namiseom

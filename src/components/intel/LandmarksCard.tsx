@@ -104,7 +104,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
   return (
     <div>
       <label className="relative block mb-2.5">
-        <span className="sr-only">명소·나라 이름으로 찾기</span>
+        <span className="sr-only">{placeholder}</span>
         <Search size={13} aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
         <input
           value={q}
