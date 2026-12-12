@@ -4159,17 +4159,6 @@ export const PUBLIC_CCTVS: CCTVData[] = [
     source: 'youtube',
   },
   {
-    id: 'niagara-falls-niagara-falls-live-cam-2',
-    name: '🔴 Niagara Falls LIVE Cam 2',
-    city: 'Niagara Falls',
-    country: 'CA',
-    lat: 43.078413,
-    lng: -79.074327,
-    embedUrl: 'https://www.youtube.com/embed/3KhQK5KG7VU?autoplay=1&mute=1',
-    type: 'landmark',
-    source: 'youtube',
-  },
-  {
     id: 'niagara-falls-earthcam-live-niagara-falls',
     name: 'EarthCam Live:  Niagara Falls',
     city: 'Niagara Falls',
