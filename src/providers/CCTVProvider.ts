@@ -651,6 +651,23 @@ export function fetchCCTVs(): CCTVData[] {
   return _allCCTVsSnapshot;
 }
 
+// ── 랜드마크 CCTV 판별 (2026-12-12) ──────────────────────
+// 기본은 데이터의 type='landmark'. 단, 같은 명소를 비추는 형제 카메라가 city/webcam 으로 들어간 경우가 있어
+// (예: Rainbow Bridge Cam 1·2 는 landmark, Cam 3 은 city) 이름에 널리 알려진 명소가 있으면 함께 랜드마크로 본다.
+// 'Tower'·'Bridge'·'Square' 같은 일반어는 넣지 않는다 — 방송국 탑·동네 다리까지 잡힌다.
+const LANDMARK_NAME_RE = new RegExp([
+  'eiffel', 'colosseum', 'big ben', 'tower bridge', 'golden gate', 'statue of liberty', 'opera house',
+  'times square', 'shibuya', 'mt\\.? ?fuji', 'mount fuji', '富士', 'osaka castle', '大阪城', 'castle', 'castelul',
+  'cathedral', 'basilica', 'acropolis', 'kremlin', 'sagrada', 'notre[- ]dame', 'tokyo tower', 'skytree',
+  'rainbow bridge', 'gwangandaegyo', 'n seoul tower', 'gyeongbokgung', 'christ redeemer', 'redentor',
+  'niagara', 'burj', 'marina bay', 'trevi', 'piazza san marco', 'brandenburg', 'matterhorn',
+  'smeaton', 'lighthouse', 'shrine', 'temple', 'volcano', 'sakurajima',
+].join('|'), 'i');
+
+export function isLandmarkCam(cam: CCTVData): boolean {
+  return cam.type === 'landmark' || LANDMARK_NAME_RE.test(cam.name);
+}
+
 /** Get total count */
 export function getCCTVCount(): number {
   return _allCCTVsSnapshot.length;
