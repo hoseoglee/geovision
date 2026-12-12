@@ -14,7 +14,9 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
     # GeoVision 전용 상태 폴더 — CCTV 재생 상태(scripts/cctv-refresh.py 가 씀) 읽기 +
     # 피드 스냅샷(/state/feeds)·사건 이력(/state/history) 쓰기
-    volumes: ["${HOME}/.anima/state/geovision:/state"]
+    # 경로는 .env 의 GV_STATE_DIR 로 고정 — `sudo docker compose` 로 띄우면 ${HOME} 이 /root 가 되어
+    # 빈 폴더가 붙고 서버가 EACCES 로 재시작을 반복했다(2026-12-12). docker 그룹이라 sudo 도 필요 없다.
+    volumes: ["${GV_STATE_DIR:-${HOME}/.anima/state/geovision}:/state"]
     # default: host.docker.internal(hermes LLM) 경로 유지 / athena-net: clio_influx(시계열) 접근
     networks: [default, athena-net]
     restart: unless-stopped
