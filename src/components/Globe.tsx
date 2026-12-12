@@ -13,7 +13,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, cctvKindOf, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -191,6 +191,7 @@ export default function Globe() {
   const filterParams = useAppStore((s) => s.filterParams);
   const activeOverlays = useAppStore((s) => s.activeOverlays);
   const cctvLandmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
+  const cctvKinds = useAppStore((s) => s.cctvKinds);
   const cameraTarget = useAppStore((s) => s.cameraTarget);
   const activeLayers = useAppStore((s) => s.activeLayers);
   const setDataCounts = useAppStore((s) => s.setDataCounts);
@@ -2451,8 +2452,11 @@ export default function Globe() {
 
       const allCctvs = fetchCCTVs();
       // 랜드마크만 보기(2026-12-12) — 원본 목록과 보기 방식을 함께 키로 써서, 둘 중 하나가 바뀌면 다시 그린다
-      const cctvs = cctvLandmarkOnly ? allCctvs.filter(isLandmarkCam) : allCctvs;
-      const cctvKey = `${cctvLandmarkOnly ? 'L' : 'A'}`;
+      // 종류 선택(명소·방송·교통·웹캠)도 같은 방식 — 네 종류 다 켜져 있으면 거르지 않는다
+      const kindSet = new Set(cctvKinds);
+      const byKind = kindSet.size >= 4 ? allCctvs : allCctvs.filter((c) => kindSet.has(cctvKindOf(c)));
+      const cctvs = cctvLandmarkOnly ? byKind.filter(isLandmarkCam) : byKind;
+      const cctvKey = `${cctvLandmarkOnly ? 'L' : 'A'}:${[...kindSet].sort().join(',')}`;
       const sameList = cctvListRef.current && (cctvListRef.current as any).src === allCctvs && (cctvListRef.current as any).key === cctvKey;
 
       // ── 같은 목록이면 재사용, 목록이 바뀌면(재생 점검 결과 도착·Windy 추가) 새로 그린다 ──
@@ -2813,7 +2817,7 @@ export default function Globe() {
 
     // requestRenderMode에서 오버레이 변경 후 화면 갱신 보장
     viewer.scene.requestRender();
-  }, [activeOverlays, windyCamsVersion, timelineMode, timelineCurrentTime, cctvLandmarkOnly]);
+  }, [activeOverlays, windyCamsVersion, timelineMode, timelineCurrentTime, cctvLandmarkOnly, cctvKinds]);
 
   // Subscribe to Windy cam updates to re-trigger overlay rendering
   useEffect(() => {

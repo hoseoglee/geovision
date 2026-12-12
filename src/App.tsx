@@ -36,6 +36,7 @@ const TimelineBar = lazy(() => import('./components/TimelineBar'));
 const ISSLiveStream = lazy(() => import('./components/ISSLiveStream'));
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
+const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
 const SearchModal = lazy(() => import('./components/SearchModal'));
 const ExportModal = lazy(() => import('./components/ExportModal'));
@@ -129,6 +130,7 @@ export default function App() {
         <ISSLiveStream />
         <CCTVViewer />
         <NearbyCCTVPanel />
+        <ExposureCheckPanel />
         <KeyboardShortcuts />
         <SearchModal />
         <ExportModal />

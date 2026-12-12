@@ -28,9 +28,15 @@ interface AppState {
   activeOverlays: string[];
   /** CCTV 중 랜드마크를 비추는 카메라만 지도에 표시 (2026-12-12) */
   cctvLandmarkOnly: boolean;
+  /** 지도에 보일 CCTV 종류 (명소·방송·교통·웹캠) — 2026-12-12 레이어 선택, 브라우저에 저장 */
+  cctvKinds: string[];
+  toggleCctvKind: (kind: string) => void;
   /** 내 근처 CCTV 창 열림 (2026-12-12) */
   nearbyCctvOpen: boolean;
   setNearbyCctvOpen: (open: boolean) => void;
+  /** 노출된 내 카메라 점검 창 (2026-12-12) */
+  exposureOpen: boolean;
+  setExposureOpen: (open: boolean) => void;
   activeFilters: string[];
   cameraTarget: CameraTarget | null;
   dataCounts: Record<string, number>;
@@ -101,12 +107,37 @@ const savePresetsToStorage = (presets: Record<string, Record<string, number>>) =
   } catch { /* ignore */ }
 };
 
+const CCTV_KINDS_KEY = 'geovision-cctv-kinds';
+const ALL_CCTV_KINDS = ['landmark', 'broadcast', 'traffic', 'webcam'];
+function loadCctvKinds(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CCTV_KINDS_KEY) || 'null');
+    if (Array.isArray(v)) { const ok = v.filter((k) => ALL_CCTV_KINDS.includes(k)); if (ok.length) return ok; }
+  } catch { /* ignore */ }
+  return [...ALL_CCTV_KINDS];
+}
+
 export const useAppStore = create<AppState>((set) => ({
   activeLayers: [],
   activeOverlays: [],
   cctvLandmarkOnly: false,
+  cctvKinds: loadCctvKinds(),
+  toggleCctvKind: (kind) =>
+    set((state) => {
+      const has = state.cctvKinds.includes(kind);
+      // 마지막 하나까지 끄면 지도가 비어 '고장'처럼 보인다 → 하나는 남긴다
+      if (has && state.cctvKinds.length === 1) return {};
+      const next = has ? state.cctvKinds.filter((k) => k !== kind) : [...state.cctvKinds, kind];
+      try { localStorage.setItem(CCTV_KINDS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return {
+        cctvKinds: next,
+        ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
+      };
+    }),
   nearbyCctvOpen: false,
   setNearbyCctvOpen: (open) => set({ nearbyCctvOpen: open }),
+  exposureOpen: false,
+  setExposureOpen: (open) => set({ exposureOpen: open }),
   activeFilters: [],
   cameraTarget: null,
   dataCounts: {},
