@@ -112,11 +112,16 @@ const savePresetsToStorage = (presets: Record<string, Record<string, number>>) =
 };
 
 const CCTV_KINDS_KEY = 'geovision-cctv-kinds';
-const ALL_CCTV_KINDS = ['landmark', 'broadcast', 'traffic', 'webcam'];
+const ALL_CCTV_KINDS = ['landmark', 'broadcast', 'traffic', 'scenic', 'webcam'];
 function loadCctvKinds(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(CCTV_KINDS_KEY) || 'null');
-    if (Array.isArray(v)) { const ok = v.filter((k) => ALL_CCTV_KINDS.includes(k)); if (ok.length) return ok; }
+    if (Array.isArray(v)) {
+      const ok = v.filter((k) => ALL_CCTV_KINDS.includes(k));
+      // '전경' 추가 전(4종)에 웹캠을 켜 둔 사람은 전경도 켠다 — 전경은 예전 웹캠에서 갈라져 나온 것
+      if (ok.includes('webcam') && !v.includes('scenic')) ok.push('scenic');
+      if (ok.length) return ok;
+    }
   } catch { /* ignore */ }
   return [...ALL_CCTV_KINDS];
 }

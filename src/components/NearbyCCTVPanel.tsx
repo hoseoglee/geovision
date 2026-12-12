@@ -3,6 +3,7 @@ import { LocateFixed, RefreshCw, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import {
   cctvKindOf,
+  CCTV_KINDS,
   distanceKm,
   getAllCCTVs,
   getSelectedCCTV,
@@ -103,7 +104,7 @@ export default function NearbyCCTVPanel() {
     return all
       // 정지화면·영상조각 카메라(공공 교통·EarthCam)도 근처 목록에 — 예전엔 embed/hls 만 보여 빠졌다
       .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng) && (c.embedUrl || c.hlsUrl || c.imageUrl || c.videoUrl))
-      .filter((c) => cctvKinds.length >= 4 || cctvKinds.includes(cctvKindOf(c)))
+      .filter((c) => cctvKinds.length >= CCTV_KINDS.length || cctvKinds.includes(cctvKindOf(c)))
       .map((cam) => ({ cam, km: distanceKm(status.lat, status.lng, cam.lat, cam.lng) }))
       .sort((a, b) => a.km - b.km)
       .slice(0, SHOW);

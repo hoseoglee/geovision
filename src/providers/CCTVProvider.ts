@@ -23,6 +23,8 @@ export interface CCTVData {
   embedUrl: string; // iframe-embeddable URL (YouTube or Windy player)
   thumbnailUrl?: string; // Windy preview image
   type: 'traffic' | 'city' | 'port' | 'landmark' | 'webcam';
+  /** Windy 카테고리(city·landscape·coast·meteo·airport …) — '전경' 분류에 쓴다 */
+  categories?: string[];
   source: 'static' | 'youtube' | 'windy' | 'its' | 'gov' | 'earthcam' | 'skyline';
   /** 몇 분마다 바뀌는 정지화면(공공 교통 카메라·EarthCam·Skyline) — 뷰어가 주기적으로 새로 받는다 */
   imageUrl?: string;
@@ -443,6 +445,7 @@ interface WindyWebcam {
   urls?: {
     detail: string;
   };
+  categories?: { id: string; name?: string }[];
 }
 
 /** Fetch webcams from Windy API by center + radius */
@@ -460,7 +463,7 @@ export async function fetchWindyCamsByArea(
   }
 
   try {
-    const url = `${WINDY_API}?nearby=${lat},${lng},${radiusKm}&limit=50&include=location,urls,images,player`;
+    const url = `${WINDY_API}?nearby=${lat},${lng},${radiusKm}&limit=50&include=location,urls,images,player,categories`;
     const res = await fetch(url);
     if (!res.ok) {
       _lastError = `Windy HTTP ${res.status}`;
@@ -481,6 +484,7 @@ export async function fetchWindyCamsByArea(
         thumbnailUrl: w.images?.current?.preview || w.images?.current?.thumbnail || '',
         type: 'webcam' as const,
         source: 'windy' as const,
+        categories: (w.categories || []).map((c) => c.id).filter(Boolean),
       }));
 
     windyCache.set(key, { data: cams, ts: Date.now() });
@@ -773,17 +777,25 @@ export function isLandmarkCam(cam: CCTVData): boolean {
 
 /** CCTV 종류 (2026-12-12 레이어 선택) — 지도·근처 목록에서 종류별로 켜고 끈다.
  *  명소가 우선: 명소를 비추는 교통·방송 카메라는 '명소'로 본다. */
-export type CctvKind = 'landmark' | 'broadcast' | 'traffic' | 'webcam';
+export type CctvKind = 'landmark' | 'broadcast' | 'traffic' | 'scenic' | 'webcam';
 export const CCTV_KINDS: { id: CctvKind; label: string; hint: string }[] = [
   { id: 'landmark', label: '명소', hint: '랜드마크를 비추는 카메라' },
   { id: 'broadcast', label: '방송', hint: '유튜브 실시간 방송' },
   { id: 'traffic', label: '교통', hint: '도로·교통 기관이 공개한 카메라' },
-  { id: 'webcam', label: '웹캠', hint: 'Windy·EarthCam·Skyline 등 관광 웹캠' },
+  { id: 'scenic', label: '전경', hint: '도시·풍경·바다·강·산을 넓게 비추는 공개 웹캠' },
+  { id: 'webcam', label: '웹캠', hint: '그 밖의 공개 웹캠(기상 관측·공항·실내 등)' },
 ];
+// Windy 카테고리 중 '넓은 전경'으로 보는 것 — 기상(meteo)·공항·실내·수영장 등은 제외
+const SCENIC_CATEGORIES = new Set([
+  'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'harbor', 'island',
+  'square', 'village', 'building', 'park', 'forest', 'bay',
+]);
 export function cctvKindOf(cam: CCTVData): CctvKind {
   if (isLandmarkCam(cam)) return 'landmark';
-  if (cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic') return 'traffic';
+  if (cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || cam.categories?.includes('traffic')) return 'traffic';
   if (cam.embedUrl?.includes('youtube')) return 'broadcast';
+  // SkylineWebcams·EarthCam 은 관광지 전경 중심, Windy 는 카테고리로 판정
+  if (cam.source === 'skyline' || cam.source === 'earthcam' || cam.type === 'city' || cam.categories?.some((c) => SCENIC_CATEGORIES.has(c))) return 'scenic';
   return 'webcam';
 }
 

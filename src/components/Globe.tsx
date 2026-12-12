@@ -13,7 +13,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, cctvKindOf, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -2490,7 +2490,7 @@ export default function Globe() {
       // 랜드마크만 보기(2026-12-12) — 원본 목록과 보기 방식을 함께 키로 써서, 둘 중 하나가 바뀌면 다시 그린다
       // 종류 선택(명소·방송·교통·웹캠)도 같은 방식 — 네 종류 다 켜져 있으면 거르지 않는다
       const kindSet = new Set(cctvKinds);
-      const byKind = kindSet.size >= 4 ? allCctvs : allCctvs.filter((c) => kindSet.has(cctvKindOf(c)));
+      const byKind = kindSet.size >= CCTV_KINDS.length ? allCctvs : allCctvs.filter((c) => kindSet.has(cctvKindOf(c)));
       const cctvs = cctvLandmarkOnly ? byKind.filter(isLandmarkCam) : byKind;
       const cctvKey = `${cctvLandmarkOnly ? 'L' : 'A'}:${[...kindSet].sort().join(',')}`;
       const sameList = cctvListRef.current && (cctvListRef.current as any).src === allCctvs && (cctvListRef.current as any).key === cctvKey;
