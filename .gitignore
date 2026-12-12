@@ -6,3 +6,4 @@ dist
 *.log
 .vercel
 ._*
+__pycache__/
