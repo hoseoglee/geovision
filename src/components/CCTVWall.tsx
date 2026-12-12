@@ -101,7 +101,7 @@ export default function CCTVWall() {
         onPointerUp={onUp}
         onPointerCancel={onUp}
         title={pc ? '끌어서 옮길 수 있습니다' : undefined}
-        className={`flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move' : ''}`}
+        className={`flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move touch-none' : ''}`}
       >
         <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span></h2>
         {cams.length >= 10 && <span className="shrink-0 text-[11px] text-amber-300/90">많이 켜면 느려질 수 있어요 (최대 {MULTI_MAX}대)</span>}

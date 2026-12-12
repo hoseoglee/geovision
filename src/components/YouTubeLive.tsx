@@ -63,6 +63,10 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
   // 다시 시도 직후: 누른 버튼이 사라지므로 '다시 연결하는 중' 표시로 키보드 초점을 옮긴다
   useEffect(() => { if (attempt > 0) loadingRef.current?.focus({ preventScroll: true }); }, [attempt]);
 
+  // 크기가 바뀌면 플레이어를 새로 만들지 않고 크기만 바꾼다(동시 보기 창 크기 조절 중 영상이 끊기던 문제, 2026-12-13)
+  const playerRef = useRef<YTPlayer | null>(null);
+  const sizeRef = useRef({ width, height });
+  sizeRef.current = { width, height };
   useEffect(() => {
     const host = hostRef.current; if (!host) return;
     let player: YTPlayer | null = null;
@@ -79,7 +83,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
     loadApi().then((YT) => {
       if (done) return;
       player = new YT.Player(el, {
-        width, height, videoId,
+        width: sizeRef.current.width, height: sizeRef.current.height, videoId,
         playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0 },
         events: {
           onReady: (e: { target: YTPlayer }) => { e.target.mute(); e.target.playVideo(); },
@@ -88,11 +92,13 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
           onError: (e: { data: number }) => fail(e.data),
         },
       });
+      playerRef.current = player;
     }).catch(() => fail(-2));
-    return () => { done = true; clearTimeout(timer); try { player?.destroy(); } catch { /* 이미 제거됨 */ } host.replaceChildren(); };
+    return () => { playerRef.current = null; done = true; clearTimeout(timer); try { player?.destroy(); } catch { /* 이미 제거됨 */ } host.replaceChildren(); };
     // onFail 은 매 렌더 새 함수라 의존성에서 뺀다 (재생성 → 플레이어 재시작 방지)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoId, attempt, width, height]);
+  }, [videoId, attempt]);
+  useEffect(() => { try { (playerRef.current as unknown as { setSize?: (w: number, h: number) => void })?.setSize?.(width, height); } catch { /* 아직 준비 전 */ } }, [width, height]);
 
   // 실패 화면의 정지 화면은 1분마다 새로 받는다 (YouTube 라이브 미리보기는 몇 분 간격으로 갱신됨)
   useEffect(() => {
