@@ -1,4 +1,4 @@
-import { ChevronUp, History, Layers } from 'lucide-react';
+import { ChevronUp, History, Layers, Video } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useIntelStore } from '@/store/useIntelStore';
 import TopEventsPanel from './TopEventsPanel';
@@ -14,6 +14,8 @@ export default function MobileEventSheet() {
   const panelOpen = useIntelStore((s) => s.mobilePanelOpen);
   const layersOn = useAppStore((s) => s.activeLayers.length);
   const setPanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
+  const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
+  const toggleOverlay = useAppStore((s) => s.toggleOverlay);
   if (regionOpen || historyOpen || panelOpen) return null;
 
   const top = events[0];
@@ -40,6 +42,19 @@ export default function MobileEventSheet() {
               {layersOn}
             </span>
           )}
+        </button>
+        {/* CCTV 한 번에 켜고 끄기 — 예전엔 레이어 > 더 보기 > 전체 레이어 세 단계 안쪽이었다(2026-12-12) */}
+        <button
+          type="button"
+          aria-pressed={cctvOn}
+          onClick={() => toggleOverlay('cctv')}
+          aria-label={cctvOn ? 'CCTV 끄기' : 'CCTV 켜기 — 지도에 실시간 카메라 표시'}
+          className={`ml-1.5 my-1.5 px-3 flex flex-col items-center justify-center gap-0.5 rounded-xl border
+            focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+            ${cctvOn ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'border-white/10 bg-white/[0.06] text-zinc-200 active:bg-white/[0.14]'}`}
+        >
+          <Video size={17} aria-hidden="true" />
+          <span className="text-[10.5px] leading-none">CCTV</span>
         </button>
         <button
           type="button"
