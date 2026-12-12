@@ -615,7 +615,7 @@ export function getSelectedCCTV() {
 
 /*
  * 여러 대 동시 보기(2026-12-12) — 영상 창은 하나. 체크한 카메라 = 화면에 보이는 카메라.
- * 1대면 보통 CCTV 창(_selectedCCTV), 2대 이상이면 같은 창이 격자(_multi)로 바뀐다. 브라우저 부담 때문에 6대까지.
+ * 명소 목록은 '동시 보기' 카드 하나로 본다(1대여도). 지도에서 카메라를 누르면 보통 CCTV 창(_selectedCCTV)으로, 이때 카드는 닫힌다. 6대까지.
  */
 export const MULTI_MAX = 6;
 let _multi: CCTVData[] = [];
@@ -629,16 +629,20 @@ export function subscribeMultiCCTVs(fn: () => void) {
 export function viewingCCTVs(): CCTVData[] {
   return _multi.length ? _multi : _selectedCCTV ? [_selectedCCTV] : [];
 }
-/** 체크/해제. 가득 차면 false */
+/** 명소 목록 전용 보기 창(동시 보기 카드)에 이 카메라들만 — 1대여도 같은 카드(2026-12-13 사용자: 카드로 통일) */
+export function setMultiCCTVs(list: CCTVData[]) {
+  _multi = list.slice(0, MULTI_MAX);
+  if (_selectedCCTV) _setSel(null);
+  _multiListeners.forEach((fn) => fn());
+}
+/** 체크/해제(이름을 눌러도 같다). 가득 차면 false */
 export function toggleMultiCCTV(c: CCTVData): boolean {
   const cur = viewingCCTVs();
   let next: CCTVData[];
   if (cur.some((x) => x.id === c.id)) next = cur.filter((x) => x.id !== c.id);
   else if (cur.length >= MULTI_MAX) return false;
   else next = [...cur, c];
-  if (next.length >= 2) { _multi = next; _setSel(null); }
-  else { _multi = []; _setSel(next[0] ?? null); }
-  _multiListeners.forEach((fn) => fn());
+  setMultiCCTVs(next);
   return true;
 }
 export function clearMultiCCTVs() { _multi = []; _multiListeners.forEach((fn) => fn()); }
