@@ -176,7 +176,7 @@ export default function NewsRadioCard() {
               <Search size={15} aria-hidden="true" className="text-zinc-400 shrink-0" />
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="방송국·나라 검색 (예: BBC, KBS, 일본)"
                 aria-label="방송국 또는 나라 이름으로 찾기" className="flex-1 min-w-0 bg-transparent text-[13px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none" />
-              {q && <button type="button" onClick={() => setQ('')} aria-label="검색어 지우기" className="w-8 h-8 -mr-2 flex items-center justify-center text-zinc-400 hover:text-zinc-100"><X size={14} aria-hidden="true" /></button>}
+              {q && <button type="button" onClick={() => setQ('')} aria-label="검색어 지우기" className="w-10 h-10 -mr-3 flex items-center justify-center text-zinc-400 hover:text-zinc-100"><X size={14} aria-hidden="true" /></button>}
             </label>
             <p className="mt-1 px-1 text-[11px] text-zinc-500">{q ? `${results.length >= 80 ? '80곳 이상' : `${results.length}곳`} 찾음` : '주요 공영·뉴스 방송'}</p>
           </div>
