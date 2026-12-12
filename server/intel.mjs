@@ -186,7 +186,8 @@ function newsEvents() {
   return feeds.news.items.filter((n) => n.spike).map((n) => ({
     id: `news:${n.cell}:${day}`, kind: 'news', title: `보도 급증 — ${cleanPlaceName(n.place) || n.place}`,
     // 무슨 일인지 한 줄(카드 제목 아래 상시 표시) — GDELT 사건 유형·행위자 기반
-    ...((headlineFor(n) || n.topic) ? { topic: headlineFor(n) || n.topic } : {}),
+    // topicAuto: AI 한 줄이 아직 없어 유형·행위자로 만든 임시 문구(화면에서 흐리게)
+    ...(headlineFor(n) ? { topic: headlineFor(n) } : n.topic ? { topic: n.topic, topicAuto: true } : {}),
     summary: `최근 2시간 보도 ${n.count2h}건(평소 ${n.baseline2h}건, ${n.ratio}배), 분쟁성 ${(n.conflict * 100).toFixed(0)}%`,
     lat: n.lat, lng: n.lng, time: t, base: Math.min(65, 20 + 10 * Math.log2(n.ratio)) + 15 * n.conflict,
     sources: n.topUrls.map((u) => { let h = 'GDELT'; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { /* */ } return { name: h, url: u }; }),
@@ -337,6 +338,7 @@ async function newsTrend(lat, lng, radiusKm, days = 7) {
 
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'source'; } };
 // ── 지역 브리핑 ──
+const regionJobs = new Map(); // key → 진행 중 요약 Promise
 const regionCache = new Map(); // cellKey → {at, summary, citations} | {pending}
 async function weatherAt(lat, lng) {
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,wind_speed_10m,weather_code&wind_speed_unit=ms`, { signal: AbortSignal.timeout(15_000) });
@@ -375,7 +377,8 @@ export async function region({ lat, lng, radiusKm = 300, wantSummary = false }, 
   const newsLines = newsNear.slice(0, 5).map((nw) => { const ns = nw.topUrls.slice(0, 2).map((u) => cite(hostOf(u), u)); return `- ${nw.place}: 최근 2h 보도 ${nw.count2h}건 (평소 대비 ${nw.ratio}배)${nw.topic ? ` — ${nw.topic}` : ''} 기사 ${ns.map((n) => `[${n}]`).join('')}`; });
   const key = `${cell1(lat, lng)}:${Math.round(radiusKm / 100)}`;
   let summary = null, cached = regionCache.get(key);
-  if (cached?.summary && Date.now() - cached.at < 10 * 60_000) { summary = cached.summary; citations.length = 0; citations.push(...cached.citations); }
+  let summaryAt = null;
+  if (wantSummary !== 'force' && cached?.summary && Date.now() - cached.at < 10 * 60_000) { summary = cached.summary; summaryAt = cached.at; citations.length = 0; citations.push(...cached.citations); }
   else if (llm && wantSummary) {
     const w = weather.status === 'fulfilled' ? weather.value : null;
     const prompt = `지역: ${place || ''} (위도 ${lat.toFixed(2)}, 경도 ${lng.toFixed(2)}, 반경 ${radiusKm}km)
@@ -388,19 +391,25 @@ ${nearbyLines.join('\n') || '- 없음'}
 ${newsLines.join('\n') || '- 없음'}
 
 위 자료만 근거로 이 지역의 현재 상황을 한국어 짧은 문장 정확히 3개로 요약하라. 근거가 된 자료의 번호를 [n] 형태로 문장 끝에 붙여라(번호는 위 목록에 있는 것만). 자료가 없으면 "특이 사항 없음"을 분명히 말하라. 요약문만 출력.`;
-    const job = llm({ system: '너는 간결한 상황 분석가다. 주어진 자료 밖의 사실을 지어내지 않는다.', prompt, timeout: 60 })
-      .then((text) => { const s = text.replace(/^["'\s]+|["'\s]+$/g, ''); regionCache.set(key, { at: Date.now(), summary: s, citations: [...citations] }); return s; })
-      .catch((e) => { log('region llm', e.message); regionCache.delete(key); return null; });
-    if (!cached?.pending) regionCache.set(key, { pending: true, at: Date.now() });
+    // 같은 지역 요약이 이미 만들어지는 중이면 그 작업을 함께 기다린다(연타·여러 기기 → AI 중복 호출 방지)
+    let job = regionJobs.get(key);
+    if (!job) {
+      job = llm({ system: '너는 간결한 상황 분석가다. 주어진 자료 밖의 사실을 지어내지 않는다.', prompt, timeout: 60 })
+        .then((text) => { const s = text.replace(/^["'\s]+|["'\s]+$/g, ''); regionCache.set(key, { at: Date.now(), summary: s, citations: [...citations] }); return s; })
+        .catch((e) => { log('region llm', e.message); return null; })
+        .finally(() => regionJobs.delete(key));
+      regionJobs.set(key, job);
+    }
     // 최대 45초만 기다리고, 늦으면 summary=null 로 먼저 응답(백그라운드 완료 후 캐시에 저장 → 다음 호출에 반영)
     summary = await Promise.race([job, new Promise((res) => setTimeout(() => res(null), 45_000))]);
+    if (summary) { const c = regionCache.get(key); summaryAt = c?.at || Date.now(); if (c?.citations) { citations.length = 0; citations.push(...c.citations); } }
   }
   if (regionCache.size > 500) for (const [k, v] of regionCache) if (Date.now() - v.at > 30 * 60_000) regionCache.delete(k);
   return {
     lat, lng, radiusKm, place,
     weather: weather.status === 'fulfilled' ? weather.value : null,
     counts, events, news: newsNear, nearby, trend,
-    summary, citations: summary ? citations : [],
+    summary, summaryAt, citations: summary ? citations : [],
     ...(cellsH.status === 'rejected' ? { trendError: cellsH.reason?.message } : {}),
   };
 }

@@ -13,6 +13,8 @@ export interface IntelEvent {
   title: string;
   /** 무슨 일인지 한 줄 (보도 급증: "러시아·군 — 교전·공격 관련 보도") */
   topic?: string;
+  /** topic 이 AI 한 줄이 아니라 유형·행위자로 만든 임시 문구 */
+  topicAuto?: boolean;
   summary?: string;
   lat: number;
   lng: number;

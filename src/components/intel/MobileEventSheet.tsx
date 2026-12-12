@@ -101,7 +101,7 @@ export default function MobileEventSheet() {
               지금 중요한 사건 {events.length > 0 && `${events.length}건`}
               {critical > 0 && <span className="ml-1.5 text-[#ff453a] font-normal text-[12px]">심각 {critical}</span>}
             </span>
-            {!open && top && <span className="block text-[11.5px] text-zinc-400 truncate">1위 · {top.title}</span>}
+            {!open && top && <span className="block text-[11.5px] text-zinc-400 truncate">1위 · {top.topic && !top.topicAuto ? top.topic : top.title}</span>}
           </span>
           <ChevronUp size={16} aria-hidden="true" className={`text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>

@@ -79,7 +79,7 @@ async function apiIntel(req, res, url, p) {
   if (p === '/api/events/top') return json(res, 200, topEvents(Number(q.get('limit') || 10)));
   if (p === '/api/region') {
     if (askLimited('region:' + clientIp(req), 30)) return json(res, 429, { error: 'rate limited' });
-    return json(res, 200, await region({ lat: q.get('lat'), lng: q.get('lng'), radiusKm: q.get('radiusKm') || 300, wantSummary: q.get('summary') === '1' }, llm));
+    return json(res, 200, await region({ lat: q.get('lat'), lng: q.get('lng'), radiusKm: q.get('radiusKm') || 300, wantSummary: q.get('summary') === 'force' ? 'force' : q.get('summary') === '1' }, llm));
   }
   if (p === '/api/ask') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
