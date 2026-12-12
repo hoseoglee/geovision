@@ -3,7 +3,7 @@ import { ChevronDown, MapPin, Play, Search } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
-import { camsForLandmark, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -55,7 +55,9 @@ function LandmarkList({ list }: { list: Lm[] }) {
   const playing = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV);
 
   const play = (l: Lm, cam: CCTVData | undefined) => {
-    flyTo({ lat: cam?.lat ?? l.lat, lng: cam?.lng ?? l.lng, altKm: 4 });
+    // 카메라 좌표가 틀린 경우가 있어(예: 타임스스퀘어 '1560 Broadway View'가 브루클린 좌표) 명소에서 1.5km 넘으면 명소로 간다
+    const near = cam && distanceKm(l.lat, l.lng, cam.lat, cam.lng) <= 1.5;
+    flyTo({ lat: near ? cam!.lat : l.lat, lng: near ? cam!.lng : l.lng, altKm: 4 });
     setMapFocus({ id: `landmark:${l.name}`, lat: l.lat, lng: l.lng, label: l.name });
     if (cam) setSelectedCCTV(cam);
     setCurrentName(l.name);

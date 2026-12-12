@@ -45,7 +45,11 @@ CAM_WORD = re.compile(
 BAD_WORD = re.compile(
     r"news|뉴스|breaking|music|lofi|lo-fi|radio|minecraft|gta|walking|walk tour|driving|drive tour|game|"
     r"karaoke|asmr|sermon|mass |prayer live|quran recitation|concert|parade|countdown|fireworks show|"
-    r"replay|highlights|timelapse|time-lapse|interview|podcast|trading|crypto",
+    r"replay|highlights|timelapse|time-lapse|interview|podcast|trading|crypto|"
+    # 2026-12-12: 명소 이름만 빌린 엉뚱한 방송(나이아가라 '집 앞 거리', 몬트리올 '시계', 퀘벡 '카페 음악')
+    r"'s house|’s house|front yard|backyard|back yard|porch|driveway|scanner|police|fire wire|dispatch|"
+    r"current time|jazz|piano|ambience|ambiance|study|sleep|relaxing|cozy|christmas music|"
+    r"world cam tour|webcam tour|cams? around the world|random cams",
     re.I,
 )
 
