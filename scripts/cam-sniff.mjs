@@ -105,7 +105,7 @@ async function playlistOk(u, referer) {
 /** 페이지 한 장(과 그 안의 플레이어 iframe 2단계까지)에서 영상 찾기 */
 async function sniff(page, url, depth = 0, referer = null) {
   await page.goto(url, { timeout: 25_000, waitUntil: 'domcontentloaded', ...(referer ? { referer } : {}) });
-  await page.waitForTimeout(depth ? 6000 : 8000);
+  await page.waitForTimeout(depth ? 5000 : 6000);
   let c = await collect(page);
   const anyMedia = (x) => x.res.some((n) => /\.m3u8|\.mp4|\.webm|mjpe?g/i.test(n) && !AD.test(n)) || x.vids.some((v) => v.w > 0);
   if (!anyMedia(c)) {
@@ -115,9 +115,9 @@ async function sniff(page, url, depth = 0, referer = null) {
       if (pl) {
         const rc = await page.mouse.click(pl.x + pl.width / 2, pl.y + pl.height / 2);
         for (const pop of rc?.popups || []) { try { await TASK.page(typeof pop === 'string' ? pop : pop.label).close(); } catch { /* 무시 */ } }
-        await page.waitForTimeout(4000);
+        await page.waitForTimeout(3000);
         c = await collect(page);
-        if (!anyMedia(c)) { await pressPlay(page); await page.waitForTimeout(5000); c = await collect(page); }
+        if (!anyMedia(c)) { await pressPlay(page); await page.waitForTimeout(4000); c = await collect(page); }
       }
     } catch { /* 누르기 실패 — 그대로 */ }
   }
@@ -191,7 +191,10 @@ async function watch() {
     if (todo) {
       const t0 = Date.now();
       let r;
+      // 한 건이 75초를 넘기면 브라우저 연결이 꼬인 것 — 프로세스를 끝내 systemd 가 새로 띄우게 한다(12/13 첫 요청에서 멈춘 적 있음)
+      const guard = setTimeout(() => { log('[watch] 75초 초과 — 재시작'); saveResult(todo.page, { type: 'none', reason: '시간 초과' }); process.exit(3); }, 75_000);
       try { r = await sniff(page, todo.page); } catch (e) { r = { type: 'none', reason: e.message.slice(0, 120) }; }
+      clearTimeout(guard);
       saveResult(todo.page, r);
       doneAt.set(todo.page, Date.now());
       log('[watch]', r.type, `${Date.now() - t0}ms`, todo.page);
@@ -199,6 +202,7 @@ async function watch() {
     }
     await shotLoop(task);
     if (doneAt.size > 2000) doneAt.clear();
+    if (Date.now() - (globalThis.__beat || 0) > 600_000) { globalThis.__beat = Date.now(); log('[watch] 대기 중'); }
     await sleep(todo ? 200 : 1500);
   }
 }
@@ -213,12 +217,17 @@ async function batch() {
   const stale = pages.filter((p) => !db.pages[p] || Date.now() - db.pages[p].at > STALE_DAYS * 86400_000);
   log(`[batch] 대상 ${pages.length} · 점검 필요 ${stale.length}`);
   const task = await taskSpace('gv-cam-sniff-batch'); TASK = task;
-  const page = task.page('p1');
+  let page = task.page('p1');
   const t0 = Date.now(); const cnt = {};
   for (const [i, p] of stale.entries()) {
     if (Date.now() - t0 > MAX_MIN * 60_000) { log('[batch] 시간 끝 — 다음 실행이 이어감'); break; }
     let r;
-    try { r = await sniff(page, p); } catch (e) { r = { type: 'none', reason: e.message.slice(0, 120) }; }
+    // 한 페이지가 90초를 넘기면 그 탭을 버리고 새 탭으로 계속
+    const late = new Promise((_, no) => setTimeout(() => no(new Error('시간 초과')), 90_000));
+    try { r = await Promise.race([sniff(page, p), late]); } catch (e) {
+      r = { type: 'none', reason: e.message.slice(0, 120) };
+      if (e.message === '시간 초과') { try { await page.close(); } catch { /* 무시 */ } page = await task.newPage(); }
+    }
     saveResult(p, r);
     cnt[r.type] = (cnt[r.type] || 0) + 1;
     if (i % 25 === 0) log(`[batch] ${i}/${stale.length}`, JSON.stringify(cnt));
