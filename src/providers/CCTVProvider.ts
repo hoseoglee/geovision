@@ -622,6 +622,8 @@ export function toggleMultiCCTV(c: CCTVData): boolean {
   if (_multi.some((x) => x.id === c.id)) _multi = _multi.filter((x) => x.id !== c.id);
   else if (_multi.length >= MULTI_MAX) return false;
   else _multi = [..._multi, c];
+  // 동시 보기가 남는 화면을 다 쓰므로 한 대짜리 창은 닫는다(겹침 방지)
+  if (_multi.length && _selectedCCTV) setSelectedCCTV(null);
   _multiListeners.forEach((fn) => fn());
   return true;
 }
