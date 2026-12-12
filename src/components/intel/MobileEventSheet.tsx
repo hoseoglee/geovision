@@ -1,4 +1,4 @@
-import { ChevronUp, History, Layers, LocateFixed, MapPin, Video } from 'lucide-react';
+import { ChevronUp, History, Layers, List, LocateFixed, Video } from 'lucide-react';
 import { openSideCard } from './SideCard';
 import { useAppStore } from '@/store/useAppStore';
 import { useIntelStore } from '@/store/useIntelStore';
@@ -62,16 +62,16 @@ export default function MobileEventSheet() {
           <Video size={17} aria-hidden="true" />
           <span className="text-[10.5px] leading-none">{cctvOn ? 'CCTV 켜짐' : 'CCTV'}</span>
         </button>
-        {/* 주요 명소 카드 열기(2026-12-12 디자인 검토 — 예전 '랜드마크'는 CCTV 필터라 명소 목록·동시 보기에 닿지 못했다. 필터는 '지도에 표시' 카드에) */}
+        {/* CCTV 목록 카드 열기 — 2026-12-13 명소 → CCTV 메뉴(랜드마크·관광명소·전체). (2026-12-12 디자인 검토 — 예전 '랜드마크'는 CCTV 필터라 명소 목록·동시 보기에 닿지 못했다. 필터는 '지도에 표시' 카드에) */}
         <button
           type="button"
           onClick={() => openSideCard('landmarks')}
-          aria-label="주요 명소 열기 — 명소·도시 전경 카메라 목록"
+          aria-label="CCTV 열기 — 랜드마크·국가별 관광명소·전체 카메라 목록"
           className="relative ml-1.5 my-1.5 px-2.5 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-300/40 bg-white/[0.06]
             text-amber-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
-          <MapPin size={17} aria-hidden="true" />
-          <span className="text-[10.5px] leading-none whitespace-nowrap">명소</span>
+          <List size={17} aria-hidden="true" />
+          <span className="text-[10.5px] leading-none whitespace-nowrap">CCTV 목록</span>
         </button>
         {/* 내 근처 CCTV(2026-12-12) — 내 위치를 찾아 가까운 카메라 목록을 띄우고 가장 가까운 영상을 바로 연다 */}
         <button

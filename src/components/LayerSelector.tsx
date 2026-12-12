@@ -71,7 +71,7 @@ export const GROUPS: { title: string; layers: LayerDef[] }[] = [
   {
     title: '라디오',
     layers: [
-      { id: 'newsRadio', label: '뉴스 라디오', source: 'Radio Browser', hint: '전세계 뉴스·시사 라디오 실시간 방송 — 점을 누르면 바로 들을 수 있고, 카드에서 방송국·나라로 찾을 수 있습니다' },
+      { id: 'newsRadio', label: '뉴스 라디오', source: 'Radio Browser', hint: '전세계 뉴스·시사 라디오 방송국 위치 점 — 점을 누르면 바로 들을 수 있습니다. 나라별 목록은 왼쪽 [뉴스·라디오] 메뉴에서' },
     ],
   },
 ];

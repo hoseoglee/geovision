@@ -95,8 +95,9 @@ export default function CCTVWall() {
   const W = cols * tileW + GAP * (cols + 1);
   return (
     <section
-      aria-label={`명소 카메라 보기 ${cams.length}대`}
+      aria-label={`CCTV 보기 ${cams.length}대`}
       // PC: 오른쪽 아래 보기 전환 막대(3D·위성·도로) 위로 / 폰: 하단 메뉴 막대 위로, 높이는 화면 40%까지
+      data-cctv-wall
       className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[45vh] overflow-y-auto overflow-x-hidden'}`}
       style={pc ? (pos ? { width: W, left: pos.x, top: pos.y } : { width: W, left: Math.min(Math.max(leftEdge, 0) + 12, vw - W - 8) }) : undefined}
     >
@@ -110,7 +111,7 @@ export default function CCTVWall() {
       >
         <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span>{viewLoad(cams.length).label && <span className="ml-1.5 text-[11px] text-zinc-500" title="여러 대를 함께 보면 데이터 사용량을 줄이려고 화질을 낮춥니다">· {viewLoad(cams.length).label}</span>}</h2>
         {cams.length >= 10 && <span className="shrink-0 text-[11px] text-amber-300/90">많이 켜면 느려질 수 있어요 (최대 {MULTI_MAX}대)</span>}
-        <span className="text-[11px] text-zinc-500 truncate">{pc ? '명소 목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절' : '명소 목록에서 누르면 더해집니다'}</span>
+        <span className="text-[11px] text-zinc-500 truncate">{pc ? 'CCTV 목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절' : 'CCTV 목록에서 누르면 더해집니다'}</span>
         {pc && (box || pos) && <button type="button" onClick={() => { setBox(null); setPos(null); }} className="shrink-0 px-2 h-8 rounded-md text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">원래 자리·크기</button>}
         <button type="button" onClick={clearMultiCCTVs} aria-label="동시 보기 모두 닫기"
           className="ml-auto w-10 h-10 -my-2 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
@@ -141,7 +142,7 @@ export default function CCTVWall() {
             style={{ width: tileW, height: tileH + 32 }}>
             <Plus size={18} aria-hidden="true" />
             카메라 더하기
-            <span className="text-[10.5px] text-zinc-500">명소 목록에서 체크</span>
+            <span className="text-[10.5px] text-zinc-500">CCTV 목록에서 체크</span>
           </button>
         )}
       </div>

@@ -22,6 +22,7 @@ import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
+import { NewsRadioMenu } from './NewsRadioPanel';
 import ErrorBoundary from './ErrorBoundary';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
@@ -477,8 +478,8 @@ export default function ControlPanel() {
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-2 scrollbar-thin scrollbar-thumb-zinc-700">
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsLauncher /></div>
-          {/* 주요 명소 — 사건 아래. 폰 서랍에서도 보인다 */}
-          <ErrorBoundary label="주요 명소"><LandmarksLauncher /></ErrorBoundary>
+          {/* CCTV(랜드마크·국가별 관광명소·전체 리스트) — 사건 아래. 폰 서랍에서도 보인다 */}
+          <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
@@ -492,6 +493,8 @@ export default function ControlPanel() {
           </button>
           {/* 2026-12-12: 왼쪽은 메뉴 줄만, 내용은 오른쪽 별도 카드로 */}
           <LayersMenu />
+          {/* 뉴스·라디오(2026-12-13 사용자 요청) — '지도에 표시' 안에 묻혀 있던 뉴스 라디오를 별도 메뉴로, 뉴스 TV 와 함께 */}
+          <ErrorBoundary label="뉴스·라디오"><NewsRadioMenu /></ErrorBoundary>
           <MenuCardItem id="cyber" title="사이버 취약점" line="최근 7일 · 미국 CISA 의 '실제 악용 확인' 목록">
             <CyberKevPanel defaultOpen />
           </MenuCardItem>
