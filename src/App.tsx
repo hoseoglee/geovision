@@ -35,6 +35,7 @@ const TimelineBar = lazy(() => import('./components/TimelineBar'));
 // Lazy-loaded modals & overlays
 const ISSLiveStream = lazy(() => import('./components/ISSLiveStream'));
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
+const CCTVWall = lazy(() => import('./components/CCTVWall'));
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
@@ -130,6 +131,7 @@ export default function App() {
       <Suspense fallback={null}>
         <ISSLiveStream />
         <CCTVViewer />
+        <CCTVWall />
         <NearbyCCTVPanel />
         <ExposureCheckPanel />
         <KeyboardShortcuts />
