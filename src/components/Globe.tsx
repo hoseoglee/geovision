@@ -48,6 +48,8 @@ import { behavioralProfiler } from '@/behavioral';
 import { useDarkVesselStore, CHOKEPOINT_GATES } from '@/store/useDarkVesselStore';
 import { useInfoWarfareGlobe } from '@/hooks/useInfoWarfareGlobe';
 import { useIntelLayersGlobe, getIntelPick, nearestIntel, type OcclusionColl, setSelectedLabelAnchor } from '@/hooks/useIntelLayersGlobe';
+import { useNewsRadioGlobe, getRadioPick, nearestRadio } from '@/hooks/useNewsRadioGlobe';
+import { useRadioStore } from '@/store/useRadioStore';
 import { useIntelStore, ALT_BY_KIND } from '@/store/useIntelStore';
 
 const FILTER_SHADERS: Record<string, string> = {
@@ -598,6 +600,9 @@ export default function Globe() {
       // 인텔 레이어(재난 경보·인터넷 차단·GPS 교란·보도 급증·비상 신호) — 점/라벨 직접 클릭
       const intel = getIntelPick(picked);
       if (intel) { setSelectedEntity(intel); return; }
+      // 뉴스 라디오 점 → 바로 재생
+      const radio = getRadioPick(picked);
+      if (radio) { useRadioStore.getState().select(radio); return; }
 
       // CCTV Billboard 클릭 — BillboardCollection 기반 카메라
       if (Cesium.defined(picked) && picked.primitive) {
@@ -616,6 +621,8 @@ export default function Globe() {
         if (near) { setSelectedCCTV(near); return; }
         const nearIntel = nearestIntel(viewer.scene, click.position);
         if (nearIntel) { setSelectedEntity(nearIntel); return; }
+        const nearRadio = nearestRadio(viewer.scene, click.position);
+        if (nearRadio) { useRadioStore.getState().select(nearRadio); return; }
       }
 
       // Billboard 클릭 (위성, 항공기, 선박)
@@ -1104,6 +1111,8 @@ export default function Globe() {
   useInfoWarfareGlobe(viewerRef);
   // 재난 경보·인터넷 차단·GPS 교란·보도 급증·비상 신호 레이어
   useIntelLayersGlobe(viewerRef, intelOcclusionRef);
+  // 전세계 뉴스 라디오 방송국 점
+  useNewsRadioGlobe(viewerRef);
 
   // 첫 화면: 빈 지구 전체 대신 지금 1위 사건 지역을 보여 준다. 사건 목록이 처음 들어왔을 때 한 번만,
   // 그 사이 사용자가 지구를 움직였거나 다른 곳으로 이동을 요청했으면 그 의도를 존중해 건너뛴다.

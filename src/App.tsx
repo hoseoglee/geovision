@@ -39,6 +39,7 @@ const CCTVWall = lazy(() => import('./components/CCTVWall'));
 import ErrorBoundary from './components/ErrorBoundary';
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
+const NewsRadioCard = lazy(() => import('./components/NewsRadioCard'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
 const SearchModal = lazy(() => import('./components/SearchModal'));
 const ExportModal = lazy(() => import('./components/ExportModal'));
@@ -135,6 +136,7 @@ export default function App() {
         <ErrorBoundary label="카메라 보기"><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
         <ExposureCheckPanel />
+        <ErrorBoundary label="뉴스 라디오"><NewsRadioCard /></ErrorBoundary>
         <KeyboardShortcuts />
         <SearchModal />
         <ExportModal />
