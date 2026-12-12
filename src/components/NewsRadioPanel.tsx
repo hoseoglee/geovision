@@ -16,7 +16,7 @@ const TAB_KEY = 'gv.newsRadioTab';
 
 // Radio Browser 의 언어 이름(영어 소문자)을 한국어로 — 흔한 것만, 나머지는 원래대로
 const LANG_KO: Record<string, string> = {
-  korean: '한국어', english: '영어', japanese: '일본어', chinese: '중국어', mandarin: '중국어', cantonese: '광둥어', spanish: '스페인어',
+  korean: '한국어', korea: '한국어', english: '영어', japanese: '일본어', chinese: '중국어', mandarin: '중국어', cantonese: '광둥어', spanish: '스페인어',
   french: '프랑스어', german: '독일어', italian: '이탈리아어', portuguese: '포르투갈어', russian: '러시아어', arabic: '아랍어',
   turkish: '튀르키예어', greek: '그리스어', dutch: '네덜란드어', polish: '폴란드어', romanian: '루마니아어', ukrainian: '우크라이나어',
   hindi: '힌디어', indonesian: '인도네시아어', vietnamese: '베트남어', thai: '태국어', swedish: '스웨덴어', norwegian: '노르웨이어',
