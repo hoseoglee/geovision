@@ -40,6 +40,7 @@ const SearchModal = lazy(() => import('./components/SearchModal'));
 const ExportModal = lazy(() => import('./components/ExportModal'));
 const NewsClusterTimelapse = lazy(() => import('./components/NewsClusterTimelapse'));
 const AreaBriefingPanel = lazy(() => import('./components/AreaBriefingPanel'));
+const CameraScanPanel = lazy(() => import('./components/CameraScanPanel'));
 const SatCompareViewer = lazy(() => import('./components/SatCompareViewer'));
 const ViewModeToggle = lazy(() => import('./components/ViewModeToggle'));
 const ChokepointAnalyticsPanel = lazy(() => import('./components/ChokepointAnalyticsPanel'));
@@ -132,6 +133,7 @@ export default function App() {
         <ExportModal />
         <NewsClusterTimelapse />
         <AreaBriefingPanel />
+        <CameraScanPanel />
         <SatCompareViewer />
         <ChokepointAnalyticsPanel />
         {lab && <DarkVesselPanel />}

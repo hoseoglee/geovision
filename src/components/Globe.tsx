@@ -195,6 +195,7 @@ export default function Globe() {
   const setSelectedEntity = useAppStore((s) => s.setSelectedEntity);
   const setLastUpdated = useAppStore((s) => s.setLastUpdated);
   const setAreaBriefingTarget = useAppStore((s) => s.setAreaBriefingTarget);
+  const setCameraScanTarget = useAppStore((s) => s.setCameraScanTarget);
   const viewMode = useAppStore((s) => s.viewMode);
   const selectedEntity = useAppStore((s) => s.selectedEntity);
 
@@ -838,6 +839,36 @@ export default function Globe() {
       }
     }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
 
+    // 폰: 길게 누르기(500ms) → 같은 컨텍스트 메뉴 (터치에선 RIGHT_CLICK 이 안 뜬다)
+    const lpCanvas = viewer.scene.canvas;
+    let lpTimer: number | undefined;
+    let lpStart: { x: number; y: number } | null = null;
+    const lpClear = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = undefined; } lpStart = null; };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) { lpClear(); return; }
+      const t = e.touches[0];
+      const rect = lpCanvas.getBoundingClientRect();
+      const cx = t.clientX - rect.left, cy = t.clientY - rect.top; // 캔버스 기준(pick용)
+      lpStart = { x: t.clientX, y: t.clientY };                    // 뷰포트 기준(fixed 메뉴용)
+      lpTimer = window.setTimeout(() => {
+        const cartesian = viewer.camera.pickEllipsoid(new Cesium.Cartesian2(cx, cy), viewer.scene.globe.ellipsoid);
+        if (cartesian && lpStart) {
+          const carto = Cesium.Cartographic.fromCartesian(cartesian);
+          setContextMenu({ x: lpStart.x, y: lpStart.y, lat: Cesium.Math.toDegrees(carto.latitude), lng: Cesium.Math.toDegrees(carto.longitude) });
+        }
+        lpTimer = undefined;
+      }, 500);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!lpStart) return;
+      const t = e.touches[0];
+      if (!t || Math.hypot(t.clientX - lpStart.x, t.clientY - lpStart.y) > 12) lpClear(); // 움직이면 지도 이동으로 간주, 취소
+    };
+    lpCanvas.addEventListener('touchstart', onTouchStart, { passive: true });
+    lpCanvas.addEventListener('touchmove', onTouchMove, { passive: true });
+    lpCanvas.addEventListener('touchend', lpClear, { passive: true });
+    lpCanvas.addEventListener('touchcancel', lpClear, { passive: true });
+
     // 카메라 고도 추적
     viewer.camera.changed.addEventListener(() => {
       const carto = viewer.camera.positionCartographic;
@@ -960,6 +991,11 @@ export default function Globe() {
       viewer.scene.canvas.removeEventListener('pointerdown', onDown);
       viewer.scene.canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointerup', onUp);
+      lpClear();
+      lpCanvas.removeEventListener('touchstart', onTouchStart);
+      lpCanvas.removeEventListener('touchmove', onTouchMove);
+      lpCanvas.removeEventListener('touchend', lpClear);
+      lpCanvas.removeEventListener('touchcancel', lpClear);
       handler.destroy();
       if (!viewer.isDestroyed()) viewer.destroy();
       viewerRef.current = null;
@@ -4017,25 +4053,41 @@ export default function Globe() {
         </div>
       )}
       {contextMenu && (
-        <div
-          className="fixed z-50 font-mono text-[10px] bg-black/95 border border-cyan-500/40 shadow-xl shadow-cyan-900/20 py-1 min-w-[160px]"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          onMouseLeave={() => setContextMenu(null)}
-        >
-          <div className="px-3 py-1 text-cyan-600 text-[9px] tracking-wider border-b border-cyan-900/40 mb-1">
-            {Math.abs(contextMenu.lat).toFixed(3)}°{contextMenu.lat >= 0 ? 'N' : 'S'}{' '}
-            {Math.abs(contextMenu.lng).toFixed(3)}°{contextMenu.lng >= 0 ? 'E' : 'W'}
-          </div>
-          <button
-            className="w-full text-left px-3 py-1.5 text-cyan-300 hover:bg-cyan-900/30 transition-colors flex items-center gap-2"
-            onClick={() => {
-              setAreaBriefingTarget({ lat: contextMenu.lat, lng: contextMenu.lng });
-              setContextMenu(null);
+        <>
+          {/* 바깥 탭/클릭으로 닫기 (폰 길게누르기 대응) */}
+          <div className="fixed inset-0 z-40" onPointerDown={() => setContextMenu(null)} />
+          <div
+            className="fixed z-50 font-mono text-[10px] bg-black/95 border border-cyan-500/40 shadow-xl shadow-cyan-900/20 py-1 min-w-[180px]"
+            style={{
+              left: Math.min(contextMenu.x, window.innerWidth - 196),
+              top: Math.min(contextMenu.y, window.innerHeight - 110),
             }}
+            onMouseLeave={() => setContextMenu(null)}
           >
-            <span>◉</span> Area Briefing
-          </button>
-        </div>
+            <div className="px-3 py-1 text-cyan-600 text-[9px] tracking-wider border-b border-cyan-900/40 mb-1">
+              {Math.abs(contextMenu.lat).toFixed(3)}°{contextMenu.lat >= 0 ? 'N' : 'S'}{' '}
+              {Math.abs(contextMenu.lng).toFixed(3)}°{contextMenu.lng >= 0 ? 'E' : 'W'}
+            </div>
+            <button
+              className="w-full text-left px-3 py-2 text-amber-300 hover:bg-amber-900/30 transition-colors flex items-center gap-2"
+              onClick={() => {
+                setCameraScanTarget({ lat: contextMenu.lat, lng: contextMenu.lng });
+                setContextMenu(null);
+              }}
+            >
+              <span aria-hidden="true">◎</span> 주변 카메라
+            </button>
+            <button
+              className="w-full text-left px-3 py-2 text-cyan-300 hover:bg-cyan-900/30 transition-colors flex items-center gap-2"
+              onClick={() => {
+                setAreaBriefingTarget({ lat: contextMenu.lat, lng: contextMenu.lng });
+                setContextMenu(null);
+              }}
+            >
+              <span aria-hidden="true">◉</span> Area Briefing
+            </button>
+          </div>
+        </>
       )}
     </>
   );

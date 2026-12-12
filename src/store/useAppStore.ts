@@ -44,9 +44,11 @@ interface AppState {
   heatmapParams: { opacity: number; intensity: number; palette: string };
   anomalyHaloEnabled: boolean;
   areaBriefingTarget: { lat: number; lng: number } | null;
+  cameraScanTarget: { lat: number; lng: number } | null;
   viewMode: 'google3d' | 'aerial' | 'label' | 'road';
 
   setAreaBriefingTarget: (target: { lat: number; lng: number } | null) => void;
+  setCameraScanTarget: (target: { lat: number; lng: number } | null) => void;
   setViewMode: (mode: 'google3d' | 'aerial' | 'label' | 'road') => void;
 
   toggleLayer: (layer: string) => void;
@@ -123,9 +125,11 @@ export const useAppStore = create<AppState>((set) => ({
   heatmapParams: { opacity: 0.55, intensity: 1.0, palette: 'thermal' },
   anomalyHaloEnabled: false,
   areaBriefingTarget: null,
+  cameraScanTarget: null,
   viewMode: 'google3d',
 
   setAreaBriefingTarget: (target) => set({ areaBriefingTarget: target }),
+  setCameraScanTarget: (target) => set({ cameraScanTarget: target }),
   setViewMode: (mode) => set({ viewMode: mode }),
 
   toggleHeatmap: (heatmap) =>
