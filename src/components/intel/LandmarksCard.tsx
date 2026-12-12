@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Search, Star } from 'lucide-react';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
 import { camsForLandmark, getAllCCTVs, setSelectedCCTV, subscribeAllCCTVs } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
-import { SideCard, SideCardButton, useSideCard } from './SideCard';
+import { MenuCardItem } from './SideCard';
 
 /**
  * '주요 명소' (2026-12-12) — 왼쪽 패널 한 줄 → 누르면 나라별 명소 목록 카드.
@@ -13,8 +13,6 @@ import { SideCard, SideCardButton, useSideCard } from './SideCard';
 type Lm = (typeof WORLD_LANDMARKS)[number] & { n: number };
 
 export function LandmarksLauncher() {
-  const [open, setOpen] = useSideCard('landmarks');
-  const btnRef = useRef<HTMLButtonElement>(null);
   // 카메라 목록(재생 불가로 빠지는 것 포함)이 바뀌면 다시 센다
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const list: Lm[] = useMemo(
@@ -23,21 +21,15 @@ export function LandmarksLauncher() {
     [all],
   );
   const countries = new Set(list.map((l) => l.cc)).size;
-  const close = () => { setOpen(false); requestAnimationFrame(() => btnRef.current?.focus()); };
   return (
-    <>
-      <SideCardButton
-        btnRef={btnRef} open={open} onClick={() => (open ? close() : setOpen(true))} controls="landmarks-card"
-        title="주요 명소"
-        badge={<span className="text-amber-200">{list.length}곳</span>}
-        line={<>{countries}개 나라 · 누르면 그곳 CCTV 가 바로 재생됩니다</>}
-      />
-      {open && (
-        <SideCard id="landmarks-card" title="주요 명소" anchorRef={btnRef} onClose={close}>
-          <LandmarkList list={list} />
-        </SideCard>
-      )}
-    </>
+    <MenuCardItem
+      id="landmarks"
+      title="주요 명소"
+      badge={<span className="text-amber-200">{list.length}곳</span>}
+      line={<>{countries}개 나라 · 누르면 그곳 CCTV 가 바로 재생됩니다</>}
+    >
+      <LandmarkList list={list} />
+    </MenuCardItem>
   );
 }
 

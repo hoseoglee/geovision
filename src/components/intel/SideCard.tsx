@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useIntelStore } from '@/store/useIntelStore';
 
 /**
  * 왼쪽 패널의 한 줄 메뉴를 누르면 지도 위에 띄우는 별도 카드 (2026-12-12).
  * 한 번에 하나만 열린다(사건 ↔ 명소). 어느 카드가 열려 있었는지 기억한다.
  */
-export type SideCardId = 'events' | 'landmarks';
+export type SideCardId = string;
 const KEY = 'gv.sideCard';
 let current: SideCardId | null = (() => {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === 'events' || v === 'landmarks') return v;
+    if (v) return v;
     return localStorage.getItem('gv.eventsCardOpen') === '1' ? 'events' : null; // 예전 저장값
   } catch { return null; }
 })();
@@ -55,6 +56,7 @@ export function SideCard({
   return createPortal(
     <div
       id={id}
+      data-side-card
       role="dialog"
       aria-label={title}
       className={`fixed z-40 top-16 flex flex-col rounded-2xl border border-white/15 bg-zinc-950/90 backdrop-blur-xl shadow-2xl
@@ -105,5 +107,30 @@ export function SideCardButton({
       </span>
       <span className="block mt-1 text-[12px] text-zinc-300 truncate">{line}</span>
     </button>
+  );
+}
+
+/**
+ * 왼쪽 메뉴 한 줄 + 누르면 오른쪽 카드 (2026-12-12 — "좌측 메뉴 클릭하면 본메뉴들은 우측에 별도 카드로").
+ * 폰: 메뉴 서랍을 닫고 카드를 화면 위쪽에 띄운다.
+ */
+export function MenuCardItem({
+  id, title, badge, line, children,
+}: { id: SideCardId; title: string; badge?: ReactNode; line: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useSideCard(id);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
+  const cardId = `card-${id}`;
+  const close = () => { setOpen(false); requestAnimationFrame(() => btnRef.current?.focus()); };
+  const onClick = () => {
+    if (open) return close();
+    setOpen(true);
+    if (!window.matchMedia('(min-width: 768px)').matches) setMobilePanelOpen(false);
+  };
+  return (
+    <>
+      <SideCardButton btnRef={btnRef} open={open} onClick={onClick} controls={cardId} title={title} badge={badge} line={line} />
+      {open && <SideCard id={cardId} title={title} anchorRef={btnRef} onClose={close}>{children}</SideCard>}
+    </>
   );
 }

@@ -21,6 +21,7 @@ import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
 import CyberKevPanel from './intel/CyberKevPanel';
+import { MenuCardItem } from './intel/SideCard';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
 const CORE_LAYERS: { id: string; label: string }[] = [
@@ -34,6 +35,24 @@ const CORE_LAYERS: { id: string; label: string }[] = [
   { id: 'flights', label: '항공기' },
   { id: 'ships', label: '선박' },
 ];
+
+/** '지도에 표시' 메뉴 줄 — 지금 켜진 것을 한 줄로 */
+function LayersMenu() {
+  const active = useAppStore((s) => s.activeLayers);
+  const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
+  const on = [...CORE_LAYERS.filter((l) => active.includes(l.id)).map((l) => l.label), ...(cctvOn ? ['CCTV'] : [])];
+  return (
+    <MenuCardItem
+      id="layers"
+      title="지도에 표시"
+      badge={<span className="text-zinc-400">{on.length}개 켜짐</span>}
+      line={on.length ? on.join(' · ') : '켜진 것이 없습니다 — 눌러서 고르세요'}
+    >
+      <CoreLayers />
+      <div className="mt-4"><Legend /></div>
+    </MenuCardItem>
+  );
+}
 
 function CoreLayers() {
   const active = useAppStore((s) => s.activeLayers);
@@ -54,7 +73,7 @@ function CoreLayers() {
   const setNearbyOpen = (v: boolean) => { setMobilePanelOpen(false); setNearbyOpenRaw(v); };
   return (
     <section aria-labelledby="core-layers-title">
-      <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
+      <h3 id="core-layers-title" className="sr-only">지도에 표시</h3>
       <p className="text-[11px] text-zinc-500 mb-1.5">눌러서 켜고 끕니다 · 켜진 항목은 흰색과 체크 표시</p>
       {/* 9개 칩이 3줄로 고르게 — flex-wrap 은 마지막 줄에 칩 하나만 남겨 균형이 깨졌다 */}
       <div className="grid grid-cols-3 gap-1.5">
@@ -222,7 +241,7 @@ function DarkVesselControls() {
   );
 }
 
-function MoreSection() {
+function MoreSection({ flat = false }: { flat?: boolean }) {
   const scanLine = useIntelStore((s) => s.scanLine);
   const toggleScanLine = useIntelStore((s) => s.toggleScanLine);
   const extras = useIntelStore((s) => s.extrasVisible);
@@ -235,7 +254,49 @@ function MoreSection() {
   const setIss = useAppStore((s) => s.setIssLiveStream);
 
   return (
-    <Fold title="더 보기" hint="전체 레이어 · 화면 효과 · 측정 · 실험 기능">
+    flat ? <div className="flex flex-col gap-1">
+      <Fold title="전체 레이어" hint="위성, 해저케이블, 원전 등">
+        <LayerSelector dataCounts={dataCounts} />
+        <OverlaySelector />
+        <CCTVFilter />
+      </Fold>
+      <Fold title="장소 바로가기">
+        <LandmarkNav />
+      </Fold>
+      <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
+        <FilterControls />
+        <HeatmapControls />
+        <Switch label="국경선·나라 이름" on={showBorders} onToggle={toggleBorders} />
+        <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
+        <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
+      </Fold>
+      <Fold title="도구" hint="거리 측정, 감시 구역, 통계, 위성사진 비교">
+        <MeasurementControls />
+        <GeofenceControls />
+        <AnalyticsDashboard />
+        <BeforeAfterToggle />
+        <button
+          type="button"
+          onClick={() => setIss(true)}
+          className="w-full text-left text-[12px] text-zinc-300 hover:text-zinc-50 py-1"
+        >
+          국제우주정거장 생중계 열기 ›
+        </button>
+      </Fold>
+      <Fold title="실험 기능" hint="검증되지 않은 분석 — 참고용">
+        <Switch label="실험 패널 표시 (상관관계·정보전·신호 끊긴 선박)" on={lab} onToggle={toggleLab} />
+        <CorrelationStatus />
+        <DarkVesselControls />
+        <div className="space-y-1">
+          <p className="text-[11px] text-zinc-500">보도 타임랩스</p>
+          <NewsClusterButton />
+        </div>
+        <div className="space-y-1">
+          <p className="text-[11px] text-zinc-500">유가</p>
+          <OilPricePanelToggle />
+        </div>
+      </Fold>
+    </div> : <Fold title="더 보기" hint="전체 레이어 · 화면 효과 · 측정 · 실험 기능">
       <Fold title="전체 레이어" hint="위성, 해저케이블, 원전 등">
         <LayerSelector dataCounts={dataCounts} />
         <OverlaySelector />
@@ -330,7 +391,7 @@ export default function ControlPanel() {
         </div>
 
         {/* 폰: 레이어 칩을 맨 위로(flex order), PC: 원래 순서(md:order-none) */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-5 scrollbar-thin scrollbar-thumb-zinc-700">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-2 scrollbar-thin scrollbar-thumb-zinc-700">
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsLauncher /></div>
           {/* 주요 명소 — 사건 아래. 폰 서랍에서도 보인다 */}
@@ -346,12 +407,14 @@ export default function ControlPanel() {
             <span className="flex-1 text-left">지난 7일 사건 다시 보기</span>
             <ChevronRight size={14} aria-hidden="true" className="text-zinc-500" />
           </button>
-          <div className="order-4 md:order-none"><CyberKevPanel /></div>
-          <div className="order-3 md:order-none border-t border-white/10" />
-          <div className="order-1 md:order-none"><CoreLayers /></div>
-          <div className="order-2 md:order-none"><Legend /></div>
-          <div className="order-5 md:order-none border-t border-white/10" />
-          <div className="order-6 md:order-none"><MoreSection /></div>
+          {/* 2026-12-12: 왼쪽은 메뉴 줄만, 내용은 오른쪽 별도 카드로 */}
+          <LayersMenu />
+          <MenuCardItem id="cyber" title="사이버 취약점" line="최근 7일 · 미국 CISA 의 '실제 악용 확인' 목록">
+            <CyberKevPanel defaultOpen />
+          </MenuCardItem>
+          <MenuCardItem id="more" title="더 보기" line="전체 레이어 · 장소 · 화면 효과 · 도구 · 실험 기능">
+            <MoreSection flat />
+          </MenuCardItem>
         </div>
       </div>
 

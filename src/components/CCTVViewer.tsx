@@ -73,6 +73,11 @@ export default function CCTVViewer() {
     setLoadFailed(false);
     setYtFailed(false);
     if (isPhone()) setPos(initialPos(panelWidth()));
+    else {
+      // 왼쪽 메뉴 카드(명소 목록 등)를 가리지 않게 그 오른쪽에 연다
+      const card = document.querySelector('[data-side-card]')?.getBoundingClientRect();
+      if (card) setPos(clampPos({ x: Math.round(card.right + 12), y: Math.round(card.top) }, panelWidth()));
+    }
   }, [cctv?.id]);
   useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
 
