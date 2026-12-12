@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Cctv, Video, Compass, Navigation, X, AlertTriangle, ChevronRight } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { distanceKm, Spinner } from './intel/common';
@@ -46,6 +46,7 @@ export default function CameraScanPanel() {
   const [osm, setOsm] = useState<(OsmCamera & { km: number })[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   const allCctvs = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs, getAllCCTVs);
 
@@ -70,6 +71,7 @@ export default function CameraScanPanel() {
         if (!alive) return;
         const withKm = cams
           .map((c) => ({ ...c, km: distanceKm(target.lat, target.lng, c.lat, c.lng) }))
+          .filter((c) => c.km <= radiusKm) // 반경 밖(조회 오차분) 제거 — 헤더의 '반경 Nkm'와 일치
           .sort((a, b) => a.km - b.km);
         setOsm(withKm);
       })
@@ -78,9 +80,10 @@ export default function CameraScanPanel() {
     return () => { alive = false; };
   }, [target?.lat, target?.lng, radiusKm]);
 
-  // ESC 로 닫기
+  // ESC 로 닫기 + 열릴 때 초기 포커스(키보드/스크린리더 진입성)
   useEffect(() => {
     if (!target) return;
+    closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setTarget(null); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -95,18 +98,22 @@ export default function CameraScanPanel() {
       role="dialog"
       aria-label="주변 카메라 목록"
       className="fixed z-50 flex flex-col bg-zinc-900/90 backdrop-blur-md border border-white/10 shadow-2xl
-        inset-x-2 bottom-2 max-h-[72vh] rounded-2xl
+        inset-x-2 bottom-2 max-h-[60vh] rounded-2xl
         md:inset-x-auto md:bottom-auto md:top-[84px] md:left-4 md:w-[360px] md:max-h-[calc(100vh-7rem)] md:rounded-xl"
     >
+      {/* 폰: 드래그 핸들(접어 지도 보기 힌트) */}
+      <div className="md:hidden mx-auto mt-1.5 h-1 w-9 rounded-full bg-white/20" aria-hidden="true" />
       {/* 헤더 */}
-      <div className="flex items-start gap-2 px-4 pt-3 pb-2 border-b border-white/10">
+      <div className="flex items-start gap-2 px-4 pt-2.5 pb-2 border-b border-white/10">
         <Cctv size={16} aria-hidden="true" className="mt-0.5 text-zinc-400 shrink-0" />
         <div className="flex-1 min-w-0">
           <h2 className="text-[14px] font-semibold text-zinc-50">주변 카메라</h2>
           <p className="text-[11px] text-zinc-500">{coordText} · 반경 {radiusKm}km</p>
+          <p className="text-[11px] text-zinc-500">여기를 비추는 카메라와 피하는 방향</p>
         </div>
         <button
           type="button"
+          ref={closeRef}
           onClick={() => setTarget(null)}
           aria-label="닫기"
           className="p-1 rounded-md text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
@@ -140,7 +147,7 @@ export default function CameraScanPanel() {
         <section>
           <h3 className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 mb-1.5">
             <Video size={12} aria-hidden="true" className="text-[#34d399]" />
-            공개 생중계 CCTV <span className="text-zinc-600">({localCams.length})</span>
+            공개 생중계 CCTV <span className="text-zinc-600">({localCams.length}) · <span className="md:hidden">탭하면 재생</span><span className="hidden md:inline">눌러 재생</span></span>
           </h3>
           {localCams.length === 0 ? (
             <p className="text-[11.5px] text-zinc-600">이 반경에 등록된 생중계 CCTV가 없습니다.</p>
@@ -169,7 +176,7 @@ export default function CameraScanPanel() {
         <section>
           <h3 className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 mb-1.5">
             <Compass size={12} aria-hidden="true" className="text-amber-400" />
-            감시카메라 (위치·방향) <span className="text-zinc-600">({osm.length})</span>
+            감시카메라 (위치·방향) <span className="text-zinc-600">({osm.length}) · 영상 없음</span>
           </h3>
 
           {loading && (
