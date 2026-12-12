@@ -218,7 +218,7 @@ export default function ControlPanel() {
       {/* data-map-occluder: 지도 라벨 정리가 이 패널 오른쪽 끝까지는 라벨을 두지 않는다 */}
       <div
         data-map-occluder="left"
-        className={`h-full bg-zinc-900/85 backdrop-blur-md border-r border-white/10
+        className={`h-full ${mobileOpen ? 'bg-zinc-900/[0.97]' : 'bg-zinc-900/85'} backdrop-blur-md border-r border-white/10
           transition-all duration-300 overflow-hidden flex flex-col
           w-full ${collapsed ? 'md:w-0 md:opacity-0' : 'md:w-80'}`}
         aria-hidden={!mobileOpen && collapsed}
@@ -238,7 +238,8 @@ export default function ControlPanel() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-5 scrollbar-thin scrollbar-thumb-zinc-700">
+        {/* 폰: 레이어 칩을 맨 위로(flex order), PC: 원래 순서(md:order-none) */}
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-5 scrollbar-thin scrollbar-thumb-zinc-700">
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsPanel /></div>
           <button
@@ -252,12 +253,12 @@ export default function ControlPanel() {
             <span className="flex-1 text-left">지난 7일 사건 다시 보기</span>
             <ChevronRight size={14} aria-hidden="true" className="text-zinc-500" />
           </button>
-          <CyberKevPanel />
-          <div className="border-t border-white/10" />
-          <CoreLayers />
-          <Legend />
-          <div className="border-t border-white/10" />
-          <MoreSection />
+          <div className="order-4 md:order-none"><CyberKevPanel /></div>
+          <div className="order-3 md:order-none border-t border-white/10" />
+          <div className="order-1 md:order-none"><CoreLayers /></div>
+          <div className="order-2 md:order-none"><Legend /></div>
+          <div className="order-5 md:order-none border-t border-white/10" />
+          <div className="order-6 md:order-none"><MoreSection /></div>
         </div>
       </div>
 
