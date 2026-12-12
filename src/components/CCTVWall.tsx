@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Plus, X } from 'lucide-react';
-import { openSideCard } from './intel/SideCard';
+import { openSideCard, subscribeSideCard } from './intel/SideCard';
 import { MULTI_MAX, clearMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV } from '@/providers/CCTVProvider';
 import { cleanName } from './intel/common';
 import CamPlayer from './CamPlayer';
@@ -9,11 +9,22 @@ import CamPlayer from './CamPlayer';
 export default function CCTVWall() {
   const cams = useSyncExternalStore(subscribeMultiCCTVs, getMultiCCTVs);
   const [vw, setVw] = useState(() => window.innerWidth);
+  const [vh, setVh] = useState(() => window.innerHeight);
+  // 왼쪽 패널·열린 카드의 오른쪽 끝 — 그 오른쪽 빈 화면을 다 쓴다
+  const [leftEdge, setLeftEdge] = useState(0);
   useEffect(() => {
-    const on = () => setVw(window.innerWidth);
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
+    const measure = () => {
+      setVw(window.innerWidth); setVh(window.innerHeight);
+      const r = (el: Element | null) => (el ? el.getBoundingClientRect().right : 0);
+      setLeftEdge(Math.max(r(document.querySelector('[data-side-card]')), r(document.querySelector('[data-map-occluder="left"]'))));
+    };
+    measure();
+    const later = () => requestAnimationFrame(() => requestAnimationFrame(measure));
+    window.addEventListener('resize', measure);
+    const un = subscribeSideCard(later);
+    const t = setInterval(measure, 2000); // 왼쪽 패널 접기·펼치기
+    return () => { window.removeEventListener('resize', measure); un(); clearInterval(t); };
+  }, [cams.length]);
   useEffect(() => {
     if (!cams.length) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[data-side-card]')) clearMultiCCTVs(); };
@@ -24,10 +35,22 @@ export default function CCTVWall() {
   const pc = vw >= 768;
   // 빈 칸이 생기면 '+ 더하기' 칸으로 채운다(명소 카드가 닫혀 있어도 다시 고를 수 있게)
   const slots = cams.length < MULTI_MAX && cams.length > 1 && cams.length % 2 === 1 ? cams.length + 1 : cams.length;
-  const cols = cams.length === 1 ? 1 : pc && slots > 4 ? 3 : 2;
-  const W = pc ? Math.min(vw - 760, cols === 3 ? 960 : 760) : vw - 16;
-  const tileW = Math.floor((W - 8 * (cols + 1)) / cols);
+  // 2026-12-12 사용자 지적: 대수가 늘면 칸이 작아졌다 → 남는 화면(왼쪽 패널·카드 오른쪽 ~ 오른쪽 끝, 위 64 ~ 아래 막대 위)을
+  // 다 쓰도록 열 수를 1..N 다 따져 칸이 가장 커지는 배치를 고른다
+  const GAP = 8, CAP = 32, HEAD = 41;
+  const availW = pc ? vw - Math.max(leftEdge, 0) - 12 - 16 : vw - 16;
+  const availH = pc ? vh - 64 - 72 : vh * 0.4;
+  let cols = 1, tileW = 0;
+  for (let c = 1; c <= slots; c++) {
+    const rows = Math.ceil(slots / c);
+    const byW = (availW - GAP * (c + 1)) / c;
+    const byH = ((availH - HEAD - GAP * (rows + 1) - rows * CAP) / rows) * (16 / 9);
+    const w = Math.floor(Math.min(byW, pc ? byH : byW));
+    if (w > tileW) { tileW = w; cols = c; }
+  }
+  tileW = Math.max(tileW, 160);
   const tileH = Math.round((tileW * 9) / 16);
+  const W = cols * tileW + GAP * (cols + 1);
   return (
     <section
       aria-label={`동시 보기 ${cams.length}대`}
