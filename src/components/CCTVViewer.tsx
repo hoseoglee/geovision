@@ -161,7 +161,7 @@ export default function CCTVViewer() {
           {cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
             <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${cctv.name}`} />
-          ) : cctv.imageUrl || cctv.videoUrl ? (
+          ) : cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl) ? (
             // 공공 교통 카메라·EarthCam·Skyline — 정지화면(30초 갱신)/짧은 영상 조각 + 원본 링크
             <SnapshotView key={cctv.id} cctv={cctv} width={size.width} height={size.height} />
           ) : hasPlayer ? (

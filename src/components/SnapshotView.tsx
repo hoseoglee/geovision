@@ -19,6 +19,19 @@ export default function SnapshotView({ cctv, width, height }: { cctv: CCTVData; 
   const src = `${cctv.imageUrl}${bust}`;
   const label = cctv.source === 'skyline' ? '사이트 대표 사진 · 실제 영상은 원본에서' : cctv.source === 'earthcam' ? '정지화면 · 실제 영상은 원본에서' : useVideo ? '최근 영상 조각 · 몇 분마다 갱신' : '정지화면 · 30초마다 새로 받음';
 
+  // 사진 없이 공식 페이지로만 볼 수 있는 카메라(예: 스페이스니들 PanoCam)
+  if (!cctv.imageUrl && !cctv.videoUrl && cctv.pageUrl) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 px-6 text-center bg-zinc-900" style={{ width, height }}>
+        <p className="text-[13px] text-zinc-200">이 카메라는 {cctv.provider || '원본'} 페이지에서만 볼 수 있습니다.</p>
+        <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
+          className="text-[13px] px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+          공식 페이지에서 보기 ↗
+        </a>
+      </div>
+    );
+  }
+
   return (
     <div className="relative" style={{ width, height }}>
       {useVideo && cctv.videoUrl ? (
