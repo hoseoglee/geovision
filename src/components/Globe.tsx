@@ -13,7 +13,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -1381,6 +1381,36 @@ export default function Globe() {
 
     return () => { cancelled = true; clearInterval(interval); };
   }, [activeLayers, setDataCounts, timelineMode]);
+
+  // 지역 CCTV 더 받기 (2026-12-12) — CCTV 를 켜고 지도를 어느 지역 가까이(고도 1,500km 아래) 가져가면
+  // 그 범위의 외부 공공 카메라(런던·홍콩·핀란드·캘리포니아 등)와 Windy 카메라를 받아 지도에 더한다.
+  const cctvActive = activeOverlays.includes('cctv');
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || !cctvActive) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const load = () => {
+      const v = viewerRef.current;
+      if (!v || v.isDestroyed()) return;
+      const alt = v.camera.positionCartographic.height;
+      if (alt > 1_500_000) return;
+      const rect = v.camera.computeViewRectangle(v.scene.globe.ellipsoid);
+      if (!rect) return;
+      const w = Cesium.Math.toDegrees(rect.west), e = Cesium.Math.toDegrees(rect.east);
+      const s = Cesium.Math.toDegrees(rect.south), n = Cesium.Math.toDegrees(rect.north);
+      loadExtraCams(w, s, e, n);
+      const c = v.camera.positionCartographic;
+      const radius = Math.min(250, Math.max(20, alt / 1000));
+      loadNearbyWindy(Cesium.Math.toDegrees(c.latitude), Cesium.Math.toDegrees(c.longitude), radius);
+    };
+    const onMoveEnd = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 800); };
+    viewer.camera.moveEnd.addEventListener(onMoveEnd);
+    load();
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (!viewer.isDestroyed()) viewer.camera.moveEnd.removeEventListener(onMoveEnd);
+    };
+  }, [cctvActive]);
 
   // 선박(AIS) — 서버 feed(api/feeds/ships) 를 현재 화면 영역(bbox)으로 30초마다 폴링 (2026-12-06)
   // 예전: 브라우저가 aisstream WebSocket 에 직접 붙고, 키가 없거나 데이터가 모이기 전엔 '시뮬레이션 선박'을 그렸다 → 제거.

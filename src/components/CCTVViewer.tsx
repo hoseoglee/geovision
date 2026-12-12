@@ -12,6 +12,7 @@ import {
 import CCTVAnalysis from './CCTVAnalysis';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
+import SnapshotView from './SnapshotView';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
   traffic: 'TRAFFIC',
@@ -160,6 +161,9 @@ export default function CCTVViewer() {
           {cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
             <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${cctv.name}`} />
+          ) : cctv.imageUrl || cctv.videoUrl ? (
+            // 공공 교통 카메라·EarthCam·Skyline — 정지화면(30초 갱신)/짧은 영상 조각 + 원본 링크
+            <SnapshotView key={cctv.id} cctv={cctv} width={size.width} height={size.height} />
           ) : hasPlayer ? (
             // Windy player embed (timelapse)
             <iframe
@@ -244,7 +248,7 @@ export default function CCTVViewer() {
               </span>
             </div>
             <span className={`tracking-wider ${isWindy ? 'text-[8px] text-purple-400/70' : ytId && ytFailed ? 'text-[9px] text-zinc-400' : 'text-[8px] text-emerald-400/70'}`}>
-              {isWindy ? 'WINDY' : ytId && ytFailed ? '연결 끊김' : 'LIVE'}
+              {isWindy ? 'WINDY' : cctv.imageUrl ? (cctv.provider || cctv.source).toUpperCase() : ytId && ytFailed ? '연결 끊김' : 'LIVE'}
             </span>
           </div>
           {/* AI Analysis section */}
