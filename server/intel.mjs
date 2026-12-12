@@ -362,7 +362,9 @@ export async function region({ lat, lng, radiusKm = 300, wantSummary = false }, 
   lat = Number(lat); lng = Number(lng); radiusKm = clamp(Number(radiusKm) || 300, 10, 3000);
   if (!isNum(lat) || !isNum(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw Object.assign(new Error('lat,lng required'), { status: 400 });
   const r = getRanked();
-  const events = r.items.filter((e) => distKm(lat, lng, e.lat, e.lng) <= radiusKm).slice(0, 20);
+  // 같은 재난문자가 여러 번 발송되면 같은 제목이 겹쳐 보여서 제목 기준으로 한 건만(점수 높은 쪽)
+  const seenT = new Set();
+  const events = r.items.filter((e) => distKm(lat, lng, e.lat, e.lng) <= radiusKm && !seenT.has(e.title) && seenT.add(e.title)).slice(0, 20);
   const newsNear = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= radiusKm).sort((a, b) => b.count2h - a.count2h).slice(0, 8)
     .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls, ...((headlineFor(n) || n.topic) ? { topic: headlineFor(n) || n.topic } : {}) }));
   const nearestNews = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= Math.min(radiusKm, 150)).sort((a, b) => distKm(lat, lng, a.lat, a.lng) - distKm(lat, lng, b.lat, b.lng))[0];
