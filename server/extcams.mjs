@@ -267,6 +267,68 @@ async function sgImage(id) {
   return sgCache.map[id];
 }
 
+
+// ── 전체 목록(/api/cctv/catalog, 2026-12-13) — 지도 범위와 상관없이 나라 → (도시) → 카메라로 훑어보기 ──
+// 출처마다 나라를 'US'·'United States'·'England' 처럼 제각각 적어 와서 2글자 코드로 맞춘다
+const OLD_CC = new Set(['DD', 'FX', 'YU', 'ZR', 'TP', 'BU', 'CS', 'SU', 'NT', 'AN', 'EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ', 'UK', 'DY', 'HV', 'NH', 'RH', 'VD', 'YD', 'AC', 'CP', 'DG', 'EA', 'IC', 'TA', 'CQ', 'XK']);
+const CC_BY_NAME = (() => {
+  const m = new Map([['england', 'GB'], ['scotland', 'GB'], ['wales', 'GB'], ['northern ireland', 'GB'], ['uk', 'GB'], ['usa', 'US'], ['u.s.a.', 'US'],
+    ['czech republic', 'CZ'], ['south korea', 'KR'], ['korea', 'KR'], ['russia', 'RU'], ['vietnam', 'VN'], ['turkey', 'TR'], ['holland', 'NL'], ['antarctica', 'AQ'],
+    ['russian federation', 'RU'], ['turkiye', 'TR'], ['great britain', 'GB'], ['virgin islands, u.s.', 'VI'], ['virgin islands, british', 'VG'], ['bosnia and herzegovina', 'BA'],
+    ['bosnia-herzegovina', 'BA'], ['turks and caicos islands', 'TC'], ['macedonia', 'MK'], ['trinidad and tobago', 'TT'], ['reunion', 'RE'], ['bonaire', 'BQ'], ['myanmar', 'MM'], ['hong kong', 'HK'], ['canary islands', 'ES'], ['macau', 'MO'], ['macao', 'MO']]);
+  try {
+    const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+    for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+      const cc = String.fromCharCode(a, b);
+      if (OLD_CC.has(cc)) continue; // 없어진 나라 코드(동독 DD·옛 프랑스 FX …)가 현재 나라 이름을 가로채지 않게
+      try { const n = dn.of(cc)?.toLowerCase(); if (n && n !== cc.toLowerCase() && !m.has(n)) m.set(n, cc); } catch { /* 없는 코드 */ } // 먼저 나온 코드 우선(FR 이 옛 코드 FX 에 덮이지 않게)
+    }
+  } catch { /* Intl 없음 */ }
+  return m;
+})();
+export function ccOf(country) {
+  const c = String(country || '').trim();
+  if (/^[A-Za-z]{2}$/.test(c)) return c.toUpperCase();
+  return CC_BY_NAME.get(c.toLowerCase()) || c || '??';
+}
+const SCENIC_SRC = new Set(['skyline', 'earthcam', 'earthcamdir']);
+const isScenic = (c) => SCENIC_SRC.has(c.src) || (c.src === 'livecams' && !['traffic', 'railway'].includes(c.kind));
+const hasVideo = (c) => !!(c.hlsUrl || c.embedUrl || /youtu/.test(c.pageUrl || '') || c.src === 'skyline' || c.src === 'earthcam');
+let catFor = null, catAll = [];
+function catalogBase() {
+  if (catFor === db.cams) return catAll;
+  const dup = new Set(db.cams.map((c) => c.dupOf).filter(Boolean));
+  catAll = db.cams.filter((c) => !dup.has(c.id)).map((c) => ({ ...c, cc: ccOf(c.country) }));
+  catFor = db.cams;
+  return catAll;
+}
+const CAT_DIRECT = 400; // 이보다 적은 나라는 카메라를 바로, 많은 나라는 도시 목록부터
+function catalog(q) {
+  const scope = q.get('scope') === 'scenic' ? 'scenic' : 'all';
+  const cc = (q.get('cc') || '').toUpperCase();
+  const city = q.get('city');
+  const text = (q.get('q') || '').trim().toLowerCase();
+  let list = catalogBase();
+  if (scope === 'scenic') list = list.filter(isScenic);
+  const pack = (arr) => arr.sort((a, b) => Number(hasVideo(b)) - Number(hasVideo(a)) || String(a.city).localeCompare(String(b.city)) || String(a.name).localeCompare(String(b.name)))
+    .map(({ cc: _c, checkedAt: _k, precision: _p, dupOf: _d, ...c }) => c);
+  if (text) {
+    const hit = list.filter((c) => (!cc || c.cc === cc) && `${c.name} ${c.city} ${c.country}`.toLowerCase().includes(text));
+    return { scope, q: text, total: hit.length, items: pack(hit.slice(0, 300)) };
+  }
+  if (!cc) {
+    const m = new Map();
+    for (const c of list) { const e = m.get(c.cc) || { cc: c.cc, n: 0, video: 0 }; e.n++; if (hasVideo(c)) e.video++; m.set(c.cc, e); }
+    return { scope, total: list.length, countries: [...m.values()].sort((a, b) => b.n - a.n) };
+  }
+  const inCc = list.filter((c) => c.cc === cc);
+  if (city) { const hit = inCc.filter((c) => c.city === city); return { scope, cc, city, total: hit.length, items: pack(hit.slice(0, 1500)) }; }
+  if (inCc.length <= CAT_DIRECT) return { scope, cc, total: inCc.length, items: pack(inCc) };
+  const m = new Map();
+  for (const c of inCc) { const k = c.city || '(도시 정보 없음)'; const e = m.get(k) || { city: k, n: 0, video: 0, lat: c.lat, lng: c.lng }; e.n++; if (hasVideo(c)) e.video++; m.set(k, e); }
+  return { scope, cc, total: inCc.length, cities: [...m.values()].sort((a, b) => b.video - a.video || b.n - a.n) };
+}
+
 export async function extCamsRoute(req, res, url, p, json) {
   if (p === '/api/cctv/extra') {
     await syncLive();
@@ -284,6 +346,11 @@ export async function extCamsRoute(req, res, url, p, json) {
     const step = hit.length / Math.max(room, 1);
     const items = [...live, ...(hit.length <= room ? hit : Array.from({ length: room }, (_, i) => hit[Math.floor(i * step)]))];
     json(res, 200, { updatedAt: db.updatedAt, total: db.cams.length, items }, { 'Cache-Control': 'max-age=300' });
+    return true;
+  }
+  if (p === '/api/cctv/catalog') {
+    await syncLive();
+    json(res, 200, catalog(url.searchParams), { 'Cache-Control': 'max-age=120' });
     return true;
   }
   if (p === '/api/cctv/img') {

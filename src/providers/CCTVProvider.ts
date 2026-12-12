@@ -721,6 +721,24 @@ const EARTHCAM_SRC = new Set(['earthcam', 'earthcamdir']);
 let extraCams: CCTVData[] = [];
 const extraIds = new Set<string>();
 const extraDone = new Set<string>();
+/** 서버 외부 카메라 DB 한 줄 → 지도·재생기가 쓰는 카메라 정보 (/api/cctv/extra·/api/cctv/catalog 공통) */
+export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; provider?: string; src: string; kind?: string };
+export function toExtraCCTV(c: ExtraCamRow): CCTVData {
+  const img = c.imageUrl?.startsWith('@sg:') ? `${import.meta.env.BASE_URL}api/cctv/img?sg=${c.imageUrl.slice(4)}` : c.imageUrl;
+  return {
+    id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
+    imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
+    ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
+    ...(c.src === 'livecams' ? { liveKind: c.kind || 'other' } : {}),
+    // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
+    // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
+    ...(c.src === 'livecams'
+      ? { type: c.kind === 'traffic' ? 'traffic' as const : 'city' as const, source: 'youtube' as const }
+      : { type: WEBCAM_SRC.has(c.src) ? 'city' as const : 'traffic' as const, source: c.src === 'skyline' ? 'skyline' as const : EARTHCAM_SRC.has(c.src) ? 'earthcam' as const : 'gov' as const }),
+  };
+}
+/** 서버 DB 에서 온 카메라인지(지도 범위로 받은 것) — 전체 목록에서 브라우저 쪽 카메라와 겹치지 않게 */
+export const isExtraCamId = (id: string) => extraIds.has(id);
 /** 보이는 범위(서·남·동·북, 도)의 외부 CCTV 를 받아 합친다. 1도 격자 단위로 한 번만 받는다 */
 export async function loadExtraCams(w: number, s: number, e: number, n: number): Promise<void> {
   const key = [w, s, e, n].map((v) => Math.floor(v)).join(',');
@@ -729,23 +747,12 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/extra?bbox=${w},${s},${e},${n}&limit=1500`);
     if (!res.ok) { extraDone.delete(key); return; }
-    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; provider?: string; src: string; kind?: string }[] };
+    const body = await res.json() as { items?: ExtraCamRow[] };
     let added = 0;
     for (const c of body.items || []) {
       if (extraIds.has(c.id)) continue;
       extraIds.add(c.id);
-      const img = c.imageUrl?.startsWith('@sg:') ? `${import.meta.env.BASE_URL}api/cctv/img?sg=${c.imageUrl.slice(4)}` : c.imageUrl;
-      extraCams.push({
-        id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
-        imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
-        ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
-        ...(c.src === 'livecams' ? { liveKind: c.kind || 'other' } : {}),
-        // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
-        // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
-        ...(c.src === 'livecams'
-          ? { type: c.kind === 'traffic' ? 'traffic' as const : 'city' as const, source: 'youtube' as const }
-          : { type: WEBCAM_SRC.has(c.src) ? 'city' as const : 'traffic' as const, source: c.src === 'skyline' ? 'skyline' as const : EARTHCAM_SRC.has(c.src) ? 'earthcam' as const : 'gov' as const }),
-      });
+      extraCams.push(toExtraCCTV(c));
       added++;
     }
     if (added) { extraCams = [...extraCams]; notifyListeners(); }

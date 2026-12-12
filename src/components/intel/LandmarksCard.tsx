@@ -4,10 +4,11 @@ import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
 import { EXTRA_LANDMARKS } from '@/data/officialLandmarkCams';
-import { MULTI_MAX, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, scenicCities, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { MULTI_MAX, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
+import CctvCatalog, { useCatalogTotal } from './CctvCatalog';
 
 /**
  * '주요 명소' (2026-12-12) — 왼쪽 패널 한 줄 → 누르면 나라별 명소 목록 카드.
@@ -15,10 +16,6 @@ import { MenuCardItem } from './SideCard';
  */
 type Lm = { cc: string; country: string; name: string; lat: number; lng: number; n: number; cams?: CCTVData[] };
 const camsOf = (l: Lm) => l.cams ?? camsForLandmark(l.name);
-const regionKo = (() => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }); } catch { return null; } })();
-// 2026-12-13: 코드가 아닌 값('South Korea')이 들어오면 Intl 이 예외를 던져 앱 전체가 꺼졌다 → 2글자 코드만, 실패해도 그대로
-const countryKo = (cc: string) => { if (!/^[A-Z]{2}$/.test(cc)) return cc; try { return regionKo?.of(cc) ?? cc; } catch { return cc; } };
-const CITY_SHOW = 300;
 
 export function LandmarksLauncher() {
   // 카메라 목록(재생 불가로 빠지는 것 포함)이 바뀌면 다시 센다
@@ -29,40 +26,37 @@ export function LandmarksLauncher() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all],
   );
-  const cities: Lm[] = useMemo(() => {
-    const koOf = new Map(WORLD_LANDMARKS.map((l) => [l.cc, l.country]));
-    return scenicCities().map((c) => ({
-      cc: c.cc, country: koOf.get(c.cc) ?? countryKo(c.cc), name: c.city, lat: c.lat, lng: c.lng, n: c.cams.length, cams: c.cams,
-    }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all]);
-  const [tab, setTab] = useState<'landmark' | 'city'>(() => (localStorage.getItem('gv.landmarkTab') === 'city' ? 'city' : 'landmark'));
-  const pick = (t: 'landmark' | 'city') => { setTab(t); localStorage.setItem('gv.landmarkTab', t); };
+  // 2026-12-13: '주요 명소' → 'CCTV' 메뉴. 위 탭 [랜드마크 | 국가별 관광명소 | 전체 리스트], 아래 목록
+  type Tab = 'landmark' | 'scenic' | 'all';
+  const [tab, setTab] = useState<Tab>(() => { const v = localStorage.getItem('gv.cctvTab'); return v === 'scenic' || v === 'all' ? v : 'landmark'; });
+  const pick = (t: Tab) => { setTab(t); localStorage.setItem('gv.cctvTab', t); };
+  const total = useCatalogTotal();
   const countries = new Set(list.map((l) => l.cc)).size;
+  const TABS: [Tab, string][] = [['landmark', '랜드마크'], ['scenic', '국가별 관광명소'], ['all', '전체 리스트']];
   return (
     <MenuCardItem
       id="landmarks"
-      title="주요 명소"
-      badge={<span className="text-amber-200">{list.length}곳</span>}
-      line={<>{countries}개 나라 · 도시 전경 {cities.length.toLocaleString()}곳 · 누르면 바로 재생</>}
+      title="CCTV"
+      badge={<span className="text-amber-200">{total === null ? `명소 ${list.length}곳` : `${total.toLocaleString()}대`}</span>}
+      line={<>랜드마크 {list.length}곳({countries}개 나라) · 관광명소 · 전체 목록 · 누르면 바로 재생</>}
     >
-      <div role="tablist" aria-label="명소 또는 도시 전경" className="grid grid-cols-2 gap-1 p-0.5 mb-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-        {([['landmark', `명소 ${list.length}`], ['city', `도시 전경 ${cities.length.toLocaleString()}`]] as const).map(([id, label]) => (
+      <div role="tablist" aria-label="CCTV 목록 종류" className="grid grid-cols-3 gap-1 p-0.5 mb-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+        {TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={tab === id}
             onClick={() => pick(id)}
-            className={`py-1 rounded-md text-[12px] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${tab === id ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-100'}`}
+            className={`py-1.5 rounded-md text-[12px] whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${tab === id ? 'bg-zinc-100 text-zinc-900 font-medium' : 'text-zinc-400 hover:text-zinc-100'}`}
           >
             {label}
           </button>
         ))}
       </div>
-      {tab === 'landmark'
-        ? <LandmarkList key="lm" list={list} placeholder="명소·나라 이름으로 찾기 (예: 에펠, 일본)" />
-        : <LandmarkList key="city" list={cities} limit={CITY_SHOW} placeholder="도시(영문)·나라 이름으로 찾기 (예: Tokyo, 스위스)" />}
+      {tab === 'landmark' && <LandmarkList key="lm" list={list} placeholder="명소·나라 이름으로 찾기 (예: 에펠, 일본)" />}
+      {tab === 'scenic' && <CctvCatalog key="scenic" scope="scenic" />}
+      {tab === 'all' && <CctvCatalog key="all" scope="all" />}
     </MenuCardItem>
   );
 }
