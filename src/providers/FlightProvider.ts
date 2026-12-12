@@ -83,15 +83,21 @@ async function fetchNear(center: { lat: number; lng: number }): Promise<{ items:
  *   서버가 붐비는 하늘 26곳을 훑은 flightsalt + (center 가 있으면) 지금 보는 화면 중심 반경 250해리 즉석 질의.
  * 실패 시 빈 목록 — 가짜 데이터로 채우지 않는다.
  */
-export async function fetchFlights(center?: { lat: number; lng: number } | null): Promise<FlightData[]> {
-  const res = await fetchFeed<FlightItem>('flights', { ttlMs: 60_000 });
-  const fresh = res.items.length > 0 && Date.now() - (res.updatedAt || 0) < OPENSKY_STALE_MS;
+export async function fetchFlights(
+  center?: { lat: number; lng: number } | null,
+  /** 지도가 보는 범위만(bbox) · 최대 개수(limit) — 없으면 전 세계 전체(재생·분석용) */
+  view?: { bbox?: string; limit?: number } | null,
+): Promise<FlightData[]> {
+  const params = view ? { bbox: view.bbox, limit: view.limit ? String(view.limit) : undefined } : undefined;
+  const res = await fetchFeed<FlightItem>('flights', { params, ttlMs: 60_000 });
+  // 범위로 받으면 바다 위처럼 0대가 정상일 수 있어, 원천이 살아 있는지는 갱신 시각으로 본다
+  const fresh = (view ? res.ok && (res.updatedAt || 0) > 0 : res.items.length > 0) && Date.now() - (res.updatedAt || 0) < OPENSKY_STALE_MS;
   if (fresh) {
     lastSource = { kind: 'opensky', label: 'OpenSky', updatedAt: res.updatedAt || null };
     return res.items.map((f) => toFlight(f, 'OpenSky')).filter((f): f is FlightData => !!f);
   }
   const [alt, near] = await Promise.all([
-    fetchFeed<FlightItem>('flightsalt', { ttlMs: 60_000 }),
+    fetchFeed<FlightItem>('flightsalt', { params, ttlMs: 60_000 }),
     center ? fetchNear(center) : Promise.resolve(null),
   ]);
   const byId = new Map<string, FlightData>();

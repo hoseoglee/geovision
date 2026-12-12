@@ -45,8 +45,19 @@ function json(res, status, body, extra = {}) {
 // ── /api/feeds/* — 수집기 최신 스냅샷. 전체 응답(bbox 없음)은 피드 버전별로 직렬화 결과를 캐시 ──
 const FEED_NAMES = ['flights', 'mil', 'emergency', 'ships', 'tle', 'quakes', 'gdacs', 'outages', 'gpsjam', 'news', ...EXTRA_FEEDS, ...KR_FEEDS, ...MORE_FEEDS];
 const feedCache = new Map(); // name → {version, raw}
+// limit: 지도가 지금 보는 만큼만 받게(2026-12-12) — 넘치면 고르게 솎는다(한 지역에 몰리지 않게 등간격). total 에 원래 개수
+function thin(r, limit) {
+  r.total = r.items.length;
+  if (limit > 0 && r.items.length > limit) {
+    const step = r.items.length / limit, out = [];
+    for (let i = 0; i < limit; i++) out.push(r.items[Math.floor(i * step)]);
+    r.items = out;
+  }
+  return r;
+}
 function feedRoute(req, res, url, name) {
   const bbox = url.searchParams.get('bbox');
+  const limit = Math.max(0, Math.min(50_000, Number(url.searchParams.get('limit')) || 0));
   let raw;
   if (bbox) {
     const b = bbox.split(',').map(Number);
@@ -54,11 +65,11 @@ function feedRoute(req, res, url, name) {
     const [a, c, d, e] = b; const wrap = c > e; // 날짜변경선 걸친 bbox 허용
     const r = feedResponse(name);
     r.items = r.items.filter((x) => x.lat >= a && x.lat <= d && (wrap ? (x.lng >= c || x.lng <= e) : (x.lng >= c && x.lng <= e)));
-    raw = JSON.stringify(r);
+    raw = JSON.stringify(thin(r, limit));
   } else {
-    const f = feeds[name]; const c = feedCache.get(name);
+    const f = feeds[name]; const key = `${name}|${limit}`; const c = feedCache.get(key);
     if (c && c.version === f.version) raw = c.raw;
-    else { raw = JSON.stringify(feedResponse(name)); feedCache.set(name, { version: f.version, raw }); }
+    else { raw = JSON.stringify(thin(feedResponse(name), limit)); feedCache.set(key, { version: f.version, raw }); }
   }
   return json(res, 200, raw, { 'Cache-Control': 'no-cache' });
 }

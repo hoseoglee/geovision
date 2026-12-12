@@ -113,6 +113,23 @@ interface TooltipState {
 }
 
 /** 지역만 보기 반경 밖인지 (대권 거리) */
+/**
+ * 지금 화면이 보는 범위(2026-12-12 — "보이는 곳만 받아서 빠르게").
+ * 가까이(고도 3,000km 아래)면 화면 사각형, 멀리서 지구를 통째로 보면 범위 없이 고르게 솎은 일부만.
+ */
+const VIEW_LIMIT_NEAR = 5000, VIEW_LIMIT_FAR = 2500;
+function currentView(v: Cesium.Viewer | null): { bbox?: string; limit: number } {
+  if (!v || v.isDestroyed()) return { limit: VIEW_LIMIT_FAR };
+  if (v.camera.positionCartographic.height > 3_000_000) return { limit: VIEW_LIMIT_FAR };
+  const rect = v.camera.computeViewRectangle(v.scene.globe.ellipsoid);
+  if (!rect) return { limit: VIEW_LIMIT_FAR };
+  const d = Cesium.Math.toDegrees;
+  // 화면 가장자리에서 막 들어오는 것도 보이게 10% 여유 (서버는 날짜변경선 걸친 범위도 처리)
+  const padLat = (d(rect.north) - d(rect.south)) * 0.1;
+  const s = Math.max(-90, d(rect.south) - padLat), n = Math.min(90, d(rect.north) + padLat);
+  return { bbox: [s, d(rect.west), n, d(rect.east)].map((x) => x.toFixed(3)).join(','), limit: VIEW_LIMIT_NEAR };
+}
+
 function outsideRegion(f: { lat: number; lng: number; radiusKm: number } | null, lat: number, lng: number): boolean {
   if (!f) return false;
   const R = 6371, toR = Math.PI / 180;
@@ -1454,7 +1471,7 @@ export default function Globe() {
 
     async function updateFlights() {
       // OpenSky 가 비면 지금 보는 화면 중심 주변을 대체 수집처에서 받는다
-      const flights = await fetchFlights(viewerRef.current ? flightViewCenter(viewerRef.current) : null);
+      const flights = await fetchFlights(viewerRef.current ? flightViewCenter(viewerRef.current) : null, currentView(viewerRef.current));
       if (cancelled || !viewerRef.current) return;
 
       // 기존 항공기 billboard 매핑 정리
@@ -1517,8 +1534,19 @@ export default function Globe() {
     // 초기 로드 + 60초마다 (서버 원천 OpenSky 가 20분 주기라 더 자주 볼 필요 없음)
     updateFlights();
     const interval = setInterval(updateFlights, 60_000);
+    // 지도를 옮기면 새 화면 범위로 다시 받는다 (1초 디바운스)
+    let moveTimer: ReturnType<typeof setTimeout> | null = null;
+    const onMoveEnd = () => {
+      if (moveTimer) clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => { if (!cancelled) updateFlights(); }, 1000);
+    };
+    viewer.camera.moveEnd.addEventListener(onMoveEnd);
 
-    return () => { cancelled = true; clearInterval(interval); };
+    return () => {
+      cancelled = true; clearInterval(interval);
+      if (moveTimer) clearTimeout(moveTimer);
+      if (!viewer.isDestroyed()) viewer.camera.moveEnd.removeEventListener(onMoveEnd);
+    };
   }, [activeLayers, setDataCounts, timelineMode, regionFocus]);
 
   // 지역 CCTV 더 받기 (2026-12-12) — CCTV 를 켜고 지도를 어느 지역 가까이(고도 1,500km 아래) 가져가면
@@ -1577,21 +1605,6 @@ export default function Globe() {
 
     let cancelled = false;
 
-    /** 현재 화면 영역. 멀리서 지구 전체를 볼 때(또는 지평선이 보일 때)는 null → 전체 중 최근 수신 SHIP_RENDER_CAP 척 */
-    function currentBBox(): ShipBBox | null {
-      const v = viewerRef.current;
-      if (!v) return null;
-      if (v.camera.positionCartographic.height > 3_000_000) return null;
-      const rect = v.camera.computeViewRectangle(v.scene.globe.ellipsoid);
-      if (!rect) return null;
-      const west = Cesium.Math.toDegrees(rect.west), east = Cesium.Math.toDegrees(rect.east);
-      if (east < west) return null; // 날짜변경선 걸침 — 전체로
-      return {
-        minLat: Cesium.Math.toDegrees(rect.south), minLng: west,
-        maxLat: Cesium.Math.toDegrees(rect.north), maxLng: east,
-      };
-    }
-
     function renderShips(ships: import('@/providers/ShipProvider').ShipData[]) {
       if (cancelled || !viewerRef.current) return;
       removeShips();
@@ -1648,7 +1661,9 @@ export default function Globe() {
     }
 
     const update = async () => {
-      const ships = await fetchShips(currentBBox());
+      const view = currentView(viewerRef.current);
+      const [a, b, c, d] = view.bbox ? view.bbox.split(',').map(Number) : [];
+      const ships = await fetchShips(view.bbox ? { minLat: a, minLng: b, maxLat: c, maxLng: d } : null, view.limit);
       renderShips(ships);
     };
 
