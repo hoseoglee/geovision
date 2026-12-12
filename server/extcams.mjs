@@ -143,11 +143,40 @@ export const COLLECTORS = {
     const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
     return (d.cams || []).map((c) => ({ ...c, provider: `${c.embedUrl ? 'YouTube' : host(c.pageUrl) || 'EarthCam'} · EarthCam 색인` }));
   },
+  // 전 세계 YouTube 라이브 카메라 — scripts/livecams.py 가 '지금 방송 중 + 외부 재생 허용'을 확인하고 지도 검색으로 위치를 찾아
+  // /state/live_cams.json 으로 만든다(6시간마다 재점검). 끝난 방송은 그 파일에서 빠지므로 여기서는 읽기만 한다.
+  async livecams() { return liveFromFile(); },
   async skyline() {
     const d = JSON.parse(await fs.promises.readFile(path.join(STATE_DIR, 'skyline_cams.json'), 'utf8'));
     return (d.cams || []).map(({ geo, ...c }) => c);
   },
 };
+
+const LIVE_FILE = path.join(STATE_DIR, 'live_cams.json');
+const LIVE_KIND = { city_music: '도시 전경(음악)', traffic: '교통', city: '도시', street: '거리', beach: '해변', harbor: '항구', ski: '스키장',
+  mountain: '산', wildlife: '야생동물', nest: '둥지', airport: '공항', railway: '철도', river: '강', lake: '호수', landmark: '명소',
+  volcano: '화산', weather: '날씨', construction: '공사장' };
+async function liveFromFile() {
+  const d = JSON.parse(await fs.promises.readFile(LIVE_FILE, 'utf8'));
+  return (d.cams || []).map((c) => ({
+    id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl, pageUrl: c.pageUrl,
+    provider: ['YouTube 라이브', LIVE_KIND[c.kind], c.channel].filter(Boolean).join(' · '), src: 'livecams',
+    kind: c.kind, precision: c.precision, checkedAt: c.checkedAt, live: true,
+  }));
+}
+// 라이브 목록은 재점검(6시간)마다 바뀐다 → 12시간 전체 갱신을 기다리지 않고 파일이 바뀌면 그 출처만 바로 갈아 끼운다
+let liveMtime = 0, liveCheckAt = 0;
+async function syncLive() {
+  if (Date.now() - liveCheckAt < 60_000 || running) return;
+  liveCheckAt = Date.now();
+  try {
+    const m = (await fs.promises.stat(LIVE_FILE)).mtimeMs;
+    if (m === liveMtime) return;
+    const list = (await liveFromFile()).filter((c) => ok(c.lat, c.lng));
+    liveMtime = m;
+    db = { ...db, cams: [...db.cams.filter((c) => c.src !== 'livecams'), ...list], sources: { ...db.sources, livecams: { count: list.length, at: Date.now() } } };
+  } catch { /* 파일 없음 — 수집 전 */ }
+}
 
 // CARS 511 플랫폼(뉴욕·미네소타) — 지도용 GeoJSON. 정지화면이 있거나, 영상 카메라라도 최근(하루 안) 미리보기 사진이 있는 것만.
 async function cars(api, src, site, state) {
@@ -239,14 +268,19 @@ async function sgImage(id) {
 
 export async function extCamsRoute(req, res, url, p, json) {
   if (p === '/api/cctv/extra') {
+    await syncLive();
     const [w, s, e, n] = (url.searchParams.get('bbox') || '').split(',').map(Number);
     const limit = Math.min(Number(url.searchParams.get('limit') || 2000), 3000);
     if (![w, s, e, n].every(Number.isFinite)) return json(res, 200, { updatedAt: db.updatedAt, sources: db.sources, total: db.cams.length }), true;
     const inLng = w <= e ? (x) => x >= w && x <= e : (x) => x >= w || x <= e; // 날짜변경선 넘는 범위
-    const hit = db.cams.filter((c) => c.lat >= s && c.lat <= n && inLng(c.lng));
+    const all = db.cams.filter((c) => c.lat >= s && c.lat <= n && inLng(c.lng));
+    // 실시간 영상(라이브)은 먼저 다 담고, 남은 자리를 정지화면 카메라로 채운다 — 교통 카메라 수천 대 칸에서 라이브가 밀려나지 않게
+    const live = all.filter((c) => c.src === 'livecams').slice(0, limit);
+    const hit = all.filter((c) => c.src !== 'livecams');
+    const room = limit - live.length;
     // 한도를 넘으면 앞쪽 출처만 나오지 않게 칸 전체에서 고르게 뽑는다(애틀랜타처럼 한 칸에 수천 대)
-    const step = hit.length / limit;
-    const items = hit.length <= limit ? hit : Array.from({ length: limit }, (_, i) => hit[Math.floor(i * step)]);
+    const step = hit.length / Math.max(room, 1);
+    const items = [...live, ...(hit.length <= room ? hit : Array.from({ length: room }, (_, i) => hit[Math.floor(i * step)]))];
     json(res, 200, { updatedAt: db.updatedAt, total: db.cams.length, items }, { 'Cache-Control': 'max-age=300' });
     return true;
   }

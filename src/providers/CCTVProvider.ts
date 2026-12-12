@@ -713,7 +713,7 @@ function rebuildSnapshot() {
 // 수천 대라 처음부터 다 받지 않고, 지도가 그 지역에 가까이 갔을 때 보이는 범위만 받는다.
 const EXTRA_PROVIDER: Record<string, string> = { tfl: 'London TfL', sg: 'Singapore LTA', hk: 'Hong Kong TD', fi: 'Finland Digitraffic', caltrans: 'Caltrans', earthcam: 'EarthCam', earthcamdir: 'EarthCam 색인', skyline: 'SkylineWebcams',
   no: 'Norway Vegvesen', ny511: '511NY', mn511: '511MN', drivebc: 'DriveBC', on511: '511 Ontario', ab511: '511 Alberta',
-  ga511: '511GA', az511: 'AZ511', ct511: 'CTroads', id511: '511 Idaho', pa511: '511PA' };
+  ga511: '511GA', az511: 'AZ511', ct511: 'CTroads', id511: '511 Idaho', pa511: '511PA', livecams: 'YouTube 라이브' };
 const WEBCAM_SRC = new Set(['earthcam', 'earthcamdir', 'skyline']);
 const EARTHCAM_SRC = new Set(['earthcam', 'earthcamdir']);
 let extraCams: CCTVData[] = [];
@@ -727,7 +727,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/extra?bbox=${w},${s},${e},${n}&limit=1500`);
     if (!res.ok) { extraDone.delete(key); return; }
-    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; provider?: string; src: string }[] };
+    const body = await res.json() as { items?: { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; provider?: string; src: string; kind?: string }[] };
     let added = 0;
     for (const c of body.items || []) {
       if (extraIds.has(c.id)) continue;
@@ -736,8 +736,11 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
       extraCams.push({
         id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
         imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
-        // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라
-        type: WEBCAM_SRC.has(c.src) ? 'city' : 'traffic', source: c.src === 'skyline' ? 'skyline' : EARTHCAM_SRC.has(c.src) ? 'earthcam' : 'gov',
+        // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
+        // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
+        ...(c.src === 'livecams'
+          ? { type: c.kind === 'traffic' ? 'traffic' as const : 'city' as const, source: 'youtube' as const }
+          : { type: WEBCAM_SRC.has(c.src) ? 'city' as const : 'traffic' as const, source: c.src === 'skyline' ? 'skyline' as const : EARTHCAM_SRC.has(c.src) ? 'earthcam' as const : 'gov' as const }),
       });
       added++;
     }
