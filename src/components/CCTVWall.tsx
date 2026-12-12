@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPE } from 'react';
 import { Plus, X } from 'lucide-react';
 import { openSideCard, subscribeSideCard } from './intel/SideCard';
 import { MULTI_MAX, clearMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV } from '@/providers/CCTVProvider';
@@ -12,6 +12,10 @@ export default function CCTVWall() {
   const [vh, setVh] = useState(() => window.innerHeight);
   // 왼쪽 패널·열린 카드의 오른쪽 끝 — 그 오른쪽 빈 화면을 다 쓴다
   const [leftEdge, setLeftEdge] = useState(0);
+  // 머리줄을 끌어 옮긴 자리(PC). 창을 닫으면 원래 자리로
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  useEffect(() => { if (!cams.length) setPos(null); }, [cams.length]);
   useEffect(() => {
     const measure = () => {
       setVw(window.innerWidth); setVh(window.innerHeight);
@@ -31,7 +35,22 @@ export default function CCTVWall() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [cams.length]);
-  if (cams.length < 2) return null;
+  if (!cams.length) return null;
+  const onDown = (e: RPE<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: RPE<HTMLElement>) => {
+    if (!drag.current) return;
+    const el = e.currentTarget.parentElement as HTMLElement;
+    // 머리줄이 화면 밖으로 나가 다시 못 잡는 일이 없게 가둔다
+    const x = Math.min(Math.max(e.clientX - drag.current.dx, 8 - el.offsetWidth + 120), window.innerWidth - 120);
+    const y = Math.min(Math.max(e.clientY - drag.current.dy, 8), window.innerHeight - 48);
+    setPos({ x, y });
+  };
+  const onUp = () => { drag.current = null; };
   const pc = vw >= 768;
   // 빈 칸이 생기면 '+ 더하기' 칸으로 채운다(명소 카드가 닫혀 있어도 다시 고를 수 있게)
   const slots = cams.length < MULTI_MAX && cams.length > 1 && cams.length % 2 === 1 ? cams.length + 1 : cams.length;
@@ -48,19 +67,27 @@ export default function CCTVWall() {
     const w = Math.floor(Math.min(byW, pc ? byH : byW));
     if (w > tileW) { tileW = w; cols = c; }
   }
-  tileW = Math.max(tileW, 160);
+  // 1대일 땐 너무 커지지 않게(보통 창보다 크게, 화면을 다 덮지는 않게)
+  tileW = Math.max(Math.min(tileW, cams.length === 1 ? 1120 : tileW), 160);
   const tileH = Math.round((tileW * 9) / 16);
   const W = cols * tileW + GAP * (cols + 1);
   return (
     <section
-      aria-label={`동시 보기 ${cams.length}대`}
+      aria-label={`명소 카메라 보기 ${cams.length}대`}
       // PC: 오른쪽 아래 보기 전환 막대(3D·위성·도로) 위로 / 폰: 하단 메뉴 막대 위로, 높이는 화면 40%까지
       className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[40vh] overflow-y-auto'}`}
-      style={pc ? { width: W, left: Math.max(leftEdge, 0) + 12 } : { width: W }}
+      style={pc ? (pos ? { width: W, left: pos.x, top: pos.y } : { width: W, left: Math.max(leftEdge, 0) + 12 }) : { width: W }}
     >
-      <header className="flex items-center gap-2 px-3 py-2 border-b border-white/10">
-        <h2 className="text-[13px] font-medium text-zinc-100">동시 보기 <span className="text-zinc-400">{cams.length}대</span></h2>
-        <span className="text-[11px] text-zinc-500 truncate">목록에서 체크를 풀면 빠지고, 1대가 되면 보통 창으로 돌아갑니다</span>
+      <header
+        onPointerDown={pc ? onDown : undefined}
+        onPointerMove={pc ? onMove : undefined}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        title={pc ? '끌어서 옮길 수 있습니다' : undefined}
+        className={`flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move' : ''}`}
+      >
+        <h2 className="text-[13px] font-medium text-zinc-100">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span></h2>
+        <span className="text-[11px] text-zinc-500 truncate">명소 목록에서 누르면 더해지고, 다시 누르면 빠집니다</span>
         <button type="button" onClick={clearMultiCCTVs} aria-label="동시 보기 모두 닫기"
           className="ml-auto p-2 -m-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
           <X size={16} aria-hidden="true" />
