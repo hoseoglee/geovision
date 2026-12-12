@@ -223,9 +223,9 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
       )}
       {domestic.length > 0 && (
         <div className="mt-3" role="group" aria-labelledby="kr-events-title">
-          <p id="kr-events-title" className="text-[11.5px] font-medium text-zinc-300 mb-1">
-            우리나라 <span className="font-normal text-zinc-500">· 최근 24시간 재난문자·특보·지진</span>
-          </p>
+          <h3 id="kr-events-title" className="text-[13px] font-semibold text-zinc-50 mb-1">
+            우리나라 <span className="text-[11.5px] font-normal text-zinc-400">· 최근 24시간 재난문자·특보·지진</span>
+          </h3>
           <ul className="space-y-1">
             {domestic.map((ev) => {
               const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
@@ -238,9 +238,11 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
                   onClick={go}
                   onKeyDown={onActivate(go)}
                   aria-label={`${ev.title}, ${timeAgo(ev.time)}. 누르면 그곳으로 이동합니다`}
-                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                  className={`relative flex items-center gap-2 pl-3.5 pr-2.5 py-1.5 rounded-lg overflow-hidden border cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                     ${ev.id === selectedId ? 'bg-white/[0.12] border-white/30' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
                 >
+                  {/* 위 목록과 같은 심각도 색 막대 */}
+                  <span className={`absolute left-0 top-0 bottom-0 w-1 ${sev.bar}`} aria-hidden="true" />
                   <KindIcon kind={ev.kind} className={`shrink-0 ${sev.text}`} />
                   <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{ev.title}</span>
                   <span className="text-[11px] text-zinc-500 shrink-0">{timeAgo(ev.time)}</span>
