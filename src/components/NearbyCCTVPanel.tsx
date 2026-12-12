@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { LocateFixed, RefreshCw, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import {
+  cctvKindOf,
   distanceKm,
   getAllCCTVs,
   getSelectedCCTV,
@@ -34,7 +35,7 @@ function bearing8(aLat: number, aLng: number, bLat: number, bLng: number) {
   return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(deg / 45) % 8];
 }
 
-const SOURCE_LABEL: Record<CCTVData['source'], string> = { its: '국가교통정보', windy: 'Windy', youtube: '유튜브', static: '유튜브' };
+const SOURCE_LABEL: Record<CCTVData['source'], string> = { its: '국가교통정보', windy: 'Windy', youtube: '유튜브', static: '유튜브', gov: '공공 교통', earthcam: 'EarthCam', skyline: 'SkylineWebcams' };
 
 function geoErrorMessage(err: GeolocationPositionError | null) {
   if (!window.isSecureContext) return '이 주소에서는 위치를 쓸 수 없습니다. https 주소로 열어 주세요.';
@@ -50,6 +51,7 @@ export default function NearbyCCTVPanel() {
   const setOpen = useAppStore((s) => s.setNearbyCctvOpen);
   const setCameraTarget = useAppStore((s) => s.setCameraTarget);
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs, getAllCCTVs);
+  const cctvKinds = useAppStore((s) => s.cctvKinds);
   const selected = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
   const [status, setStatus] = useState<Status>({ kind: 'locating' });
   const [autoOpened, setAutoOpened] = useState(false);
@@ -99,11 +101,13 @@ export default function NearbyCCTVPanel() {
   const nearby = useMemo(() => {
     if (status.kind !== 'ready') return [] as { cam: CCTVData; km: number }[];
     return all
-      .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng) && (c.embedUrl || c.hlsUrl))
+      // 정지화면·영상조각 카메라(공공 교통·EarthCam)도 근처 목록에 — 예전엔 embed/hls 만 보여 빠졌다
+      .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng) && (c.embedUrl || c.hlsUrl || c.imageUrl || c.videoUrl))
+      .filter((c) => cctvKinds.length >= 4 || cctvKinds.includes(cctvKindOf(c)))
       .map((cam) => ({ cam, km: distanceKm(status.lat, status.lng, cam.lat, cam.lng) }))
       .sort((a, b) => a.km - b.km)
       .slice(0, SHOW);
-  }, [all, status]);
+  }, [all, status, cctvKinds]);
 
   // 가장 가까운 카메라 영상은 바로 연다 — 버튼 한 번으로 "근처 CCTV 를 본다"까지
   useEffect(() => {
@@ -190,7 +194,7 @@ export default function NearbyCCTVPanel() {
                         <span className="block text-[11px] text-zinc-500 truncate">
                           {on && <span className="text-sky-300 font-medium">재생 중 · </span>}
                           {status.kind === 'ready' && `${bearing8(status.lat, status.lng, cam.lat, cam.lng)}쪽`}
-                          {cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''} · {SOURCE_LABEL[cam.source] ?? cam.source}
+                          {cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''} · {cam.provider ?? SOURCE_LABEL[cam.source] ?? cam.source}
                         </span>
                       </span>
                       <span className={`text-[12px] tabular-nums whitespace-nowrap ${on ? 'text-sky-200' : 'text-zinc-300'}`}>{fmtKm(km)}</span>

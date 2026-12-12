@@ -5,6 +5,11 @@
 // 출처 목록에 Insecam 같은 '보안 설정 안 된 개인 카메라 모음'은 넣지 않는다(사생활·무단 접근).
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
+
+// max 는 IPv6 경로가 없어 Node 가 v6 → v4 로 넘어가는데, 기본 대기 250ms 안에 먼 나라(노르웨이 등) 서버 연결이
+// 안 끝나면 v4 시도까지 끊어 ETIMEDOUT 이 난다(curl 은 됨). 넘어가는 대기를 늘린다 — 프로세스 전체에 적용되나 연결 성공에만 관여.
+net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
 
 const STATE_DIR = path.dirname(process.env.CCTV_STATE || '/state/cctv_status.json');
 const DB_FILE = path.join(STATE_DIR, 'extcams.json');
@@ -23,7 +28,7 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; 
 const ok = (lat, lng) => lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
 
 // 각 수집기는 { id, name, city, country, lat, lng, imageUrl?, videoUrl?, pageUrl?, src } 배열을 돌려준다
-const COLLECTORS = {
+export const COLLECTORS = {
   // 런던 교통국 JamCams — 약 900대, 사진 + 10초 영상 조각, 키 불필요
   async tfl() {
     const d = await getJson('https://api.tfl.gov.uk/Place/Type/JamCam');
@@ -84,7 +89,102 @@ const COLLECTORS = {
       imageUrl: x.image, pageUrl: x.url, src: 'earthcam',
     }));
   },
+  // 노르웨이 도로청(Statens vegvesen) — vegvesen.no/trafikk 지도가 쓰는 공개 API. 키 없음, X-System-ID 는 호출자 이름표라 우리 이름을 쓴다.
+  // (옛 webkamera.atlas 앱은 폐쇄, DATEX 는 가입 필요 401) 영상은 HLS(m3u8)라 mp4 재생기에 안 맞아 정지화면만.
+  async no() {
+    const d = await getJson('https://road-weather-and-view.atlas.vegvesen.no/weather-information/measurement-sites', {
+      headers: { 'X-System-ID': 'geovision', Accept: 'application/vnd.svv.v1+json; charset=utf-8' },
+    });
+    const out = [];
+    for (const s of d.measurementSites || []) {
+      const [lng, lat] = s.location?.geometry?.coordinates || [];
+      const cams = (s.cameras || []).filter((c) => c.status === 'OK' && c.stillImageUrl);
+      cams.forEach((c, i) => out.push({
+        id: `no-${c.id}`, name: c.orientationDescription ? `${s.name} → ${c.orientationDescription}` : s.name,
+        city: s.location?.county?.name || 'Norway', country: 'NO',
+        // 한 측정소의 방향별 카메라가 한 점에 겹치지 않게 살짝 벌린다(약 20m)
+        lat: num(lat) === null ? null : num(lat) + i * 0.0002, lng: num(lng),
+        imageUrl: c.stillImageUrl, pageUrl: `https://www.vegvesen.no/trafikk/vaerveikamera/${s.id}`, src: 'no',
+      }));
+    }
+    return out;
+  },
+  // 뉴욕주 교통국 511NY — 511ny.org 지도가 쓰는 공개 목록(키 없음).
+  // NYC DOT 카메라(nyctmc.org, 약 1,000대)는 이 서버에서 연결이 안 돼(시간 초과) 뺀다.
+  // NYSDOT 고속도로 카메라 대부분은 HLS 영상뿐이고 미리보기 사진이 며칠 묵어 있어 뺀다 → 살아 있는 정지화면만.
+  async ny511() { return cars('https://api-511x-nysdot.carsprogram.org/cameras', 'ny511', 'https://511ny.org', 'New York'); },
+  // 미네소타 교통국 511MN — 같은 플랫폼, 영상 카메라도 몇 분마다 새 미리보기 사진이 있어 대부분 들어간다
+  async mn511() { return cars('https://api-511x-mn.carsprogram.org/cameras', 'mn511', 'https://511mn.org', 'Minnesota'); },
+  // 캐나다 브리티시컬럼비아 DriveBC — 공개 JSON, 약 15분마다 새 사진
+  async drivebc() {
+    const d = await getJson('https://www.drivebc.ca/api/webcams/');
+    return d.filter((x) => x.is_on && x.should_appear !== false).map((x) => ({
+      id: `bc-${x.id}`, name: x.name_override || x.name, city: x.region_name ? `${x.region_name} BC` : 'British Columbia', country: 'CA',
+      lat: num(x.location?.coordinates?.[1]), lng: num(x.location?.coordinates?.[0]),
+      imageUrl: `https://www.drivebc.ca/images/${x.id}.jpg`, pageUrl: `https://www.drivebc.ca/cameras/${x.id}`, src: 'drivebc',
+    }));
+  },
+  // IBI 511 플랫폼(캐나다 온타리오·앨버타, 미국 여러 주) — 사이트 '카메라 목록' 화면이 쓰는 공개 목록(키 없음, 100개씩)
+  async on511() { return ibi511('511on.ca', 'on511', 'CA'); },
+  async ab511() { return ibi511('511.alberta.ca', 'ab511', 'CA'); },
+  async ga511() { return ibi511('511ga.org', 'ga511', 'US'); },
+  async az511() { return ibi511('az511.gov', 'az511', 'US'); },
+  async ct511() { return ibi511('ctroads.org', 'ct511', 'US'); },
+  async id511() { return ibi511('511.idaho.gov', 'id511', 'US'); },
+  async pa511() { return ibi511('511pa.com', 'pa511', 'US'); },
+  // SkylineWebcams 전체(켜진 카메라 약 2,600대) — 좌표는 사이트가 안 줘서 scripts/skyline-catalog.py 가
+  // 도시 이름을 지오코딩해 /state/skyline_cams.json 으로 만들어 둔다. 여기서는 그 파일만 읽는다(지오코딩 안 함).
+  // 영상은 사이트가 외부 재생을 막으므로(copyright_violation) 정지화면 + 원본 링크만. id 는 랜드마크 목록과 같은 sk-<번호>.
+  async skyline() {
+    const d = JSON.parse(await fs.promises.readFile(path.join(STATE_DIR, 'skyline_cams.json'), 'utf8'));
+    return (d.cams || []).map(({ geo, ...c }) => c);
+  },
 };
+
+// CARS 511 플랫폼(뉴욕·미네소타) — 지도용 GeoJSON. 정지화면이 있거나, 영상 카메라라도 최근(하루 안) 미리보기 사진이 있는 것만.
+async function cars(api, src, site, state) {
+  const d = await getJson(`${api}/map-features`);
+  const out = [];
+  for (const f of d.features || []) {
+    const p = f.properties || {};
+    if (p.public === false) continue;
+    const [lng, lat] = f.geometry?.coordinates || [];
+    (p.views || []).forEach((v, i) => {
+      if (v.broken) return;
+      let img = null;
+      if (v.type === 'STILL_IMAGE' && v.url && !v.url.includes('nyctmc.org')) img = v.url;
+      else if (v.videoPreviewUrl && v.imageTimestamp && Date.now() - v.imageTimestamp < 86_400_000) img = v.videoPreviewUrl;
+      if (!img) return;
+      const city = (p.location?.cityReference || '').replace(/^(in|near)\s+/i, '');
+      out.push({
+        id: `${src}-${p.id}-${i}`, name: v.name || p.name, city: city ? `${city}, ${state}` : state, country: 'US',
+        lat: num(lat) === null ? null : num(lat) + i * 0.0002, lng: num(lng), imageUrl: img, pageUrl: `${site}/camera/${p.id}`, src,
+      });
+    });
+  }
+  return out;
+}
+
+async function ibi511(host, src, country) {
+  const out = [];
+  for (let start = 0, total = Infinity; start < total && start < 20_000; start += 100) {
+    const q = { columns: [{ data: null, name: '' }, { name: 'sortOrder', s: true }], order: [{ column: 1, dir: 'asc' }], start, length: 100, search: { value: '' } };
+    const d = await getJson(`https://${host}/List/GetData/Cameras?query=${encodeURIComponent(JSON.stringify(q))}&lang=en`);
+    total = d.recordsTotal || 0;
+    if (!d.data?.length) break;
+    for (const x of d.data) {
+      const m = /POINT \(([-\d.]+) ([-\d.]+)\)/.exec(x.latLng?.geography?.wellKnownText || '');
+      if (!m) continue;
+      (x.images || []).filter((im) => !im.disabled && !im.blocked && im.imageUrl).forEach((im, i) => out.push({
+        id: `${src}-${im.id}`, name: [...new Set([x.location || x.roadway, im.description].filter(Boolean))].join(' — '),
+        city: [x.city || x.county, x.state].filter(Boolean).join(', '), country,
+        lat: num(m[2]) + i * 0.0002, lng: num(m[1]),
+        imageUrl: im.imageUrl.startsWith('http') ? im.imageUrl : `https://${host}${im.imageUrl}`, pageUrl: `https://${host}/cctv`, src,
+      }));
+    }
+  }
+  return out;
+}
 
 let running = false;
 export async function refreshExtCams() {
@@ -132,7 +232,7 @@ async function sgImage(id) {
 export async function extCamsRoute(req, res, url, p, json) {
   if (p === '/api/cctv/extra') {
     const [w, s, e, n] = (url.searchParams.get('bbox') || '').split(',').map(Number);
-    const limit = Math.min(Number(url.searchParams.get('limit') || 800), 2000);
+    const limit = Math.min(Number(url.searchParams.get('limit') || 2000), 3000);
     if (![w, s, e, n].every(Number.isFinite)) return json(res, 200, { updatedAt: db.updatedAt, sources: db.sources, total: db.cams.length }), true;
     const inLng = w <= e ? (x) => x >= w && x <= e : (x) => x >= w || x <= e; // 날짜변경선 넘는 범위
     const items = [];

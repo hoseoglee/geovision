@@ -13,6 +13,7 @@ import { startIntel, topEvents, region, ask, historyEvents, historyCells } from 
 import { imageryCompare, imageryImage } from './imagery.mjs';
 import { startExtCams, extCamsRoute } from './extcams.mjs';
 import { startMoreFeeds, MORE_FEEDS, moreRoute } from './feeds-more.mjs';
+import { exposureRoute } from './exposure.mjs';
 
 const PORT = Number(process.env.PORT || 8420);
 const BASE = '/geovision';
@@ -300,6 +301,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);
     if (p.startsWith('/api/cctv/') && await extCamsRoute(req, res, url, p, json)) return;
+    if (await exposureRoute(req, res, url, p, json, clientIp(req))) return;
     if (p.startsWith('/api/feeds/') || p.startsWith('/api/events/') || p.startsWith('/api/history/') || p === '/api/region' || p === '/api/ask') {
       const r = await apiIntel(req, res, url, p); if (r !== undefined || res.headersSent) return;
     }
