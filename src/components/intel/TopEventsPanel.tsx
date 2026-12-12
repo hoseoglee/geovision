@@ -130,6 +130,7 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
     requestAnimationFrame(() => document.getElementById('top-events-title')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
   const events = useIntelStore((s) => s.events);
+  const domestic = useIntelStore((s) => s.domestic);
   const loading = useIntelStore((s) => s.loading);
   const error = useIntelStore((s) => s.error);
   const lastCheckedAt = useIntelStore((s) => s.lastCheckedAt);
@@ -219,6 +220,36 @@ export default function TopEventsPanel({ compact = false }: { compact?: boolean 
             </button>
           )}
         </>
+      )}
+      {domestic.length > 0 && (
+        <div className="mt-3" role="group" aria-labelledby="kr-events-title">
+          <p id="kr-events-title" className="text-[11.5px] font-medium text-zinc-300 mb-1">
+            우리나라 <span className="font-normal text-zinc-500">· 최근 24시간 재난문자·특보·지진</span>
+          </p>
+          <ul className="space-y-1">
+            {domestic.map((ev) => {
+              const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
+              const go = () => focusEvent(ev);
+              return (
+                <li
+                  key={ev.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={go}
+                  onKeyDown={onActivate(go)}
+                  aria-label={`${ev.title}, ${timeAgo(ev.time)}. 누르면 그곳으로 이동합니다`}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                    ${ev.id === selectedId ? 'bg-white/[0.12] border-white/30' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
+                >
+                  <KindIcon kind={ev.kind} className={`shrink-0 ${sev.text}`} />
+                  <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{ev.title}</span>
+                  <span className="text-[11px] text-zinc-500 shrink-0">{timeAgo(ev.time)}</span>
+                  <ChevronRight size={13} aria-hidden="true" className="text-zinc-500 shrink-0" />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       {!compact && <MarketStrip />}
     </section>
