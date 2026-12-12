@@ -54,6 +54,7 @@ export default function CCTVViewer() {
     return { width: w, height: Math.round(w * 9 / 16) };
   });
   const [loadFailed, setLoadFailed] = useState(false);
+  const [ytFailed, setYtFailed] = useState(false); // YouTube 재생 실패 → 'LIVE' 표시를 '재생 불가'로
   const [fav, setFav] = useState(() => cctv ? isFavorite(cctv.id) : false);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
@@ -69,6 +70,7 @@ export default function CCTVViewer() {
 
   useEffect(() => {
     setLoadFailed(false);
+    setYtFailed(false);
     if (isPhone()) setPos(initialPos(panelWidth()));
   }, [cctv?.id]);
   useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
@@ -204,10 +206,11 @@ export default function CCTVViewer() {
                 width={size.width}
                 height={size.height}
                 title={`CCTV: ${cctv.name}`}
-                onFail={(code) => reportYtFailure(cctv, ytId, code)}
+                onFail={(code) => { setYtFailed(true); reportYtFailure(cctv, ytId, code); }}
+                onRetry={() => setYtFailed(false)}
               />
-              <div className="pointer-events-none absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-400">
-                YOUTUBE LIVE
+              <div className={`pointer-events-none absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 ${ytFailed ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                {ytFailed ? 'YOUTUBE · 재생 불가' : 'YOUTUBE LIVE'}
               </div>
             </div>
           ) : (
@@ -240,8 +243,8 @@ export default function CCTVViewer() {
                 {cctv.lat.toFixed(3)}, {cctv.lng.toFixed(3)}
               </span>
             </div>
-            <span className={`text-[8px] tracking-wider ${isWindy ? 'text-purple-400/70' : 'text-emerald-400/70'}`}>
-              {isWindy ? 'WINDY' : 'LIVE'}
+            <span className={`tracking-wider ${isWindy ? 'text-[8px] text-purple-400/70' : ytId && ytFailed ? 'text-[9px] text-zinc-400' : 'text-[8px] text-emerald-400/70'}`}>
+              {isWindy ? 'WINDY' : ytId && ytFailed ? '연결 끊김' : 'LIVE'}
             </span>
           </div>
           {/* AI Analysis section */}
