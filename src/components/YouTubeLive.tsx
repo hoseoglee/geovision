@@ -109,10 +109,11 @@ export default function YouTubeLive({ videoId, width, height, title, onFail }: {
               onError={() => setThumbOk(false)}
             />
           )}
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="absolute inset-0 flex items-center justify-center px-4">
+          <div className="flex flex-col items-center gap-3 px-5 py-4 rounded-lg bg-black/75 border border-white/10 text-center max-w-[90%]">
             <p className="text-[12px] leading-relaxed text-zinc-100">
               여기서는 재생할 수 없습니다
-              <span className="block text-[11px] text-zinc-400 mt-1">{REASON[failCode] ?? `YouTube 오류 ${failCode}`}</span>
+              <span className="block text-[11px] text-zinc-300 mt-1">{REASON[failCode] ?? `YouTube 오류 ${failCode}`}</span>
             </p>
             <div className="flex gap-2">
               <a
@@ -133,6 +134,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail }: {
                 다시 시도
               </button>
             </div>
+          </div>
           </div>
         </div>
       )}
