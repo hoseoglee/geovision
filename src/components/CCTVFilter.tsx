@@ -1,6 +1,6 @@
 import { useState, useMemo, memo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
-import { fetchCCTVs, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, type CCTVData } from '@/providers/CCTVProvider';
 
 const TYPE_COLORS: Record<string, string> = {
   city: 'text-emerald-400',
@@ -16,8 +16,10 @@ export default memo(function CCTVFilter() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
 
+  const landmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
   const isCCTVActive = activeOverlays.includes('cctv');
-  const cctvs = isCCTVActive ? fetchCCTVs() : [];
+  const all = isCCTVActive ? fetchCCTVs() : [];
+  const cctvs = useMemo(() => (landmarkOnly ? all.filter(isLandmarkCam) : all), [all, landmarkOnly]);
 
   const typeCounts = useMemo(() => {
     const counts: Record<string, number> = {};

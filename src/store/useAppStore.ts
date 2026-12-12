@@ -26,6 +26,8 @@ export interface SelectedEntity {
 interface AppState {
   activeLayers: string[];
   activeOverlays: string[];
+  /** CCTV 중 랜드마크를 비추는 카메라만 지도에 표시 (2026-12-12) */
+  cctvLandmarkOnly: boolean;
   activeFilters: string[];
   cameraTarget: CameraTarget | null;
   dataCounts: Record<string, number>;
@@ -58,6 +60,8 @@ interface AppState {
    */
   flyToAndShow: (target: { lat: number; lng: number; altKm?: number }, layers?: string[]) => void;
   toggleOverlay: (overlay: string) => void;
+  /** 랜드마크 CCTV 만 보기 — 켤 때 CCTV 레이어가 꺼져 있으면 같이 켠다 */
+  setCctvLandmarkOnly: (on: boolean) => void;
   setActiveFilter: (filter: string | null) => void;
   toggleFilter: (filter: string) => void;
   toggleHeatmap: (heatmap: string) => void;
@@ -97,6 +101,7 @@ const savePresetsToStorage = (presets: Record<string, Record<string, number>>) =
 export const useAppStore = create<AppState>((set) => ({
   activeLayers: [],
   activeOverlays: [],
+  cctvLandmarkOnly: false,
   activeFilters: [],
   cameraTarget: null,
   dataCounts: {},
@@ -171,6 +176,12 @@ export const useAppStore = create<AppState>((set) => ({
       activeOverlays: state.activeOverlays.includes(overlay)
         ? state.activeOverlays.filter((o) => o !== overlay)
         : [...state.activeOverlays, overlay],
+    })),
+
+  setCctvLandmarkOnly: (on) =>
+    set((state) => ({
+      cctvLandmarkOnly: on,
+      ...(on && !state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
     })),
 
   setActiveFilter: (filter) => set({ activeFilters: filter && filter !== 'normal' ? [filter] : [] }),

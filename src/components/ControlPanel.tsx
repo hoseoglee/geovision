@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, History, Video, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -38,6 +38,9 @@ function CoreLayers() {
   const toggle = useAppStore((s) => s.toggleLayer);
   const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
   const toggleOverlay = useAppStore((s) => s.toggleOverlay);
+  const landmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
+  const setLandmarkOnly = useAppStore((s) => s.setCctvLandmarkOnly);
+  const landmarkOn = cctvOn && landmarkOnly;
   return (
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
@@ -67,12 +70,26 @@ function CoreLayers() {
           type="button"
           aria-pressed={cctvOn}
           onClick={() => toggleOverlay('cctv')}
-          className={`col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+          className={`col-span-2 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
             ${cctvOn ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'bg-white/[0.04] text-zinc-300 border-white/15 hover:bg-white/10'}`}
         >
           <span className="inline-flex items-center gap-1">
             {cctvOn ? <Check size={11} aria-hidden="true" /> : <Video size={12} aria-hidden="true" />}
             CCTV 실시간 영상
+          </span>
+        </button>
+        {/* 랜드마크를 비추는 CCTV 만(2026-12-12) — 지도에서는 금색 별·★ 이름으로 구분된다 */}
+        <button
+          type="button"
+          aria-pressed={landmarkOn}
+          onClick={() => setLandmarkOnly(!landmarkOn)}
+          title="랜드마크를 비추는 CCTV 만 보기"
+          className={`px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+            ${landmarkOn ? 'bg-amber-300 text-zinc-900 border-amber-300' : 'bg-white/[0.04] text-amber-200 border-amber-300/40 hover:bg-white/10'}`}
+        >
+          <span className="inline-flex items-center gap-1">
+            {landmarkOn ? <Check size={11} aria-hidden="true" /> : <Star size={12} aria-hidden="true" />}
+            랜드마크만
           </span>
         </button>
       </div>
