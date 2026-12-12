@@ -13,13 +13,14 @@ import CCTVAnalysis from './CCTVAnalysis';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
+import { subscribeSideCard } from './intel/SideCard';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
-  traffic: 'TRAFFIC',
-  city: 'CITY',
-  port: 'PORT',
-  landmark: 'LANDMARK',
-  webcam: 'WEBCAM',
+  traffic: '교통',
+  city: '도시',
+  port: '항구',
+  landmark: '명소',
+  webcam: '웹캠',
 };
 
 const TYPE_COLORS: Record<CCTVData['type'], string> = {
@@ -80,6 +81,11 @@ export default function CCTVViewer() {
     }
   }, [cctv?.id]);
   useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
+  useEffect(() => subscribeSideCard(() => requestAnimationFrame(() => {
+    if (isPhone()) return;
+    const card = document.querySelector('[data-side-card]')?.getBoundingClientRect();
+    if (card) setPos((p) => (p.x < card.right + 12 ? clampPos({ x: Math.round(card.right + 12), y: p.y }, panelWidth()) : p));
+  })), []);
 
   // 마우스·손가락 모두 끌기 가능 (예전엔 mousedown 만 받아 폰에서 창을 옮길 수 없었다), 화면 밖으로는 못 나가게
   const onPointerDown = useCallback((e: React.PointerEvent) => {
@@ -123,10 +129,10 @@ export default function CCTVViewer() {
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 shrink-0 rounded-full bg-red-500 animate-pulse" />
-          <span className="text-emerald-400 text-[10px] font-bold tracking-widest truncate" title={cctv.name}>
-            CCTV — {cctv.name.toUpperCase()}
+          <span className="text-emerald-300 text-[12px] font-semibold truncate" title={cctv.name}>
+            {cctv.name}
           </span>
-          <span className={`shrink-0 text-[8px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
+          <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
             {TYPE_LABELS[cctv.type]}
           </span>
           {isWindy && (
@@ -203,7 +209,7 @@ export default function CCTVViewer() {
                 </a>
               </div>
               <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-300">
-                SNAPSHOT
+                정지화면
               </div>
             </div>
           ) : ytId ? (
@@ -219,7 +225,7 @@ export default function CCTVViewer() {
                 onRetry={() => setYtFailed(false)}
               />
               <div className={`pointer-events-none absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 ${ytFailed ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                {ytFailed ? 'YOUTUBE · 재생 불가' : 'YOUTUBE LIVE'}
+                {ytFailed ? '유튜브 · 재생 불가' : '유튜브 실시간'}
               </div>
             </div>
           ) : (
@@ -237,7 +243,7 @@ export default function CCTVViewer() {
               />
               {cctv.source === 'youtube' && (
                 <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-400">
-                  YOUTUBE LIVE
+                  유튜브 실시간
                 </div>
               )}
             </div>
@@ -253,7 +259,7 @@ export default function CCTVViewer() {
               </span>
             </div>
             <span className={`tracking-wider ${isWindy ? 'text-[8px] text-purple-400/70' : ytId && ytFailed ? 'text-[9px] text-zinc-400' : 'text-[8px] text-emerald-400/70'}`}>
-              {isWindy ? 'WINDY' : cctv.imageUrl ? (cctv.provider || cctv.source).toUpperCase() : ytId && ytFailed ? '연결 끊김' : 'LIVE'}
+              {isWindy ? 'WINDY' : cctv.imageUrl ? (cctv.provider || cctv.source).toUpperCase() : ytId && ytFailed ? '연결 끊김' : '실시간'}
             </span>
           </div>
           {/* AI Analysis section */}

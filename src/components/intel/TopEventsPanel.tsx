@@ -169,7 +169,7 @@ export default function TopEventsPanel({ compact = false, expanded = false }: { 
         </div>
       )}
         {/* 펼친 채 위쪽을 보던 사람이 목록 끝까지 내려가지 않고 접을 수 있게 */}
-        {showAll && (
+        {showAll && !expanded && (
           <button
             type="button"
             onClick={collapse}
