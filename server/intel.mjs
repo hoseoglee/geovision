@@ -268,7 +268,15 @@ function getRanked() { if (Date.now() - ranked.updatedAt > 60_000) { try { compu
 
 export function topEvents(limit = 10) {
   const r = getRanked();
-  return { updatedAt: r.updatedAt, items: r.items.slice(0, clamp(limit | 0 || 10, 1, 200)) };
+  // 우리나라 사건은 세계 기준 점수로는 상위 10건에 잘 못 든다(당진 화재 재난문자 55점 = 28위). 사용자 생활권이라 따로 묶어 준다.
+  // 같은 제목(같은 문자 재발송)은 한 건만, 최근 것부터 최대 5건
+  const since = Date.now() - DAY, seenTitle = new Set(), domestic = [];
+  for (const e of [...r.items].filter((x) => KR_KIND_SET.has(x.kind) && x.time >= since).sort((a, b) => b.time - a.time)) {
+    if (seenTitle.has(e.title)) continue;
+    seenTitle.add(e.title); domestic.push(e);
+    if (domestic.length >= 5) break;
+  }
+  return { updatedAt: r.updatedAt, items: r.items.slice(0, clamp(limit | 0 || 10, 1, 200)), domestic };
 }
 
 // ── 이력 ──

@@ -107,6 +107,8 @@ function loadSeen(): string[] {
 
 interface IntelState {
   events: IntelEvent[];
+  /** 우리나라 최근 24시간(재난문자·기상특보·국내 지진) — 세계 순위와 별도 */
+  domestic: IntelEvent[];
   updatedAt: number | null;
   lastCheckedAt: number | null;
   loading: boolean;
@@ -141,6 +143,7 @@ interface IntelState {
 
 export const useIntelStore = create<IntelState>((set, get) => ({
   events: [],
+  domestic: [],
   updatedAt: null,
   lastCheckedAt: null,
   loading: false,
@@ -169,6 +172,10 @@ export const useIntelStore = create<IntelState>((set, get) => ({
         confirmedBy: e.confirmedBy || [],
         layers: e.layers || [],
       }));
+      const domestic: IntelEvent[] = (body.domestic || []).map((e: IntelEvent) => ({
+        ...e, sources: e.sources || [], confirmedBy: e.confirmedBy || [], layers: e.layers || [],
+      }));
+      set({ domestic });
       const { seenIds, primed, alerts } = get();
       const seen = new Set(seenIds);
       // 같은 사건이 id 만 바뀌어 다시 올 수 있어 종류+제목으로도 중복을 거른다
