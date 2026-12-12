@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { getAllCCTVs, subscribeAllCCTVs, setSelectedCCTV, type CCTVData } from '@/providers/CCTVProvider';
-import type { EventKind, Severity, IntelEvent } from '@/store/useIntelStore';
+import { flyTo, type EventKind, type Severity, type IntelEvent } from '@/store/useIntelStore';
+import { useAppStore } from '@/store/useAppStore';
 
 export const KIND_META: Record<EventKind, { icon: LucideIcon; label: string }> = {
   quake: { icon: Activity, label: '지진' },
@@ -164,7 +165,7 @@ function cleanName(c: CCTVData) {
   return n || c.city || '생중계';
 }
 
-export function NearbyCctvButtons({ lat, lng }: { lat?: number; lng?: number }) {
+export function NearbyCctvButtons({ lat, lng, onShown }: { lat?: number; lng?: number; onShown?: (message: string) => void }) {
   const cams = useNearbyCctvs(lat, lng);
   if (cams.length === 0) return null;
   return (
@@ -173,7 +174,14 @@ export function NearbyCctvButtons({ lat, lng }: { lat?: number; lng?: number }) 
         <button
           key={c.id}
           type="button"
-          onClick={(e) => { e.stopPropagation(); setSelectedCCTV(c); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            // 영상만 열지 말고 지도도 카메라 위치로 옮겨 고리로 짚는다
+            flyTo({ lat: c.lat, lng: c.lng, altKm: 6 });
+            useAppStore.getState().setMapFocus({ id: `cctv:${c.id}`, lat: c.lat, lng: c.lng, label: cleanName(c) });
+            setSelectedCCTV(c);
+            onShown?.('카메라 위치를 지도에 표시했습니다');
+          }}
           onKeyDown={(e) => e.stopPropagation()}
           aria-label={`근처 생중계 보기: ${c.name}, ${Math.round(c.km)}킬로미터`}
           className="w-full flex items-center gap-2 px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 border border-white/10

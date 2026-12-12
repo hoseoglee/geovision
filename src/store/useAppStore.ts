@@ -58,6 +58,12 @@ interface AppState {
   anomalyHaloEnabled: boolean;
   areaBriefingTarget: { lat: number; lng: number } | null;
   cameraScanTarget: { lat: number; lng: number } | null;
+  /** 지역만 보기 — 지역 브리핑 타일을 누르면 항공기·선박·군용기를 이 반경 안의 것만 그린다 */
+  regionFocus: { lat: number; lng: number; radiusKm: number; label?: string } | null;
+  setRegionFocus: (f: { lat: number; lng: number; radiusKm: number; label?: string } | null) => void;
+  /** 지도에 짚어 줄 한 지점(근처 사건·근처 생중계를 눌렀을 때) — 고리 + 이름표 */
+  mapFocus: { id: string; lat: number; lng: number; label: string } | null;
+  setMapFocus: (f: { id: string; lat: number; lng: number; label: string } | null) => void;
   viewMode: 'google3d' | 'aerial' | 'label' | 'road';
 
   setAreaBriefingTarget: (target: { lat: number; lng: number } | null) => void;
@@ -182,10 +188,14 @@ export const useAppStore = create<AppState>((set) => ({
   anomalyHaloEnabled: false,
   areaBriefingTarget: null,
   cameraScanTarget: null,
+  regionFocus: null,
+  mapFocus: null,
   viewMode: 'google3d',
 
   setAreaBriefingTarget: (target) => set({ areaBriefingTarget: target }),
   setCameraScanTarget: (target) => set({ cameraScanTarget: target }),
+  setRegionFocus: (f) => set({ regionFocus: f }),
+  setMapFocus: (f) => set({ mapFocus: f }),
   setViewMode: (mode) => set({ viewMode: mode }),
 
   toggleHeatmap: (heatmap) =>
