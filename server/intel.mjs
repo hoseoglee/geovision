@@ -125,13 +125,68 @@ function gpsjamEvents() {
     };
   });
 }
+// ── 보도 급증 '무슨 일인지' 한 줄 — 기사 주소에 든 제목(slug)을 AI 가 한국어 한 줄로 ──
+// GDELT 사건 유형 코드만으론 '폭발' 같은 핵심이 안 잡힌다(예: 세르비아 방산공장 폭발 → '성명'). 기사 주소 slug 가 사실상 제목이라
+// 상위 사건만 모아 한 번에 묻고(구독 LLM, 2분에 최대 1회) 결과는 디스크에 둔다(재시작 시 재호출 없음). 실패하면 유형·행위자 요약 유지.
+const HEADLINE_FILE = path.join(STATE_DIR, 'news_headlines.json');
+let headlineKo = new Map(); // key(cell|첫 기사 주소) → { text, at }
+try { headlineKo = new Map(Object.entries(JSON.parse(fs.readFileSync(HEADLINE_FILE, 'utf8')))); } catch { /* 첫 실행 */ }
+let intelLlm = null, headlineBusy = false, headlineLastRun = 0;
+export function setIntelLlm(fn) { intelLlm = fn; }
+const headlineKey = (n) => `${n.cell}|${n.topUrls?.[0] || ''}`;
+/** 기사 주소 → 제목 비슷한 영어 구절(없으면 null) */
+export function slugTitle(u) {
+  let segs; try { segs = new URL(u).pathname.split('/'); } catch { return null; }
+  let best = null;
+  for (const raw of segs) {
+    const t = decodeURIComponent(raw).replace(/\.(s?html?|php|aspx?)$/i, '').replace(/[-_+]+/g, ' ')
+      .replace(/\b[0-9a-f]{8,}\b/gi, '').replace(/\b\d{4,}\b/g, '').replace(/\s+/g, ' ').trim();
+    if (t.split(' ').filter((w) => /\p{L}{2,}/u.test(w)).length >= 4 && (!best || t.length > best.length)) best = t;
+  }
+  return best ? best.slice(0, 160) : null;
+}
+function headlineFor(n) { return headlineKo.get(headlineKey(n))?.text || null; }
+async function refreshHeadlines(items) {
+  if (!intelLlm || headlineBusy || Date.now() - headlineLastRun < 120_000) return;
+  const todo = [];
+  for (const n of items) {
+    if (headlineKo.has(headlineKey(n))) continue;
+    const titles = [...new Set((n.topUrls || []).map(slugTitle).filter(Boolean))];
+    if (titles.length) todo.push({ n, titles });
+    if (todo.length >= 15) break;
+  }
+  if (!todo.length) return;
+  headlineBusy = true; headlineLastRun = Date.now();
+  try {
+    const lines = todo.map((x, i) => `${i + 1}. 장소: ${cleanPlaceName(x.n.place) || x.n.place}\n   기사 제목: ${x.titles.map((t) => `"${t}"`).join(' / ')}`);
+    const prompt = `아래는 세계 각지에서 보도가 갑자기 늘어난 곳과, 그곳 기사들의 제목(영어, 주소에서 뽑아 띄어쓰기만 있음)이다.\n` +
+      `각 번호마다 "무슨 일이 있는지"를 한국어 한 줄(30자 안팎, 명사형 종결 예: "방산 공장 대폭발로 수백 명 부상")로 써라.\n` +
+      `규칙: 제목에 있는 사실만 쓴다. 제목들이 서로 다른 일이면 가장 중대한 일 하나만. 제목만으로 알 수 없으면 null.\n` +
+      `출력은 오직 JSON 객체 {"1": "...", "2": null, ...}.\n\n${lines.join('\n')}`;
+    const text = await intelLlm({ system: '너는 뉴스 제목을 한 줄로 옮기는 편집자다. 출력은 오직 JSON.', prompt, timeout: 60 });
+    const m = text.match(/\{[\s\S]*\}/);
+    const out = m ? JSON.parse(m[0]) : {};
+    const now = Date.now();
+    todo.forEach((x, i) => {
+      const v = out[String(i + 1)];
+      // null 도 저장해 같은 기사로 다시 묻지 않는다(유형·행위자 요약을 쓴다)
+      headlineKo.set(headlineKey(x.n), { text: typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : null, at: now });
+    });
+    for (const [k, v] of headlineKo) if (now - v.at > 3 * DAY) headlineKo.delete(k);
+    fs.promises.writeFile(HEADLINE_FILE, JSON.stringify(Object.fromEntries(headlineKo))).catch(() => {});
+    log('headlines', `${todo.length}건 요청, ${todo.filter((x) => headlineFor(x.n)).length}건 한 줄 생성`);
+    ranked.updatedAt = 0; // 다음 조회 때 새 한 줄 반영
+  } catch (e) { log('headlines', e.message); }
+  finally { headlineBusy = false; }
+}
+
 function newsEvents() {
   const day = new Date().toISOString().slice(0, 10);
   const t = feeds.news.meta?.latestSlot ? feeds.news.meta.latestSlot + 15 * 60_000 : feeds.news.updatedAt;
   return feeds.news.items.filter((n) => n.spike).map((n) => ({
     id: `news:${n.cell}:${day}`, kind: 'news', title: `보도 급증 — ${cleanPlaceName(n.place) || n.place}`,
     // 무슨 일인지 한 줄(카드 제목 아래 상시 표시) — GDELT 사건 유형·행위자 기반
-    ...(n.topic ? { topic: n.topic } : {}),
+    ...((headlineFor(n) || n.topic) ? { topic: headlineFor(n) || n.topic } : {}),
     summary: `최근 2시간 보도 ${n.count2h}건(평소 ${n.baseline2h}건, ${n.ratio}배), 분쟁성 ${(n.conflict * 100).toFixed(0)}%`,
     lat: n.lat, lng: n.lng, time: t, base: Math.min(65, 20 + 10 * Math.log2(n.ratio)) + 15 * n.conflict,
     sources: n.topUrls.map((u) => { let h = 'GDELT'; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { /* */ } return { name: h, url: u }; }),
@@ -182,6 +237,9 @@ function computeRanking() {
   }
   all.sort((a, b) => b.score - a.score || b.time - a.time);
   ranked = { updatedAt: Date.now(), items: all };
+  // 화면에 보이는 상위 보도 급증부터 한 줄을 만든다(비동기 — 랭킹은 기다리지 않음)
+  const topCells = new Set(all.filter((e) => e.kind === 'news').slice(0, 15).map((e) => e.id.split(':')[1]));
+  refreshHeadlines(feeds.news.items.filter((n) => n.spike && topCells.has(String(n.cell))));
   recordHistory(all);
 }
 
@@ -296,7 +354,7 @@ export async function region({ lat, lng, radiusKm = 300, wantSummary = false }, 
   const r = getRanked();
   const events = r.items.filter((e) => distKm(lat, lng, e.lat, e.lng) <= radiusKm).slice(0, 20);
   const newsNear = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= radiusKm).sort((a, b) => b.count2h - a.count2h).slice(0, 8)
-    .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls, ...(n.topic ? { topic: n.topic } : {}) }));
+    .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls, ...((headlineFor(n) || n.topic) ? { topic: headlineFor(n) || n.topic } : {}) }));
   const nearestNews = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= Math.min(radiusKm, 150)).sort((a, b) => distKm(lat, lng, a.lat, a.lng) - distKm(lat, lng, b.lat, b.lng))[0];
   const place = nearestNews?.place || nearestCountry(lat, lng)?.name || null;
   const nearby = [...nearbyContext(lat, lng, radiusKm), ...krNearbyContext(lat, lng, radiusKm)];
