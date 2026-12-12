@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { SideCard, SideCardButton, useSideCard } from './SideCard';
+import { useEffect, useState } from 'react';
+import { MenuCardItem } from './SideCard';
 import { ChevronRight, ChevronDown, RefreshCw, CircleCheck } from 'lucide-react';
 import { useIntelStore, focusEvent, type IntelEvent } from '@/store/useIntelStore';
 import {
@@ -298,30 +298,22 @@ export function TopEventsLauncher() {
   const events = useIntelStore((s) => s.events);
   const domestic = useIntelStore((s) => s.domestic);
   const loading = useIntelStore((s) => s.loading);
-  const [open, setOpen] = useSideCard('events');
-  const btnRef = useRef<HTMLButtonElement>(null);
   const critical = events.filter((e) => e.severity === 'critical').length;
   const warning = events.filter((e) => e.severity === 'warning').length;
   const top = events[0];
-  const close = () => { setOpen(false); requestAnimationFrame(() => btnRef.current?.focus()); };
   return (
-    <>
-      <SideCardButton
-        btnRef={btnRef} open={open} onClick={() => (open ? close() : setOpen(true))} controls="top-events-card"
-        title="지금 중요한 사건"
-        badge={<>
-          {critical > 0 && <span className="text-[#ff453a]">심각 {critical}</span>}
-          {critical > 0 && warning > 0 && <span className="text-zinc-500"> · </span>}
-          {warning > 0 && <span className="text-[#ff9f0a]">주의 {warning}</span>}
-          {domestic.length > 0 && <span className="text-zinc-400"> · 국내 {domestic.length}</span>}
-        </>}
-        line={top ? <>1위 · {top.title}</> : loading ? '불러오는 중…' : '지금 큰 사건이 없습니다'}
-      />
-      {open && (
-        <SideCard id="top-events-card" title="지금 중요한 사건" anchorRef={btnRef} onClose={close}>
-          <TopEventsPanel expanded />
-        </SideCard>
-      )}
-    </>
+    <MenuCardItem
+      id="events"
+      title="지금 중요한 사건"
+      badge={<>
+        {critical > 0 && <span className="text-[#ff453a]">심각 {critical}</span>}
+        {critical > 0 && warning > 0 && <span className="text-zinc-500"> · </span>}
+        {warning > 0 && <span className="text-[#ff9f0a]">주의 {warning}</span>}
+        {domestic.length > 0 && <span className="text-zinc-400"> · 국내 {domestic.length}</span>}
+      </>}
+      line={top ? <>1위 · {top.title}</> : loading ? '불러오는 중…' : '지금 큰 사건이 없습니다'}
+    >
+      <TopEventsPanel expanded />
+    </MenuCardItem>
   );
 }

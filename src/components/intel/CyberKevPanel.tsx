@@ -66,10 +66,10 @@ function KevRow({ it }: { it: KevItem }) {
   );
 }
 
-export default function CyberKevPanel() {
+export default function CyberKevPanel({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const [items, setItems] = useState<KevItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   useEffect(() => {
     let alive = true;
