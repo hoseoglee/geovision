@@ -46,11 +46,18 @@ export function SideCard({
 }: { id: string; title: string; anchorRef: RefObject<HTMLElement | null>; onClose: () => void; children: ReactNode }) {
   // 첫 화면부터 제자리에(처음 한 순간 폰 배치=가로 가득으로 그려지면 CCTV 창이 그걸 재고 화면 끝으로 밀려났다)
   const [left, setLeft] = useState<number | null>(() => cardLeft(anchorRef.current));
+  // 폰: 아래쪽 CCTV 재생 창이 떠 있으면 카드가 그 위에서 끝나게(재생 창이 목록 아래를 가렸다, 2026-12-13 디자인 검토)
+  const [maxH, setMaxH] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // PC: 왼쪽 패널 바로 오른쪽에 붙인다(패널을 접으면 왼쪽 끝). 폰: 화면 양옆 여백만 두고 가득
-    const place = () => setLeft(cardLeft(anchorRef.current));
+    const place = () => {
+      const l = cardLeft(anchorRef.current);
+      setLeft(l);
+      const wall = l === null ? document.querySelector('[data-cctv-wall]')?.getBoundingClientRect() : null;
+      setMaxH(wall && wall.top > 200 ? Math.round(wall.top - 64 - 8) : null);
+    };
     place();
     window.addEventListener('resize', place);
     const t = setInterval(place, 600); // 패널 접기·펼치기 애니메이션 따라가기
@@ -67,9 +74,9 @@ export function SideCard({
       data-side-card
       role="dialog"
       aria-label={title}
-      className={`fixed z-40 top-16 flex flex-col rounded-2xl border border-white/15 bg-zinc-950/90 backdrop-blur-xl shadow-2xl
+      className={`fixed z-40 top-16 flex flex-col rounded-2xl border border-white/15 bg-zinc-950/95 backdrop-blur-xl shadow-2xl
         max-h-[calc(100vh-120px)] ${left === null ? 'left-3 right-3' : 'w-[380px]'}`}
-      style={left === null ? undefined : { left }}
+      style={left === null ? (maxH ? { maxHeight: maxH } : undefined) : { left }}
     >
       <div className="flex items-center px-4 pt-3 pb-1">
         <h2 className="flex-1 text-[14px] font-semibold text-zinc-50">{title}</h2>

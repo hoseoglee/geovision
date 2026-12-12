@@ -97,6 +97,7 @@ export default function CCTVWall() {
     <section
       aria-label={`CCTV 보기 ${cams.length}대`}
       // PC: 오른쪽 아래 보기 전환 막대(3D·위성·도로) 위로 / 폰: 하단 메뉴 막대 위로, 높이는 화면 40%까지
+      data-cctv-wall
       className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[45vh] overflow-y-auto overflow-x-hidden'}`}
       style={pc ? (pos ? { width: W, left: pos.x, top: pos.y } : { width: W, left: Math.min(Math.max(leftEdge, 0) + 12, vw - W - 8) }) : undefined}
     >

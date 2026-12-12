@@ -31,14 +31,13 @@ export function LandmarksLauncher() {
   const [tab, setTab] = useState<Tab>(() => { const v = localStorage.getItem('gv.cctvTab'); return v === 'scenic' || v === 'all' ? v : 'landmark'; });
   const pick = (t: Tab) => { setTab(t); localStorage.setItem('gv.cctvTab', t); };
   const total = useCatalogTotal();
-  const countries = new Set(list.map((l) => l.cc)).size;
   const TABS: [Tab, string][] = [['landmark', '랜드마크'], ['scenic', '국가별 관광명소'], ['all', '전체 리스트']];
   return (
     <MenuCardItem
       id="landmarks"
       title="CCTV"
       badge={<span className="text-amber-200">{total === null ? `명소 ${list.length}곳` : `${total.toLocaleString()}대`}</span>}
-      line={<>랜드마크 {list.length}곳({countries}개 나라) · 관광명소 · 전체 목록 · 누르면 바로 재생</>}
+      line={<>랜드마크 {list.length}곳 · 나라별 관광명소 · 전체 목록 — 누르면 바로 재생</>}
     >
       <div role="tablist" aria-label="CCTV 목록 종류" className="grid grid-cols-3 gap-1 p-0.5 mb-2.5 rounded-lg bg-white/[0.04] border border-white/10">
         {TABS.map(([id, label]) => (

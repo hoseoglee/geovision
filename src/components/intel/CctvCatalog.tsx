@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, ChevronLeft, ChevronRight, MapPin, Play, Search } from 'lucide-react';
 import {
   MULTI_MAX, cctvKindOf, getAllCCTVs, getMultiCCTVs, isExtraCamId, setMultiCCTVs, subscribeAllCCTVs, subscribeMultiCCTVs,
@@ -31,8 +31,16 @@ function localFor(scope: CatalogScope, all: CCTVData[]): CCTVData[] {
     return k === 'landmark' || k === 'scenic' || (k === 'broadcast' && c.type === 'city');
   });
 }
-const hasVideo = (c: CCTVData) => !!(c.hlsUrl || c.embedUrl || c.source === 'skyline' || c.source === 'earthcam' || /youtu/.test(c.pageUrl || ''));
-const kindLabel = (c: CCTVData) => (c.hlsUrl || /youtube/.test(c.embedUrl) ? '실시간' : c.source === 'skyline' || c.source === 'earthcam' || /youtu/.test(c.pageUrl || '') ? '원본 영상' : c.source === 'windy' ? 'Windy' : c.videoUrl ? '짧은 영상' : c.imageUrl ? '정지화면' : '공식 페이지');
+// 원본 사이트 영상도 서버가 중계해 이 화면에서 바로 재생되므로 '실시간'으로 같이 센다(재생 창 표시와 같은 말)
+const relayed = (c: CCTVData) => c.source === 'skyline' || (c.source === 'earthcam' && /earthcam\.com/.test(c.pageUrl || '')) || /youtu/.test(c.pageUrl || '');
+const hasVideo = (c: CCTVData) => c.source !== 'windy' && !!(c.hlsUrl || c.embedUrl || relayed(c));
+const kindLabel = (c: CCTVData) => (c.source === 'windy' ? '타임랩스' : hasVideo(c) ? '실시간' : c.videoUrl ? '짧은 영상' : c.imageUrl ? '정지화면' : '공식 페이지');
+/** 도시로 묶었으니 이름 끝의 같은 도시 꼬리(' - Rome')는 뺀다 */
+function shortName(c: CCTVData, city: string): string {
+  const n = cleanName(c);
+  const m = /^(.*\S)\s*[-–,]\s*([^-–,]+)$/.exec(n);
+  return m && m[2].trim().slice(0, 3).toLowerCase() === city.trim().slice(0, 3).toLowerCase() ? m[1] : n;
+}
 
 export function useCatalogTotal(): number | null {
   const [n, setN] = useState<number | null>(null);
@@ -115,6 +123,9 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
     return [...m.values()].sort((a, b) => b.video - a.video || b.n - a.n);
   }, [data, local, cc]);
 
+  // 나라·도시를 오가면 목록을 맨 위부터 보여 준다
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { rootRef.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 }); }, [cc, city]);
   const back = () => { if (city) setCity(null); else { setCc(null); } setQ(''); };
   const mode: 'countries' | 'cities' | 'items' = text.length >= 2 ? 'items' : !cc ? 'countries' : !city && cities ? 'cities' : 'items';
   const countryHits = mode === 'items' && !cc ? countries.slice(0, 5) : [];
@@ -131,7 +142,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
   );
 
   return (
-    <div>
+    <div ref={rootRef}>
       {cc && (
         <div className="flex items-center gap-1 mb-2">
           <button type="button" onClick={back}
@@ -158,7 +169,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
       {mode === 'countries' && (
         <>
           {/* 검색어가 나라 이름이면 나라 줄이, 아니면 카메라가 나온다 */}
-          <p className="mb-1.5 text-[11px] text-zinc-500">{countries.length}개 나라 · 카메라 많은 순 · '영상'은 지도 안에서 움직이는 화면으로 볼 수 있는 대수</p>
+          <p className="mb-1.5 text-[11px] text-zinc-500">{countries.length}개 나라 · 카메라 많은 순 · <span className="text-emerald-300/80">초록 숫자</span> = 여기서 바로 움직이는 영상으로 볼 수 있는 대수</p>
           <ul className="space-y-1">
             {countries.map(countryRow)}
           </ul>
@@ -167,7 +178,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
 
       {mode === 'cities' && cities && (
         <>
-          <p className="mb-1.5 text-[11px] text-zinc-500">카메라가 많아 도시별로 나눴습니다 · 영상 되는 곳 먼저</p>
+          <p className="mb-1.5 text-[11px] text-zinc-500">카메라가 많아 도시별로 나눴습니다 · 바로 볼 수 있는 곳 먼저</p>
           <ul className="space-y-1">
             {cities.slice(0, limit).map((r) => (
               <li key={r.city}>
@@ -223,34 +234,35 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
   return (
     <div>
       <p className="mb-1.5 text-[11px] text-zinc-500" aria-live="polite">
-        {fullMsg ? `동시 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : `${items.length.toLocaleString()}대 · 이름을 누르면 바로 재생, 네모를 누르면 동시 보기에 더합니다`}
+        {fullMsg ? `같이 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : `${items.length.toLocaleString()}대 · 이름 = 바로 보기 · 네모 = 여러 대 같이 보기`}
       </p>
       {groups.map(([city, cams]) => (
         <section key={city} className="mb-2" aria-label={city}>
           <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">{city}</h3>
           <ul className="space-y-0.5">
             {cams.map((c) => {
-              const checked = multi.some((x) => x.id === c.id);
-              const solo = checked && multi.length === 1;
+              const inView = multi.some((x) => x.id === c.id);
+              const solo = inView && multi.length === 1;
+              // 혼자 보는 중이면 네모는 비워 둔다(이름 누르기 = 바로 보기, 네모 = 같이 보기로 구분)
+              const checked = inView && !solo;
               return (
                 <li key={c.id} className="flex items-center gap-1">
                   <button type="button" role="checkbox" aria-checked={checked}
                     aria-label={`${cleanName(c)} 동시 보기에 ${checked ? '빼기' : '더하기'}`}
-                    onClick={() => setFullMsg(!toggleMultiCCTV(c))}
+                    onClick={() => { if (!solo) setFullMsg(!toggleMultiCCTV(c)); }}
                     className="w-8 h-8 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                     <span className={`w-5 h-5 flex items-center justify-center rounded border transition-colors
                       ${checked ? 'bg-amber-300 border-amber-300 text-zinc-900' : 'border-white/25 text-transparent hover:border-white/50'}`}>
                       <Check size={12} aria-hidden="true" />
                     </span>
                   </button>
-                  <button type="button" onClick={() => play(c)} aria-current={solo || undefined}
+                  <button type="button" onClick={(e) => { play(c); const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 400); }} aria-current={inView || undefined}
                     aria-label={`${cleanName(c)}, ${kindLabel(c)}. 누르면 그곳으로 가서 바로 재생합니다`}
                     className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-                      ${checked ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-200 hover:bg-white/[0.06]'}`}>
-                    {checked ? <Play size={11} aria-hidden="true" className="text-amber-300 shrink-0" /> : null}
-                    <span className="flex-1 min-w-0 truncate text-[12px]">{cleanName(c)}</span>
-                    <span className={`text-[10.5px] shrink-0 ${checked ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{checked ? '보는 중' : kindLabel(c)}</span>
-                    <ChevronRight size={12} aria-hidden="true" className="text-zinc-600 shrink-0" />
+                      ${inView ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-200 hover:bg-white/[0.06]'}`}>
+                    <span className="flex-1 min-w-0 truncate text-[12.5px]">{shortName(c, city)}</span>
+                    <span className={`text-[11px] shrink-0 ${inView ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{inView ? '보는 중' : kindLabel(c)}</span>
+                    <Play size={11} aria-hidden="true" className={`shrink-0 ${inView ? 'text-amber-300' : 'text-zinc-500'}`} />
                   </button>
                 </li>
               );
