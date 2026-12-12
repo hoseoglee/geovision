@@ -529,6 +529,22 @@ export async function bootstrapWindyCams(): Promise<void> {
   }
 }
 
+// ── 내 근처 CCTV (2026-12-12) ─────────────────────────────
+/** 두 지점 사이 거리(km) — 지구를 구로 본 근사 */
+export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (bLat - aLat) * rad, dLng = (bLng - aLng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** 내 위치 주변 Windy 카메라를 더 받아 전체 목록에 합친다 — 시작할 때 받는 곳은 대도시 29곳뿐이라 그 밖은 비어 있다 */
+export async function loadNearbyCams(lat: number, lng: number, radiusKm = 50): Promise<void> {
+  const before = windyCams.length;
+  await fetchWindyCamsByArea(lat, lng, radiusKm);
+  if (windyCams.length !== before) notifyListeners();
+}
+
 // ── Simple external store for selectedCCTV state ────────────
 let _selectedCCTV: CCTVData | null = null;
 let _selectedListeners: (() => void)[] = [];

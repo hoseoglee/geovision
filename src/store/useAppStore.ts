@@ -28,6 +28,9 @@ interface AppState {
   activeOverlays: string[];
   /** CCTV 중 랜드마크를 비추는 카메라만 지도에 표시 (2026-12-12) */
   cctvLandmarkOnly: boolean;
+  /** 내 근처 CCTV 창 열림 (2026-12-12) */
+  nearbyCctvOpen: boolean;
+  setNearbyCctvOpen: (open: boolean) => void;
   activeFilters: string[];
   cameraTarget: CameraTarget | null;
   dataCounts: Record<string, number>;
@@ -102,6 +105,8 @@ export const useAppStore = create<AppState>((set) => ({
   activeLayers: [],
   activeOverlays: [],
   cctvLandmarkOnly: false,
+  nearbyCctvOpen: false,
+  setNearbyCctvOpen: (open) => set({ nearbyCctvOpen: open }),
   activeFilters: [],
   cameraTarget: null,
   dataCounts: {},
