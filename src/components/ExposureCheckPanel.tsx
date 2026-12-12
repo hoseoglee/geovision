@@ -92,11 +92,11 @@ export default function ExposureCheckPanel() {
         <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
           <ShieldCheck size={16} className="text-sky-300" aria-hidden="true" />
           <h2 id="exposure-title" className="text-[14.5px] font-semibold text-zinc-50 flex-1">내 카메라 노출 점검</h2>
-          <button type="button" onClick={load} disabled={state === 'loading'} aria-label="다시 점검"
+          <button type="button" onClick={load} disabled={state === 'loading'} aria-label="결과 새로고침" title="결과 새로고침 — 점검은 6시간마다 자동"
             className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-40 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
             <RefreshCw size={15} className={state === 'loading' ? 'animate-spin' : ''} aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => setOpen(false)} aria-label="닫기"
+          <button type="button" autoFocus onClick={() => setOpen(false)} aria-label="닫기"
             className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
             <X size={16} aria-hidden="true" />
           </button>
@@ -107,7 +107,7 @@ export default function ExposureCheckPanel() {
           {state === 'error' && (
             <div className="py-4 text-center space-y-2">
               <p className="text-[13px] text-zinc-300">점검 결과를 가져오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p>
-              <button type="button" onClick={load} className="px-3 py-1.5 rounded-lg border border-white/15 text-[12.5px] text-zinc-100">다시 점검</button>
+              <button type="button" onClick={load} className="px-3 py-1.5 rounded-lg border border-white/15 text-[12.5px] text-zinc-100">다시 불러오기</button>
             </div>
           )}
 

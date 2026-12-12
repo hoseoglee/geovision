@@ -31,6 +31,8 @@ interface AppState {
   /** 지도에 보일 CCTV 종류 (명소·방송·교통·웹캠) — 2026-12-12 레이어 선택, 브라우저에 저장 */
   cctvKinds: string[];
   toggleCctvKind: (kind: string) => void;
+  /** CCTV 가 꺼진 상태에서 종류 칩을 누르면: CCTV 켜기 + 그 종류 하나만 */
+  onlyCctvKind: (kind: string) => void;
   /** 내 근처 CCTV 창 열림 (2026-12-12) */
   nearbyCctvOpen: boolean;
   setNearbyCctvOpen: (open: boolean) => void;
@@ -131,6 +133,14 @@ export const useAppStore = create<AppState>((set) => ({
       try { localStorage.setItem(CCTV_KINDS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
       return {
         cctvKinds: next,
+        ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
+      };
+    }),
+  onlyCctvKind: (kind) =>
+    set((state) => {
+      try { localStorage.setItem(CCTV_KINDS_KEY, JSON.stringify([kind])); } catch { /* ignore */ }
+      return {
+        cctvKinds: [kind],
         ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
       };
     }),
