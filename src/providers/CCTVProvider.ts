@@ -761,7 +761,7 @@ export function fetchCCTVs(): CCTVData[] {
 // 'Tower'·'Bridge'·'Square' 같은 일반어는 넣지 않는다 — 방송국 탑·동네 다리까지 잡힌다.
 const LANDMARK_NAME_RE = new RegExp([
   'eiffel', 'colosseum', 'big ben', 'tower bridge', 'golden gate', 'statue of liberty', 'opera house',
-  'times square', 'shibuya', 'mt\\.? ?fuji', 'mount fuji', '富士', 'osaka castle', '大阪城', 'castle', 'castelul',
+  'times square', 'shibuya', 'mt\\.? ?fuji', 'mount fuji', '富士', 'osaka castle', '大阪城', 'castelul',
   'cathedral', 'basilica', 'acropolis', 'kremlin', 'sagrada', 'notre[- ]dame', 'tokyo tower', 'skytree',
   'rainbow bridge', 'gwangandaegyo', 'n seoul tower', 'gyeongbokgung', 'christ redeemer', 'redentor',
   'niagara', 'burj', 'marina bay', 'trevi', 'piazza san marco', 'brandenburg', 'matterhorn',
@@ -772,8 +772,17 @@ const LANDMARK_NAME_RE = new RegExp([
 const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF };
 for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) _landmarkNameOf[c.id] = c.city;
 
+// 도로 이름에 명소 낱말이 섞인 교통 카메라(홍콩 'Castle Peak Road' 등)가 금색 별로 뜨던 문제(2026-12-12 사용자 지적)
+const ROAD_NAME_RE = /\b(rd|road|highway|hwy|interchange|expressway|motorway|tunnel|street|st|ave|avenue|bound|ramp|junction|i-\d+|sr \d+|us-?\d+)\b/i;
+function isTrafficCam(cam: CCTVData): boolean {
+  return cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || !!cam.categories?.includes('traffic') || ROAD_NAME_RE.test(cam.name);
+}
+
 export function isLandmarkCam(cam: CCTVData): boolean {
-  return cam.type === 'landmark' || cam.id in _landmarkNameOf || LANDMARK_NAME_RE.test(cam.name);
+  if (cam.type === 'landmark') return true;
+  // 교통 카메라는 명소 목록에 직접 연결된 것만(이름 낱말 맞추기는 하지 않음)
+  if (isTrafficCam(cam)) return cam.id in LANDMARK_OF;
+  return cam.id in _landmarkNameOf || LANDMARK_NAME_RE.test(cam.name);
 }
 
 /** CCTV 종류 (2026-12-12 레이어 선택) — 지도·근처 목록에서 종류별로 켜고 끈다.

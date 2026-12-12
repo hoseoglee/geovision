@@ -31,20 +31,23 @@ export function useSideCard(id: SideCardId): [boolean, (open: boolean) => void] 
   return [cur === id, (open) => setCurrent(open ? id : current === id ? null : current)];
 }
 
+/** PC: 왼쪽 패널 바로 오른쪽(패널을 접으면 왼쪽 끝). 폰: null(화면 양옆 여백만 두고 가득) */
+function cardLeft(anchor: HTMLElement | null): number | null {
+  if (!window.matchMedia('(min-width: 768px)').matches) return null;
+  const r = (anchor?.closest('[data-map-occluder="left"]') as HTMLElement | null)?.getBoundingClientRect();
+  return r && r.width > 40 ? Math.round(r.right + 12) : 12;
+}
+
 export function SideCard({
   id, title, anchorRef, onClose, children,
 }: { id: string; title: string; anchorRef: RefObject<HTMLElement | null>; onClose: () => void; children: ReactNode }) {
-  const [left, setLeft] = useState<number | null>(null);
+  // 첫 화면부터 제자리에(처음 한 순간 폰 배치=가로 가득으로 그려지면 CCTV 창이 그걸 재고 화면 끝으로 밀려났다)
+  const [left, setLeft] = useState<number | null>(() => cardLeft(anchorRef.current));
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // PC: 왼쪽 패널 바로 오른쪽에 붙인다(패널을 접으면 왼쪽 끝). 폰: 화면 양옆 여백만 두고 가득
-    const place = () => {
-      if (!window.matchMedia('(min-width: 768px)').matches) { setLeft(null); return; }
-      const panel = anchorRef.current?.closest('[data-map-occluder="left"]') as HTMLElement | null;
-      const r = panel?.getBoundingClientRect();
-      setLeft(r && r.width > 40 ? Math.round(r.right + 12) : 12);
-    };
+    const place = () => setLeft(cardLeft(anchorRef.current));
     place();
     window.addEventListener('resize', place);
     const t = setInterval(place, 600); // 패널 접기·펼치기 애니메이션 따라가기
