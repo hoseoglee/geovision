@@ -40,10 +40,12 @@ export interface ShipBBox { minLat: number; minLng: number; maxLat: number; maxL
  * bbox 를 주면 그 영역만, 없으면 전체 중 최근 수신 SHIP_RENDER_CAP 척.
  * 실패 시 빈 목록 — 시뮬레이션 폴백 없음.
  */
-export async function fetchShips(bbox?: ShipBBox | null): Promise<ShipData[]> {
-  const params = bbox
-    ? { bbox: [bbox.minLat, bbox.minLng, bbox.maxLat, bbox.maxLng].map((v) => v.toFixed(3)).join(',') }
-    : undefined;
+export async function fetchShips(bbox?: ShipBBox | null, limit?: number): Promise<ShipData[]> {
+  // 서버가 범위로 거르고 limit 만큼 고르게 솎아서 보낸다(전체 2.6MB 를 받지 않게)
+  const params = {
+    bbox: bbox ? [bbox.minLat, bbox.minLng, bbox.maxLat, bbox.maxLng].map((v) => v.toFixed(3)).join(',') : undefined,
+    limit: limit ? String(limit) : undefined,
+  };
   const res = await fetchFeed<ShipItem>('ships', { params, ttlMs: 20_000 });
   let items = res.items.filter((s) => typeof s?.lat === 'number' && typeof s?.lng === 'number');
   if (!bbox && items.length > SHIP_RENDER_CAP) {
