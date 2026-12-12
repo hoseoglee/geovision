@@ -10,6 +10,8 @@ L=~/.anima/state/geovision/live/livecams.lock
 mkdir -p ~/.anima/state/geovision/live
 exec 9>"$L"
 flock -n 9 || { echo "$(date '+%F %T') 다른 실행 중 — 건너뜀"; exit 0; }
+# 처음 대량 수집(state/live/run-yt.sh·run-post.sh)이 도는 동안은 같은 상태 파일을 쓰므로 건너뜀
+if pgrep -f 'run-(yt|post)\.sh' >/dev/null; then echo "$(date '+%F %T') 초기 수집 중 — 건너뜀"; exit 0; fi
 echo "$(date '+%F %T') 시작 $1"
 case "$1" in
   refresh)
