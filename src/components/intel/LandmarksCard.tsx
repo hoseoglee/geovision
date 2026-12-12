@@ -1,9 +1,9 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, MapPin, Play, Search } from 'lucide-react';
+import { Check, ChevronDown, MapPin, Play, Search } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
-import { camsForLandmark, scenicCities, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { MULTI_MAX, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, scenicCities, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -83,6 +83,8 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
   // 카메라가 여러 대인 명소는 펼쳐서 한 대씩 골라 본다(2026-12-12 사용자 요청)
   const [openName, setOpenName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
   const playing = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV);
+  const multi = useSyncExternalStore(subscribeMultiCCTVs, getMultiCCTVs);
+  const [fullMsg, setFullMsg] = useState(false);
 
   const play = (l: Lm, cam: CCTVData | undefined) => {
     // 카메라 좌표가 틀린 경우가 있어(예: 타임스스퀘어 '1560 Broadway View'가 브루클린 좌표) 명소에서 1.5km 넘으면 명소로 간다
@@ -149,15 +151,28 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                 </div>
                 {openName === l.name && (
                   <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={`${l.name} 카메라`}>
+                    <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? `동시 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : '네모를 체크하면 여러 대를 함께 봅니다'}</li>
                     {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
+                      const checked = multi.some((x) => x.id === c.id);
                       return (
-                        <li key={c.id}>
+                        <li key={c.id} className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            aria-label={`${cleanName(c)} 동시 보기에 ${checked ? '빼기' : '더하기'}`}
+                            onClick={() => setFullMsg(!toggleMultiCCTV(c))}
+                            className={`w-5 h-5 shrink-0 flex items-center justify-center rounded border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                              ${checked ? 'bg-amber-300 border-amber-300 text-zinc-900' : 'border-white/25 text-transparent hover:border-white/50'}`}
+                          >
+                            <Check size={12} aria-hidden="true" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => play(l, c)}
                             aria-current={on || undefined}
-                            className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                            className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                               ${on ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-300 hover:bg-white/[0.06]'}`}
                           >
                             <span className="text-[11px] text-zinc-500 w-4 shrink-0 text-right">{k + 1}</span>

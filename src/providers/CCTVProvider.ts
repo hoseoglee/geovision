@@ -608,6 +608,25 @@ export function getSelectedCCTV() {
   return _selectedCCTV;
 }
 
+// 여러 대 동시 보기(2026-12-12) — 명소 목록에서 체크한 카메라들. 너무 많으면 브라우저가 버거워 6대까지
+export const MULTI_MAX = 6;
+let _multi: CCTVData[] = [];
+let _multiListeners: (() => void)[] = [];
+export function getMultiCCTVs() { return _multi; }
+export function subscribeMultiCCTVs(fn: () => void) {
+  _multiListeners.push(fn);
+  return () => { _multiListeners = _multiListeners.filter((f) => f !== fn); };
+}
+/** 체크/해제. 가득 차면 false 를 돌려준다 */
+export function toggleMultiCCTV(c: CCTVData): boolean {
+  if (_multi.some((x) => x.id === c.id)) _multi = _multi.filter((x) => x.id !== c.id);
+  else if (_multi.length >= MULTI_MAX) return false;
+  else _multi = [..._multi, c];
+  _multiListeners.forEach((fn) => fn());
+  return true;
+}
+export function clearMultiCCTVs() { _multi = []; _multiListeners.forEach((fn) => fn()); }
+
 export function subscribeSelectedCCTV(fn: () => void) {
   _selectedListeners.push(fn);
   return () => {
