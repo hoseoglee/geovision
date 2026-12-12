@@ -90,6 +90,13 @@ export function flyTo(target: FlyTarget, layers: string[] = []) {
 export function focusEvent(ev: IntelEvent) {
   flyTo({ lat: ev.lat, lng: ev.lng, altKm: ALT_BY_KIND[ev.kind] ?? 1500 }, ev.layers);
   useAppStore.getState().setAreaBriefingTarget({ lat: ev.lat, lng: ev.lng });
+  useAppStore.getState().setMapFocus({ id: ev.id, lat: ev.lat, lng: ev.lng, label: ev.title });
+  useIntelStore.getState().setSelectedEventId(ev.id);
+}
+/** 지역 브리핑 안에서 근처 사건을 눌렀을 때 — 지도만 그곳으로 옮겨 짚고, 브리핑은 원래 지역에 둔다 */
+export function showEventOnMap(ev: IntelEvent) {
+  flyTo({ lat: ev.lat, lng: ev.lng, altKm: Math.min(ALT_BY_KIND[ev.kind] ?? 1500, 600) }, ev.layers);
+  useAppStore.getState().setMapFocus({ id: ev.id, lat: ev.lat, lng: ev.lng, label: ev.title });
   useIntelStore.getState().setSelectedEventId(ev.id);
 }
 

@@ -112,6 +112,15 @@ interface TooltipState {
   color: string;
 }
 
+/** 지역만 보기 반경 밖인지 (대권 거리) */
+function outsideRegion(f: { lat: number; lng: number; radiusKm: number } | null, lat: number, lng: number): boolean {
+  if (!f) return false;
+  const R = 6371, toR = Math.PI / 180;
+  const dLat = (lat - f.lat) * toR, dLng = (lng - f.lng) * toR;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(f.lat * toR) * Math.cos(lat * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a))) > f.radiusKm;
+}
+
 export default function Globe() {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Cesium.Viewer | null>(null);
@@ -194,6 +203,16 @@ export default function Globe() {
   const cctvKinds = useAppStore((s) => s.cctvKinds);
   const cameraTarget = useAppStore((s) => s.cameraTarget);
   const activeLayers = useAppStore((s) => s.activeLayers);
+  const regionFocus = useAppStore((s) => s.regionFocus);
+  const mapFocus = useAppStore((s) => s.mapFocus);
+  // 지역만 보기 중이면 반경 밖은 그리지 않는다(항공기·선박·군용기)
+  const regionFocusRef = useRef(regionFocus);
+  regionFocusRef.current = regionFocus;
+  const setRegionFocus = useAppStore((s) => s.setRegionFocus);
+  // 항공기·선박·군용기를 모두 끄면 지역만 보기도 푼다(다음에 켤 때 영문 모르고 일부만 보이지 않게)
+  useEffect(() => {
+    if (regionFocus && !['flights', 'ships', 'mil'].some((l) => activeLayers.includes(l))) setRegionFocus(null);
+  }, [activeLayers, regionFocus, setRegionFocus]);
   const setDataCounts = useAppStore((s) => s.setDataCounts);
   const setMouseCoords = useAppStore((s) => s.setMouseCoords);
   const setCameraAltitude = useAppStore((s) => s.setCameraAltitude);
@@ -1105,6 +1124,38 @@ export default function Globe() {
     return () => { setSelectedLabelAnchor(null); if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
   }, [selectedEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 지역만 보기: 반경을 원으로 보여 준다
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !regionFocus) return;
+    const ent = viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(regionFocus.lng, regionFocus.lat),
+      ellipse: {
+        semiMajorAxis: regionFocus.radiusKm * 1000, semiMinorAxis: regionFocus.radiusKm * 1000,
+        material: Cesium.Color.WHITE.withAlpha(0.04), outline: true, outlineColor: Cesium.Color.WHITE.withAlpha(0.55), outlineWidth: 2, height: 0,
+      },
+    });
+    return () => { if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
+  }, [regionFocus?.lat, regionFocus?.lng, regionFocus?.radiusKm]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 근처 사건·근처 생중계를 눌렀을 때 그 지점에 고리 + 이름표(선택 사건 고리와 같은 모양, 같은 사건이면 그쪽이 그림)
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !mapFocus || selectedEvent?.id === mapFocus.id) return;
+    const ent = viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(mapFocus.lng, mapFocus.lat),
+      point: { pixelSize: 22, color: Cesium.Color.TRANSPARENT, outlineColor: Cesium.Color.WHITE, outlineWidth: 2.5, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      label: {
+        text: mapFocus.label.length > 26 ? mapFocus.label.slice(0, 25) + '…' : mapFocus.label,
+        font: '600 14px Pretendard, system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+        showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#18181b').withAlpha(0.88),
+        backgroundPadding: new Cesium.Cartesian2(8, 5), pixelOffset: new Cesium.Cartesian2(0, -26),
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    });
+    return () => { if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
+  }, [mapFocus?.id, mapFocus?.lat, mapFocus?.lng, selectedEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // 위성 데이터 — PointPrimitiveCollection (Entity 대신, 성능 10배↑)
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -1369,6 +1420,7 @@ export default function Globe() {
       let count = 0;
       for (const f of flights) {
         if (f.onGround) continue;
+        if (outsideRegion(regionFocusRef.current, f.lat, f.lng)) continue;
         const bb = billboards.add({
           position: Cesium.Cartesian3.fromDegrees(f.lng, f.lat, (f.altitude || 10000)),
           image: AIRPLANE_SVG,
@@ -1417,7 +1469,7 @@ export default function Globe() {
     const interval = setInterval(updateFlights, 60_000);
 
     return () => { cancelled = true; clearInterval(interval); };
-  }, [activeLayers, setDataCounts, timelineMode]);
+  }, [activeLayers, setDataCounts, timelineMode, regionFocus]);
 
   // 지역 CCTV 더 받기 (2026-12-12) — CCTV 를 켜고 지도를 어느 지역 가까이(고도 1,500km 아래) 가져가면
   // 그 범위의 외부 공공 카메라(런던·홍콩·핀란드·캘리포니아 등)와 Windy 카메라를 받아 지도에 더한다.
@@ -1497,6 +1549,7 @@ export default function Globe() {
       const billboards = new Cesium.BillboardCollection({ scene: viewer!.scene });
       const list = ships.length > SHIP_RENDER_CAP ? ships.slice(0, SHIP_RENDER_CAP) : ships;
       for (const ship of list) {
+        if (outsideRegion(regionFocusRef.current, ship.lat, ship.lng)) continue;
         const color = SHIP_TYPE_COLORS[ship.shipType] || Cesium.Color.fromCssColorString('#4DA6FF');
         const bb = billboards.add({
           position: Cesium.Cartesian3.fromDegrees(ship.lng, ship.lat, 0),
@@ -1565,7 +1618,7 @@ export default function Globe() {
       if (moveTimer) clearTimeout(moveTimer);
       if (!viewer.isDestroyed()) viewer.camera.moveEnd.removeEventListener(onMoveEnd);
     };
-  }, [shipsActive, setDataCounts, setLastUpdated, timelineMode]);
+  }, [shipsActive, setDataCounts, setLastUpdated, timelineMode, regionFocus]);
 
   // Dark vessel gap polylines
   useEffect(() => {
@@ -2935,6 +2988,7 @@ export default function Globe() {
       const adsbLabels = new Cesium.LabelCollection({ scene: v.scene });
 
       for (const ac of aircraft) {
+        if (outsideRegion(regionFocusRef.current, ac.lat, ac.lng)) continue;
         const altMeters = ac.altitude * 0.3048;
         const pos = Cesium.Cartesian3.fromDegrees(ac.lng, ac.lat, altMeters);
 
@@ -3028,7 +3082,7 @@ export default function Globe() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [milActive, setDataCounts, setLastUpdated, timelineMode]);
+  }, [milActive, setDataCounts, setLastUpdated, timelineMode, regionFocus]);
 
   // ── Weather 오버레이 — 주요 도시 현재 기상 (10분 갱신) ──
   useEffect(() => {
@@ -4111,6 +4165,19 @@ export default function Globe() {
               {i === 0 ? <span className="font-bold">{line}</span> : line}
             </div>
           ))}
+        </div>
+      )}
+      {regionFocus && (
+        <div role="status" className="fixed top-[60px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pl-3 pr-1 py-1 rounded-full
+          bg-zinc-900/95 backdrop-blur-xl border border-white/15 shadow-xl text-[12px] text-zinc-100 max-w-[calc(100vw-24px)]">
+          <span className="truncate">{regionFocus.label ? `${regionFocus.label} 주변 ` : ''}{regionFocus.radiusKm}km 안의 항공기·선박만 표시 중</span>
+          <button
+            type="button"
+            onClick={() => setRegionFocus(null)}
+            className="shrink-0 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-zinc-50 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+          >
+            전 세계 보기
+          </button>
         </div>
       )}
       {contextMenu && (

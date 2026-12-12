@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, X, MapPin, Plane, Ship, ShieldAlert, Thermometer, Wind, ChevronRight, ExternalLink, RefreshCw, Sparkles, Eye } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { API, focusEvent, flyTo, useIntelStore, type IntelEvent } from '@/store/useIntelStore';
+import { API, showEventOnMap, flyTo, useIntelStore, type IntelEvent } from '@/store/useIntelStore';
 import {
   KindIcon, SEVERITY_META, timeAgo, distanceKm, Spinner, Sparkline, NearbyCctvButtons, onActivate,
 } from './intel/common';
@@ -71,16 +71,17 @@ function CitedText({ text, citations }: { text: string; citations: RegionRespons
   );
 }
 
-function EventRow({ ev }: { ev: IntelEvent }) {
+function EventRow({ ev, onShown }: { ev: IntelEvent; onShown?: (message: string) => void }) {
   const sev = SEVERITY_META[ev.severity] ?? SEVERITY_META.info;
-  const go = () => focusEvent(ev);
+  // 지도를 그 사건으로 옮겨 고리로 짚는다. 브리핑은 원래 지역 그대로(다른 지역으로 바뀌지 않게)
+  const go = () => { showEventOnMap(ev); onShown?.('사건 위치를 지도에 표시했습니다'); };
   return (
     <li
       role="button"
       tabIndex={0}
       onClick={go}
       onKeyDown={onActivate(go)}
-      aria-label={`${ev.title}, ${timeAgo(ev.time)}. 이동`}
+      aria-label={`${ev.title}, ${timeAgo(ev.time)}. 누르면 지도에서 위치를 보여 줍니다`}
       className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] cursor-pointer
         focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
     >
@@ -112,7 +113,7 @@ export default function AreaBriefingPanel() {
   const closeRef = useRef<HTMLButtonElement>(null);
   const activeLayers = useAppStore((s) => s.activeLayers);
   // 폰에서 타일을 눌러 시트를 닫은 뒤 같은 지역으로 돌아올 길
-  const [reopen, setReopen] = useState<{ target: { lat: number; lng: number }; label: string } | null>(null);
+  const [reopen, setReopen] = useState<{ target: { lat: number; lng: number }; message: string } | null>(null);
   useEffect(() => {
     if (!reopen) return;
     const id = setTimeout(() => setReopen(null), 8000);
@@ -185,14 +186,18 @@ export default function AreaBriefingPanel() {
   };
   const cancelSummary = () => { sumAbortRef.current?.abort(); setSumLoading(false); };
 
-  // 타일을 누르면: 그 종류 레이어를 켜고 이 지역으로 지도를 옮긴다. 폰은 시트가 지도를 가리므로 닫는다
+  // 지도에 무언가를 보여 준 뒤: 폰은 시트가 지도를 가리므로 닫고 '지역 다시 보기' 알림을 띄운다
+  const afterShown = (message: string) => {
+    if (!target || window.matchMedia('(min-width: 768px)').matches) return;
+    setReopen({ target, message });
+    setTarget(null);
+  };
+  // 타일을 누르면: 그 종류 레이어를 켜되 이 지역 반경 안의 것만 그리고(전 세계 X), 이 지역으로 지도를 옮긴다
   const showOnMap = (layer: string, label: string) => {
     if (!target) return;
+    useAppStore.getState().setRegionFocus({ lat: target.lat, lng: target.lng, radiusKm: RADIUS_KM, label: data?.place || undefined });
     flyTo({ lat: target.lat, lng: target.lng, altKm: 900 }, [layer]);
-    if (!window.matchMedia('(min-width: 768px)').matches) {
-      setReopen({ target, label });
-      setTarget(null);
-    }
+    afterShown(`이 지역 ${label}${objParticle(label)} 지도에 표시했습니다`);
   };
 
   useEffect(() => {
@@ -229,7 +234,7 @@ export default function AreaBriefingPanel() {
       <div role="status" className="md:hidden fixed left-3 right-3 bottom-24 z-50 flex items-center gap-2 px-3 py-2.5 rounded-xl
         bg-zinc-900/95 backdrop-blur-xl border border-white/15 shadow-2xl text-[12.5px] text-zinc-100">
         <Eye size={14} aria-hidden="true" className="text-zinc-300 shrink-0" />
-        <span className="flex-1 min-w-0 truncate">{reopen.label}{objParticle(reopen.label)} 지도에 표시했습니다</span>
+        <span className="flex-1 min-w-0 truncate">{reopen.message}</span>
         <button
           type="button"
           onClick={() => { setTarget(reopen.target); setReopen(null); }}
@@ -391,11 +396,11 @@ export default function AreaBriefingPanel() {
           <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1.5">근처 사건 {events.length > 0 && `${events.length}건`}</h3>
           {events.length === 0
             ? <p className="text-[12px] text-zinc-500">{loading ? '찾는 중…' : '반경 안에 눈에 띄는 사건이 없습니다.'}</p>
-            : <ul className="space-y-1">{events.slice(0, 6).map((ev) => <EventRow key={ev.id} ev={ev} />)}</ul>}
+            : <ul className="space-y-1">{events.slice(0, 6).map((ev) => <EventRow key={ev.id} ev={ev} onShown={afterShown} />)}</ul>}
         </section>
 
         {/* 생중계 */}
-        <NearbyCctvButtons lat={target.lat} lng={target.lng} />
+        <NearbyCctvButtons lat={target.lat} lng={target.lng} onShown={afterShown} />
         <SatCompareButton target={{ lat: target.lat, lng: target.lng, label: data?.place || '고른 지점' }} />
 
         {/* 더 자세히 — 보도 급증, 추세 */}
