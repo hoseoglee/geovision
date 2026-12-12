@@ -1,4 +1,18 @@
+---
+id: 01KNYHAFR43EQPZ6F7Q1195PPX
+urn: urn:anima:skill:anima:aws
+name: aws
+description: |
+  AWS 서비스를 CLI로 제어하는 스킬. Lambda, API Gateway, S3, DynamoDB, EC2 등 주요 서비스를 관리한다.
+  트리거: "AWS", "아마존", "람다", "lambda", "S3", "EC2", "DynamoDB", "API Gateway", "aws 배포", "서버리스 배포"
+  DO NOT TRIGGER: AWS 계정 생성/가입 안내만 요청, 단순 요금 질문, Hermes 플랫폼 자체의 배포/운영(→ hermes), AWS 아닌 일반 인프라/CI-CD(→ devops)
+user_invocable: true
+---
 # AWS Skill
+
+## 사용자에게 주는 가치
+- **AWS 서비스 선택/설정/비용 최적화 가이드**
+
 
 AWS 서비스를 CLI로 제어하는 스킬. Lambda, API Gateway, S3, DynamoDB, EC2 등 주요 서비스를 관리한다.
 
@@ -310,13 +324,7 @@ aws cloudwatch put-metric-alarm \
    # 암호화
    ~/.anima/scripts/secret.sh encrypt
    ```
-5. 연결 확인:
-   ```bash
-   export AWS_ACCESS_KEY_ID=$(~/.anima/scripts/secret.sh get aws.access_key_id)
-   export AWS_SECRET_ACCESS_KEY=$(~/.anima/scripts/secret.sh get aws.secret_access_key)
-   export AWS_DEFAULT_REGION=$(~/.anima/scripts/secret.sh get aws.region)
-   aws sts get-caller-identity
-   ```
+5. 연결 확인: 위 "AWS 인증 설정" 섹션의 3개 export 명령 실행 후 `aws sts get-caller-identity`
 
 ## 검증 기준
 
@@ -331,3 +339,14 @@ aws cloudwatch put-metric-alarm \
 | 날짜 | 변경 내용 | 트리거 |
 |------|----------|--------|
 | 2026-03-13 | 초기 생성 | 사용자 요청 |
+
+## Clio 컨텍스트 활용 (L4 원칙)
+
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
+
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
+
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

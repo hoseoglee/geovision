@@ -1,171 +1,32 @@
 ---
+urn: urn:anima:skill:anima:pilot
+id: 01KNYHAFPZZ0FPNRZKR2R5794N
 name: pilot
 description: |
-  AI 업무 대행 파일럿 — 회사 업무를 화면을 보면서 대신 처리하는 시스템의 진입점.
-  환경맵/플레이북/교훈을 로드하고, screen_agent로 실행하고, 결과를 학습한다.
-  트리거: "파일럿", "pilot", "업무 대행해줘", "대신 해줘", "PC에서 ~해줘"
-  DO NOT TRIGGER: KVM 서버 개발(→ developer), screen_agent 스킬 자체 수정, 로컬 파일 작업
-user_invocable: true
+  ⚠️ work_assist 스킬로 통합됨 (2026-07-18). "파일럿", "pilot", "업무 대행해줘", "대신 해줘" 등은
+  이제 work_assist가 처리합니다. project_pilot(Python 엔진)의 evolution.py(정량적 자동 폐기)·
+  planner.py(앱 키워드 라우팅) 개념은 work_assist SKILL.md에 이식되었습니다.
+  이 스킬은 work_assist로 자동 리다이렉트됩니다.
+  DO NOT TRIGGER: 항상 work_assist를 대신 호출하세요.
+user_invocable: false
 ---
+# ⚠️ pilot → work_assist 통합 완료
 
-# Pilot — AI 업무 대행 파일럿
+이 스킬은 **work_assist**로 통합되었습니다 (2026-07-18, fable 감사 후속 — pilot/work_assist 트리거 중복 정리).
 
-> 회사 업무를 화면을 보면서 대신 처리하고, 쓸수록 똑똑해지는 시스템.
+**배경**: pilot(`~/workspace/project_pilot/`, 168개 파일 규모의 독립 Python 엔진 — context.py/planner.py/evolution.py/learner.py/playbook.py)과 work_assist(`~/papyrus/projects/project_view/pc_knowledge/`, 마크다운 지식 기반)가 "회사 업무를 화면 보면서 대신 처리"라는 같은 목적을 서로 다른 백엔드로 구현하고 있었습니다. work_assist가 실제 회사 업무(Outlook/Teams/Jenkins/K8S 등)에 이미 검증된 지식을 갖고 있어 work_assist를 기준으로 통합하기로 사용자가 결정했습니다.
 
----
+- "파일럿", "pilot", "업무 대행해줘", "대신 해줘" 등의 트리거는 이제 **work_assist** 스킬이 처리합니다.
+- project_pilot의 유용한 개념(성공/실패율 기반 워크플로우 자동 폐기, 앱 키워드 라우팅)은 work_assist SKILL.md의 "품질 추적·자동 폐기"/"앱 키워드 라우팅" 절로 이식되었습니다.
+- `~/workspace/project_pilot/` 코드 자체는 삭제하지 않고 아카이브 상태로 보존됩니다 (`ARCHIVED.md` 참조).
 
-## 실행 흐름
+## Clio 컨텍스트 활용 (L4 원칙)
 
-```
-사용자: "파일럿, 메일 보내줘"
-         │
-    [1] 컨텍스트 로드
-         ├─ ~/papyrus/areas/업무PC_환경맵.md (PC_B 상태)
-         ├─ ~/workspace/project_pilot/playbooks/ (학습된 절차)
-         ├─ ~/.anima/soul/memory/lessons.md (관련 교훈)
-         └─ ~/.anima/soul/memory/preferences.md (사용자 선호)
-         │
-    [2] 플레이북 탐색
-         ├─ 있음 → 플레이북 기반 실행 (빠르고 정확)
-         └─ 없음 → 자율 탐색 실행 (시행착오 허용)
-         │
-    [3] screen_agent로 실행
-         ├─ KVM 접속 (IP 자동 감지)
-         ├─ 스냅샷 → Vision 분석 → 액션
-         └─ 매 액션마다 트레이스 기록
-         │
-    [4] 학습
-         ├─ 성공 → 플레이북 생성/갱신
-         ├─ 실패 → 교훈 기록
-         └─ 환경 변화 → 환경맵 갱신
-```
+이 스킬은 L4 Agent Consumption 레이어에 속한다. 작업 시작 시 다음을 따른다.
 
----
+1. **컨텍스트 로드**: UserPromptSubmit 훅이 주입한 `[Clio Brief]` 블록이 있으면 먼저 읽어 관련 entity/events/reports를 파악한다. 없으면 `curl -s /api/clio/brief?q=<핵심키워드>` 또는 `bash ~/.anima/scripts/clio ask <키워드>` 로 조회.
+2. **결과 기록**: 스킬이 만들어내는 주요 산출물(보고서, decision, incident 등)은 Clio에 URN 등록 (clio-postwrite-hook.sh 자동 또는 `clio new --kind=... --urn=...` 명시).
+3. **L1/L2 직접 접근 금지**: Shield-DB(intel_items 등), Neo4j, JSONL에 직접 read/write하지 않는다. `/api/clio/*` (L3 intelligence API) 경유.
+4. **Clio 없을 때**: graceful degradation (브리프 비어있으면 선행 보고서 scan 등 폴백). 기본 기능은 Clio 의존 없이 돌아가야 하나, Clio 있으면 품질 향상.
 
-## 단계별 상세
-
-### [1] 컨텍스트 로드
-
-```bash
-# CLI로 확인 가능
-cd ~/workspace/project_pilot
-python main.py context 메일    # "메일" 관련 컨텍스트 로드
-```
-
-환경맵에서 PC_B 상태(설치된 앱, IP, 워크스페이스)를 파악하고,
-플레이북에서 해당 업무의 학습된 절차를 검색하고,
-교훈에서 관련 실패 패턴을 확인한다.
-
-### [2] 플레이북 탐색
-
-```bash
-python main.py playbooks           # 전체 목록
-python main.py playbook 메일_보내기  # 상세 절차
-```
-
-- **확정(confirmed)** 플레이북: 2회+ 성공한 검증된 절차 → 그대로 따라 실행
-- **후보(candidate)** 플레이북: 1회 성공한 절차 → 참고하되 유연하게 실행
-- **없음**: screen_agent의 자율 탐색으로 수행
-
-### [3] 실행 — 키보드 우선 (HID Only)
-
-**IMPORTANT — PC_B와 네트워크 직접 통신 불가. HID(키보드/마우스)가 유일한 인터페이스.**
-**마우스 좌표 클릭은 최후 수단. 키보드만으로 수행한다.**
-
-```
-실행 우선순위:
-  1. AutoHotkey 단축키 (Ctrl+Alt+A → AWS, Ctrl+Alt+G → GitHub 등)
-  2. Vimium (브라우저에서 f키 → 힌트 알파벳 입력)
-  3. Windows 키보드 (Win+숫자, Ctrl+L, Tab, Alt, Enter)
-  4. KVM 마우스 (큰 타겟만, 위 3가지 불가능할 때만)
-```
-
-**자율 시행착오 학습은 여전히 동작한다:**
-
-**매 액션마다 기록하는 것:**
-- 액션 전/후 화면 상태 변화 (뭐가 바뀌었는지)
-- 실패 시: 뭘 시도했고, 왜 안 됐고, 대신 뭘 했고, 됐는지
-- 성공 시: 어떤 방법이 효과적이었는지
-- 새로 발견한 환경 정보 (앱 위치, UI 구조, 로딩 시간 등)
-
-**폴백 시행착오 패턴:**
-- 단축키 안 먹힘 → 마우스 클릭 시도 → 성공 시 "이 앱에서는 마우스가 나음" 학습
-- 좌표 빗나감 → ±10px 보정 → 성공 시 정확한 좌표 학습
-- 앱 안 열림 → 로딩 대기 추가 → 성공 시 "이 앱은 N초 대기 필요" 학습
-
-### [4] 학습
-
-**사용자 개입 없이 자동으로** 학습 프로세스를 수행한다:
-
-1. **성공 시**:
-   - 플레이북 없었으면 → 후보(candidate) 플레이북 자동 생성
-   - 플레이북 있었으면 → 성공 횟수 +1, 2회 도달 시 확정(confirmed) 승격
-   - 시행착오가 있었으면 → 최종 성공 경로만 플레이북에 저장 (실패 경로 제거)
-2. **실패 시**:
-   - 교훈을 lessons.md에 기록 (분류: ui-pattern / app-behavior / workflow)
-   - 시행착오 과정도 기록 → 다음에 같은 실패 회피
-3. **시행착오에서 배움**:
-   - "A를 했는데 안 됐고, B를 했더니 됐다" → 자동 교훈: "A 대신 B를 먼저 시도할 것"
-   - 폴백이 성공했으면 → effective 패턴으로 기록
-   - 플레이북 있었으면 → 실패 횟수 +1
-3. **환경 변화 발견 시**:
-   - 업무PC_환경맵.md 자동 갱신
-
----
-
-## 진화 분석
-
-```bash
-cd ~/workspace/project_pilot
-python main.py evolve
-```
-
-주기적으로 실행하여 시스템 전체를 점검:
-- 실패율 높은 플레이북 → 절차 재검토 제안
-- 오래된 후보 플레이북 → 재실행하여 확정 필요
-- UI 패턴 교훈 누적 → screen_agent 스킬 업데이트 제안
-- 성공 5회+ 플레이북 → 규칙 승격 후보
-
----
-
-## 사용 예시
-
-```
-사용자: "파일럿, 크롬에서 유튜브 열어줘"
-파일럿: [환경맵: Chrome 설치됨] [플레이북: 없음] → 자율 탐색
-        → 작업표시줄 Chrome 클릭 → Ctrl+L → youtube.com → Enter
-        → 성공! 플레이북 "크롬에서_유튜브_열기" 후보 생성
-
-사용자: "파일럿, 크롬에서 유튜브 열어줘" (2회째)
-파일럿: [플레이북: 후보 있음] → 플레이북 기반 실행 (더 빠름)
-        → 성공! 플레이북 확정(confirmed) 승격
-```
-
----
-
-## 관련 프로젝트
-
-| 레이어 | 프로젝트/스킬 | 역할 |
-|--------|-------------|------|
-| 두뇌 | **pilot** (이 스킬) + project_pilot | 판단/학습/플레이북 |
-| 손 | screen_agent | 화면 제어 엔진 |
-| 신경계 | project_view | KVM 하드웨어 서버 |
-| 지식 | 업무PC_환경맵.md | PC_B 환경 SSOT |
-| 학습 | lessons.md / preferences.md | 교훈/선호 축적 |
-
----
-
-## 검증 기준
-
-- [ ] 컨텍스트 로드 (환경맵 + 플레이북 + 교훈) 수행됨
-- [ ] 플레이북이 있으면 플레이북 기반 실행
-- [ ] screen_agent로 실제 화면 조작 수행됨
-- [ ] 성공 시 플레이북 생성/갱신됨
-- [ ] 실패 시 교훈 기록됨
-- [ ] 작업 완료 후 /api/release 호출됨
-
-## 변경 이력
-
-| 날짜 | 변경 내용 | 트리거 |
-|------|----------|--------|
-| 2026-03-28 | 초기 생성 — project_pilot의 Anima 스킬 진입점 | 사용자 요청 |
+상세: persona.md "Clio 기반 에이전트 원칙" 섹션, 아키텍처.md "4계층 레이어 아키텍처" 섹션.

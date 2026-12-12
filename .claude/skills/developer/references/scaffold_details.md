@@ -1,3 +1,7 @@
+---
+id: 01KNYHAF1ZECH66ZQF0PBA9EQG
+urn: urn:anima:doc:anima:scaffold_details
+---
 # Scaffold 상세 (Phase 2 참조)
 
 ## 폴더 구조 표준
