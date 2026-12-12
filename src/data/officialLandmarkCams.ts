@@ -4,6 +4,18 @@
 import type { CCTVData } from '../providers/CCTVProvider';
 
 export const OFFICIAL_LANDMARK_CCTVS: CCTVData[] = [
+  // 2026-12-13 극지 연구기지 공식 카메라 — 몇 분마다 새로 찍는 사진(확인 시 2~10분 전 사진). 다산기지는 공개 카메라가 없어 같은 마을의 노르웨이 관측소 카메라로
+  { id: 'polar-zeppelin', name: 'Zeppelin 관측소 (노르웨이극지연구소)', city: '스발바르 뉘올레순 (다산기지 마을)', country: 'SJ', lat: 78.9072, lng: 11.8867, embedUrl: '', imageUrl: 'https://next.api.npolar.no/dataset/9fd6dae0-863b-11e2-8036-005056ad0004/attachment/_blob?take=1&order=created:desc', pageUrl: 'https://data.npolar.no/dataset/9fd6dae0-863b-11e2-8036-005056ad0004', provider: '노르웨이극지연구소', type: 'landmark', source: 'official' },
+  { id: 'polar-summit-ebf', name: 'Summit 기지 EBF', city: '그린란드 서밋 기지', country: 'GL', lat: 72.5796, lng: -38.4592, embedUrl: '', imageUrl: 'https://arosaweather.blob.core.windows.net/aro-sc-weather/ebf.jpg', pageUrl: 'https://battellearcticgateway.org/summit-weather/', provider: 'NSF Summit', type: 'landmark', source: 'official' },
+  { id: 'polar-summit-flightline', name: 'Summit 기지 활주로', city: '그린란드 서밋 기지', country: 'GL', lat: 72.5796, lng: -38.4592, embedUrl: '', imageUrl: 'https://arosaweather.blob.core.windows.net/aro-sc-weather/flightline.jpg', pageUrl: 'https://battellearcticgateway.org/summit-weather/', provider: 'NSF Summit', type: 'landmark', source: 'official' },
+  { id: 'polar-summit-smg', name: 'Summit 기지 SMG', city: '그린란드 서밋 기지', country: 'GL', lat: 72.5796, lng: -38.4592, embedUrl: '', imageUrl: 'https://arosaweather.blob.core.windows.net/aro-sc-weather/smg.jpg', pageUrl: 'https://battellearcticgateway.org/summit-weather/', provider: 'NSF Summit', type: 'landmark', source: 'official' },
+  { id: 'polar-brw-tower', name: 'NOAA 배로 관측소 탑', city: '알래스카 우트키아비크 관측소', country: 'US', lat: 71.323, lng: -156.6114, embedUrl: '', imageUrl: 'https://gml.noaa.gov/webdata/brw/webcam/tower.jpg', pageUrl: 'https://gml.noaa.gov/obop/brw/livecamera.html', provider: 'NOAA', type: 'landmark', source: 'official' },
+  { id: 'polar-brw-town', name: 'NOAA 배로 관측소 마을 방향', city: '알래스카 우트키아비크 관측소', country: 'US', lat: 71.323, lng: -156.6114, embedUrl: '', imageUrl: 'https://gml.noaa.gov/webdata/brw/webcam/town.jpg', pageUrl: 'https://gml.noaa.gov/obop/brw/livecamera.html', provider: 'NOAA', type: 'landmark', source: 'official' },
+  { id: 'polar-utq-seaice', name: '우트키아비크 해빙 카메라 (UAF)', city: '알래스카 우트키아비크 관측소', country: 'US', lat: 71.2925, lng: -156.788, embedUrl: '', imageUrl: 'https://seaice.alaska.edu/wp-content/uploads/2024/04/Utq_seaicecam_current-scaled.jpg', pageUrl: 'https://seaice.alaska.edu/coastal-ice-observations/utqiagvik/', provider: 'UAF', type: 'landmark', source: 'official' },
+  { id: 'polar-casey', name: 'Casey 기지 (호주)', city: '남극 케이시 기지', country: 'AQ', lat: -66.2821, lng: 110.5276, embedUrl: '', imageUrl: 'https://images.antarctica.gov.au/webcams/casey/latest.jpg', pageUrl: 'https://www.antarctica.gov.au/antarctic-operations/webcams/casey/', provider: '호주남극국', type: 'landmark', source: 'official' },
+  { id: 'polar-davis', name: 'Davis 기지 (호주)', city: '남극 데이비스 기지', country: 'AQ', lat: -68.5766, lng: 77.9674, embedUrl: '', imageUrl: 'https://images.antarctica.gov.au/webcams/davis/latest.jpg', pageUrl: 'https://www.antarctica.gov.au/antarctic-operations/webcams/davis/', provider: '호주남극국', type: 'landmark', source: 'official' },
+  { id: 'polar-mawson', name: 'Mawson 기지 (호주)', city: '남극 모슨 기지', country: 'AQ', lat: -67.6027, lng: 62.8738, embedUrl: '', imageUrl: 'https://images.antarctica.gov.au/webcams/mawson/latest.jpg', pageUrl: 'https://www.antarctica.gov.au/antarctic-operations/webcams/mawson/', provider: '호주남극국', type: 'landmark', source: 'official' },
+  { id: 'polar-spo', name: '남극점 NOAA 관측소', city: '남극점', country: 'AQ', lat: -89.9969, lng: -24.8, embedUrl: '', imageUrl: 'https://gml.noaa.gov/webdata/spo/webcam/cmdlfullsize.jpg', pageUrl: 'https://gml.noaa.gov/obop/spo/livecamera.html', provider: 'NOAA', type: 'landmark', source: 'official' },
   // 2026-12-13 사용자 지정(ISS·삿포로·도쿄만·한강·하네다) + 북극권 실시간 방송 — 모두 방송 중·외부 재생 허용 확인
   { id: 'curated-4QJEibrt9B8', name: 'ISS Live 24/7 (Dream Trips)', city: '국제우주정거장(ISS)', country: 'US', lat: 29.5593, lng: -95.09, embedUrl: 'https://www.youtube.com/embed/4QJEibrt9B8?autoplay=1&mute=1', type: 'landmark', source: 'youtube' },
   { id: 'curated-tj4knR4r1UU', name: 'NASA Live Stream of Earth from Space (afarTV)', city: '국제우주정거장(ISS)', country: 'US', lat: 29.5593, lng: -95.09, embedUrl: 'https://www.youtube.com/embed/tj4knR4r1UU?autoplay=1&mute=1', type: 'landmark', source: 'youtube' },
@@ -71,6 +83,13 @@ export const EXTRA_LANDMARKS: { cc: string; country: string; name: string; lat: 
   { cc: 'GL', country: '그린란드', name: '그린란드 일룰리사트 빙하', lat: 69.2198, lng: -51.0986 },
   { cc: 'US', country: '미국', name: '알래스카 페어뱅크스', lat: 64.8378, lng: -147.7164 },
   { cc: 'SE', country: '스웨덴', name: '스웨덴 라플란드', lat: 66.6, lng: 19.8 },
+  { cc: 'SJ', country: '노르웨이', name: '스발바르 뉘올레순 (다산기지 마을)', lat: 78.9072, lng: 11.8867 },
+  { cc: 'GL', country: '그린란드', name: '그린란드 서밋 기지', lat: 72.5796, lng: -38.4592 },
+  { cc: 'US', country: '미국', name: '알래스카 우트키아비크 관측소', lat: 71.323, lng: -156.6114 },
+  { cc: 'AQ', country: '남극', name: '남극 케이시 기지', lat: -66.2821, lng: 110.5276 },
+  { cc: 'AQ', country: '남극', name: '남극 데이비스 기지', lat: -68.5766, lng: 77.9674 },
+  { cc: 'AQ', country: '남극', name: '남극 모슨 기지', lat: -67.6027, lng: 62.8738 },
+  { cc: 'AQ', country: '남극', name: '남극점', lat: -89.9969, lng: -24.8 },
   // 아래 둘은 world-landmarks.tsv 에도 있다(채우기 결과가 반영되면 중복 없이 그쪽을 쓴다)
   { cc: 'CA', country: '캐나다', name: '처칠 북극곰', lat: 58.7684, lng: -94.165 },
   { cc: 'NO', country: '노르웨이', name: '노르카프', lat: 71.171, lng: 25.7838 },
