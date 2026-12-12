@@ -22,6 +22,7 @@ import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
+import ErrorBoundary from './ErrorBoundary';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
 const CORE_LAYERS: { id: string; label: string }[] = [
@@ -477,7 +478,7 @@ export default function ControlPanel() {
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsLauncher /></div>
           {/* 주요 명소 — 사건 아래. 폰 서랍에서도 보인다 */}
-          <LandmarksLauncher />
+          <ErrorBoundary label="주요 명소"><LandmarksLauncher /></ErrorBoundary>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}

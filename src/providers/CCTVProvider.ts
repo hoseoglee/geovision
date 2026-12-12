@@ -905,7 +905,8 @@ export function scenicCities(): ScenicCity[] {
     // 유튜브 방송은 도시를 비추는 것(type city)만 전경으로 친다
     if (!(k === 'scenic' || (k === 'broadcast' && c.type === 'city'))) continue;
     const key = `${c.country}|${city.toLowerCase()}`;
-    const g = m.get(key) ?? { cc: c.country.toUpperCase(), city, lat: c.lat, lng: c.lng, cams: [] };
+    // 외부 카메라는 나라를 'South Korea' 같은 이름으로 줄 때가 있다 — 2글자 코드만 대문자로, 이름은 그대로
+    const g = m.get(key) ?? { cc: /^[a-z]{2}$/i.test(c.country) ? c.country.toUpperCase() : c.country, city, lat: c.lat, lng: c.lng, cams: [] };
     g.cams.push(c);
     m.set(key, g);
   }

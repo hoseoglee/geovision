@@ -25,6 +25,7 @@ function setCurrent(v: SideCardId | null) {
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 /** 바깥(폰 하단 막대·동시 보기 창)에서 카드 열기 */
 export function openSideCard(id: SideCardId) { setCurrent(id); }
+export function closeSideCard() { setCurrent(null); }
 /** 카드가 열리고 닫힐 때 — CCTV 창이 카드를 피해 자리를 옮기는 데 쓴다 */
 export const subscribeSideCard = subscribe;
 
@@ -77,7 +78,7 @@ export function SideCard({
           type="button"
           onClick={onClose}
           aria-label={`${title} 닫기 (Esc)`}
-          className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+          className="w-10 h-10 -m-1 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
           <X size={16} aria-hidden="true" />
         </button>

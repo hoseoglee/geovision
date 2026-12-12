@@ -15,6 +15,8 @@ import { MenuCardItem } from './SideCard';
 type Lm = { cc: string; country: string; name: string; lat: number; lng: number; n: number; cams?: CCTVData[] };
 const camsOf = (l: Lm) => l.cams ?? camsForLandmark(l.name);
 const regionKo = (() => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }); } catch { return null; } })();
+// 2026-12-13: 코드가 아닌 값('South Korea')이 들어오면 Intl 이 예외를 던져 앱 전체가 꺼졌다 → 2글자 코드만, 실패해도 그대로
+const countryKo = (cc: string) => { if (!/^[A-Z]{2}$/.test(cc)) return cc; try { return regionKo?.of(cc) ?? cc; } catch { return cc; } };
 const CITY_SHOW = 300;
 
 export function LandmarksLauncher() {
@@ -28,7 +30,7 @@ export function LandmarksLauncher() {
   const cities: Lm[] = useMemo(() => {
     const koOf = new Map(WORLD_LANDMARKS.map((l) => [l.cc, l.country]));
     return scenicCities().map((c) => ({
-      cc: c.cc, country: koOf.get(c.cc) ?? regionKo?.of(c.cc) ?? c.cc, name: c.city, lat: c.lat, lng: c.lng, n: c.cams.length, cams: c.cams,
+      cc: c.cc, country: koOf.get(c.cc) ?? countryKo(c.cc), name: c.city, lat: c.lat, lng: c.lng, n: c.cams.length, cams: c.cams,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all]);
@@ -151,7 +153,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                 </div>
                 {openName === l.name && (
                   <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={`${l.name} 카메라`}>
-                    <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? `동시 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : '누르면 체크되어 오른쪽 창에 더해지고, 다시 누르면 빠집니다'}</li>
+                    <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? `동시 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : `누르면 체크되어 ${window.matchMedia('(min-width: 768px)').matches ? '오른쪽' : '아래'} 창에 더해지고, 다시 누르면 빠집니다`}</li>
                     {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
                       const checked = multi.some((x) => x.id === c.id);

@@ -36,6 +36,7 @@ const TimelineBar = lazy(() => import('./components/TimelineBar'));
 const ISSLiveStream = lazy(() => import('./components/ISSLiveStream'));
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
+import ErrorBoundary from './components/ErrorBoundary';
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
@@ -131,7 +132,7 @@ export default function App() {
       <Suspense fallback={null}>
         <ISSLiveStream />
         <CCTVViewer />
-        <CCTVWall />
+        <ErrorBoundary label="카메라 보기"><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
         <ExposureCheckPanel />
         <KeyboardShortcuts />
