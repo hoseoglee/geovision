@@ -71,4 +71,7 @@ export const EXTRA_LANDMARKS: { cc: string; country: string; name: string; lat: 
   { cc: 'GL', country: '그린란드', name: '그린란드 일룰리사트 빙하', lat: 69.2198, lng: -51.0986 },
   { cc: 'US', country: '미국', name: '알래스카 페어뱅크스', lat: 64.8378, lng: -147.7164 },
   { cc: 'SE', country: '스웨덴', name: '스웨덴 라플란드', lat: 66.6, lng: 19.8 },
+  // 아래 둘은 world-landmarks.tsv 에도 있다(채우기 결과가 반영되면 중복 없이 그쪽을 쓴다)
+  { cc: 'CA', country: '캐나다', name: '처칠 북극곰', lat: 58.7684, lng: -94.165 },
+  { cc: 'NO', country: '노르웨이', name: '노르카프', lat: 71.171, lng: 25.7838 },
 ];
