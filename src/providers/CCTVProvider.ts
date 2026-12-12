@@ -37,6 +37,8 @@ export interface CCTVData {
   provider?: string;
   /** HLS(m3u8) 실시간 영상 — 국내 ITS CCTV. 서버 프록시 경유 주소 */
   hlsUrl?: string;
+  /** 전 세계 라이브 카메라(livecams)의 장면 종류(city_music·beach·harbor·traffic·wildlife …) — '전경/교통/기타' 분류에 쓴다 */
+  liveKind?: string;
   heading?: number; // 카메라 방향 (0=North, 90=East, 180=South, 270=West)
   tilt?: number; // 카메라 틸트 (음수=하향, 양수=상향)
 }
@@ -737,6 +739,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
         id: c.id, name: c.name, city: c.city, country: c.country, lat: c.lat, lng: c.lng, embedUrl: c.embedUrl || '',
         imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
         ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
+        ...(c.src === 'livecams' ? { liveKind: c.kind || 'other' } : {}),
         // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
         // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
         ...(c.src === 'livecams'
@@ -845,8 +848,11 @@ const SCENIC_CATEGORIES = new Set([
   'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'harbor', 'island',
   'square', 'village', 'building', 'park', 'forest', 'bay',
 ]);
+// 라이브 카메라 장면 → 종류. EarthCam 의 유튜브 웹캠처럼 도시·바다·산 전경은 '전경', 도로는 '교통', 동물·날씨·공항 등은 '기타'
+const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'harbor', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano']);
 export function cctvKindOf(cam: CCTVData): CctvKind {
   if (isLandmarkCam(cam)) return 'landmark';
+  if (cam.liveKind) return cam.liveKind === 'traffic' || cam.liveKind === 'railway' ? 'traffic' : LIVE_SCENIC.has(cam.liveKind) ? 'scenic' : 'webcam';
   if (cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || cam.categories?.includes('traffic')) return 'traffic';
   // SkylineWebcams·EarthCam(색인된 유튜브 웹캠 포함)은 관광지 전경 중심, Windy 는 카테고리로 판정
   if (cam.source === 'skyline' || cam.source === 'earthcam') return 'scenic';

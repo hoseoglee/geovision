@@ -151,7 +151,7 @@ export function useNearbyCctvs(lat: number | undefined, lng: number | undefined,
   return useMemo(() => {
     if (lat == null || lng == null) return [] as (CCTVData & { km: number })[];
     return all
-      .filter((c) => c.embedUrl)
+      .filter((c) => c.embedUrl || c.hlsUrl) // HLS 실시간(국내 ITS·미국 주 교통국)도 생중계
       .map((c) => ({ ...c, km: distanceKm(lat, lng, c.lat, c.lng) }))
       .filter((c) => c.km <= maxKm)
       .sort((a, b) => a.km - b.km)
