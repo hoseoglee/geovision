@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -194,54 +194,85 @@ export default function ControlPanel() {
   const [collapsed, setCollapsed] = useState(false);
   const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
   const historyOpen = useIntelStore((s) => s.historyOpen);
+  // 폰에서는 이 패널이 기본으로 숨겨져 레이어를 켜고 끌 방법이 없었다(2026-12-12) → 아래 사건 시트의 [지도 메뉴] 로 서랍처럼 연다
+  const mobileOpen = useIntelStore((s) => s.mobilePanelOpen);
+  const setMobileOpen = useIntelStore((s) => s.setMobilePanelOpen);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, setMobileOpen]);
 
   return (
-    <div className="fixed top-0 left-0 h-full z-50 hidden md:flex">
+    <>
+    {mobileOpen && (
+      <div className="md:hidden fixed inset-0 z-[55] bg-black/50" aria-hidden="true" onClick={() => setMobileOpen(false)} />
+    )}
+    <div
+      className={`fixed top-0 left-0 h-full ${mobileOpen ? 'flex z-[60] w-[min(20rem,86vw)]' : 'hidden z-50'} md:flex md:z-50 md:w-auto`}
+      role={mobileOpen ? 'dialog' : undefined}
+      aria-modal={mobileOpen || undefined}
+      aria-label={mobileOpen ? '지도 메뉴' : undefined}
+    >
       {/* data-map-occluder: 지도 라벨 정리가 이 패널 오른쪽 끝까지는 라벨을 두지 않는다 */}
       <div
         data-map-occluder="left"
-        className={`h-full bg-zinc-900/85 backdrop-blur-md border-r border-white/10
+        className={`h-full ${mobileOpen ? 'bg-zinc-900/[0.97]' : 'bg-zinc-900/85'} backdrop-blur-md border-r border-white/10
           transition-all duration-300 overflow-hidden flex flex-col
-          ${collapsed ? 'w-0 opacity-0' : 'w-80 opacity-100'}`}
-        aria-hidden={collapsed}
+          w-full ${collapsed ? 'md:w-0 md:opacity-0' : 'md:w-80'}`}
+        aria-hidden={!mobileOpen && collapsed}
       >
-        <div className="px-4 pt-3 pb-2 border-b border-white/10 flex-shrink-0">
-          <h2 className="text-zinc-50 text-[15px] font-semibold">GeoVision</h2>
-          <p className="text-zinc-500 text-[11px] mt-0.5">지금 세계에서 일어나는 일</p>
+        <div className="px-4 pt-3 pb-2 border-b border-white/10 flex-shrink-0 flex items-start gap-2">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-zinc-50 text-[15px] font-semibold">GeoVision</h2>
+            <p className="text-zinc-500 text-[11px] mt-0.5">지금 세계에서 일어나는 일</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="md:hidden -mr-1 w-11 h-11 -mt-1.5 flex items-center justify-center rounded-lg text-zinc-300 hover:text-zinc-50"
+            aria-label="지도 메뉴 닫기"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-5 scrollbar-thin scrollbar-thumb-zinc-700">
-          <TopEventsPanel />
+        {/* 폰: 레이어 칩을 맨 위로(flex order), PC: 원래 순서(md:order-none) */}
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-5 scrollbar-thin scrollbar-thumb-zinc-700">
+          {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
+          <div className="hidden md:block"><TopEventsPanel /></div>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
             aria-pressed={historyOpen}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08]
+            className="hidden md:flex w-full items-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08]
               text-[12.5px] text-zinc-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
           >
             <History size={14} aria-hidden="true" className="text-zinc-400" />
             <span className="flex-1 text-left">지난 7일 사건 다시 보기</span>
             <ChevronRight size={14} aria-hidden="true" className="text-zinc-500" />
           </button>
-          <CyberKevPanel />
-          <div className="border-t border-white/10" />
-          <CoreLayers />
-          <Legend />
-          <div className="border-t border-white/10" />
-          <MoreSection />
+          <div className="order-4 md:order-none"><CyberKevPanel /></div>
+          <div className="order-3 md:order-none border-t border-white/10" />
+          <div className="order-1 md:order-none"><CoreLayers /></div>
+          <div className="order-2 md:order-none"><Legend /></div>
+          <div className="order-5 md:order-none border-t border-white/10" />
+          <div className="order-6 md:order-none"><MoreSection /></div>
         </div>
       </div>
 
       <button
         type="button"
         onClick={() => setCollapsed((prev) => !prev)}
-        className="self-start mt-3 bg-zinc-900/85 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-zinc-50
-          w-7 h-7 flex items-center justify-center rounded-r focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+        className="hidden md:flex self-start mt-3 bg-zinc-900/85 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-zinc-50
+          w-7 h-7 items-center justify-center rounded-r focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         aria-label={collapsed ? '사건 패널 펼치기' : '사건 패널 접기'}
         aria-expanded={!collapsed}
       >
         {collapsed ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
       </button>
     </div>
+    </>
   );
 }

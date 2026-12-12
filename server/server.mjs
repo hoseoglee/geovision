@@ -199,18 +199,57 @@ async function dailyBrief(req, res) {
 // ── api/alerts/critical — 최근 N시간 M6+ 지진(호스트 cron 이 텔레그램 발송에 사용) ──
 // CCTV 재생 가능 상태 — max cron(scripts/cctv-refresh.py)이 쓰는 파일을 읽어 { id: [ok, useId, live] } 로 압축 제공
 const CCTV_STATE = process.env.CCTV_STATE || '/state/cctv_status.json';
-let cctvCache = { mtime: 0, body: null };
+// 사용자 브라우저가 겪은 YouTube 재생 실패 신고 (2026-12-12).
+// 왜: 점검(scripts/cctv-refresh.py)은 몇 시간 간격이라 그 사이 끝난 라이브가 화면에 남는다.
+// 신고된 것은 다음 점검이 먼저 다시 보고, 확실한 실패(영상 없음·임베드 금지)는 그때까지 목록에서 뺀다.
+const CCTV_REPORTS = process.env.CCTV_REPORTS || path.join(path.dirname(CCTV_STATE), 'cctv_reports.json');
+const HIDE_CODES = new Set([100, 101, 150]); // 100=영상 없음/비공개, 101·150=다른 사이트 재생 금지(끝난 라이브 포함)
+let cctvReports = null; // id → { videoId, code, at, n }
+function loadReports() {
+  if (cctvReports) return cctvReports;
+  try { cctvReports = JSON.parse(fs.readFileSync(CCTV_REPORTS, 'utf8')); } catch { cctvReports = {}; }
+  return cctvReports;
+}
+let cctvCache = { mtime: 0, rver: -1, body: null };
+let reportsVer = 0;
 async function cctvStatus(req, res) {
   let st;
   try { st = await fs.promises.stat(CCTV_STATE); } catch { return json(res, 200, { updatedAt: 0, cameras: {} }); }
-  if (st.mtimeMs !== cctvCache.mtime) {
+  if (st.mtimeMs !== cctvCache.mtime || cctvCache.rver !== reportsVer) {
     const raw = JSON.parse(await fs.promises.readFile(CCTV_STATE, 'utf8'));
+    const reports = loadReports();
     const cameras = {};
-    for (const [id, e] of Object.entries(raw.cameras || {})) cameras[id] = [e.ok ? 1 : 0, e.useId, e.live ? 1 : 0];
-    cctvCache = { mtime: st.mtimeMs, body: { updatedAt: raw.updatedAt || 0, summary: raw.summary || {}, cameras } };
+    let hidden = 0;
+    for (const [id, e] of Object.entries(raw.cameras || {})) {
+      const r = reports[id];
+      // 마지막 점검 이후에 같은 영상으로 확실한 실패가 신고됐으면 다음 점검까지 숨김
+      const dead = r && r.videoId === e.useId && HIDE_CODES.has(r.code) && r.at > (e.checkedAt || 0) * 1000;
+      if (dead && e.ok) hidden++;
+      cameras[id] = [e.ok && !dead ? 1 : 0, e.useId, e.live ? 1 : 0];
+    }
+    cctvCache = { mtime: st.mtimeMs, rver: reportsVer, body: { updatedAt: raw.updatedAt || 0, summary: { ...(raw.summary || {}), reportedHidden: hidden }, cameras } };
   }
-  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=120' });
   res.end(JSON.stringify(cctvCache.body));
+}
+
+async function cctvReport(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+  if (askLimited('cctvreport:' + clientIp(req), 60)) return json(res, 429, { error: 'rate limited' });
+  let b; try { b = JSON.parse(await readBody(req, 2_000) || '{}'); } catch { return json(res, 400, { error: 'invalid JSON' }); }
+  const id = String(b.id || ''); const videoId = String(b.videoId || ''); const code = Number(b.code);
+  if (!/^[\w.:-]{1,120}$/.test(id) || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || !Number.isInteger(code)) return json(res, 400, { error: 'id, videoId, code' });
+  const reports = loadReports();
+  const prev = reports[id];
+  reports[id] = { videoId, code, at: Date.now(), n: (prev && prev.videoId === videoId ? prev.n : 0) + 1 };
+  const keys = Object.keys(reports);
+  if (keys.length > 3000) for (const k of keys.sort((a, c) => reports[a].at - reports[c].at).slice(0, keys.length - 3000)) delete reports[k];
+  try {
+    await fs.promises.writeFile(CCTV_REPORTS + '.tmp', JSON.stringify(reports));
+    await fs.promises.rename(CCTV_REPORTS + '.tmp', CCTV_REPORTS);
+  } catch (e) { console.error('[geovision] cctv report 저장 실패', e.message); }
+  reportsVer++;
+  return json(res, 200, { ok: true, hidden: HIDE_CODES.has(code) });
 }
 
 async function criticalAlerts(req, res, url) {
@@ -255,6 +294,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ai/daily-brief') return await dailyBrief(req, res);
     if (p === '/api/alerts/critical') return await criticalAlerts(req, res, url);
     if (p === '/api/cctv/status') return await cctvStatus(req, res);
+    if (p === '/api/cctv/report') return await cctvReport(req, res);
     if (p === '/api/imagery/compare') { const [st, body] = await imageryCompare(url); return json(res, st, body, { 'Cache-Control': 'no-cache' }); }
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);

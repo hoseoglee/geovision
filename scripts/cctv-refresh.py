@@ -28,6 +28,10 @@ REPO = Path(__file__).resolve().parent.parent
 SOURCES = [REPO / "src/data/publicCCTVs.ts", REPO / "src/providers/CCTVProvider.ts"]
 STATE = Path(os.environ.get("GV_CCTV_STATE", Path.home() / ".anima/state/geovision/cctv_status.json"))
 RECHECK_SEC = float(os.environ.get("GV_CCTV_RECHECK_H", "20")) * 3600
+# 라이브는 몇 시간 만에 끝나고 영상 ID 가 바뀐다 → 재생 가능(라이브)인 것은 더 자주 본다 (2026-12-12: 20h 묵은 판정이 화면에 남던 문제)
+RECHECK_LIVE_SEC = float(os.environ.get("GV_CCTV_RECHECK_LIVE_H", "5")) * 3600
+# 사용자 브라우저가 겪은 재생 실패 신고(server.mjs /api/cctv/report 가 씀) — 신고된 것은 주기와 무관하게 먼저 확인
+REPORTS = Path(os.environ.get("GV_CCTV_REPORTS", STATE.parent / "cctv_reports.json"))
 GAP_SEC = float(os.environ.get("GV_CCTV_GAP", "3"))
 MAX_RUN_SEC = float(os.environ.get("GV_CCTV_MAX_RUN_MIN", "150")) * 60
 UA = {
@@ -217,9 +221,24 @@ def main() -> int:
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     entries: dict = state.get("cameras", {})
     now = time.time()
-    # 오래 안 본 것부터, 최근(RECHECK_SEC 안)에 본 것은 건너뜀
-    todo = sorted(cams, key=lambda c: entries.get(c[0], {}).get("checkedAt", 0))
-    todo = [c for c in todo if now - entries.get(c[0], {}).get("checkedAt", 0) > RECHECK_SEC]
+    try:
+        reports = json.loads(REPORTS.read_text())
+    except (OSError, ValueError):
+        reports = {}
+
+    def reported(cam_id: str) -> bool:
+        r = reports.get(cam_id)
+        return bool(r) and r.get("at", 0) / 1000 > entries.get(cam_id, {}).get("checkedAt", 0)
+
+    def due(cam_id: str) -> bool:
+        e = entries.get(cam_id, {})
+        age = now - e.get("checkedAt", 0)
+        return reported(cam_id) or age > (RECHECK_LIVE_SEC if e.get("ok") and e.get("live") else RECHECK_SEC)
+
+    # 신고된 것 먼저, 그다음 오래 안 본 것부터. 아직 볼 때가 안 된 것은 건너뜀
+    todo = sorted((c for c in cams if due(c[0])),
+                  key=lambda c: (not reported(c[0]), entries.get(c[0], {}).get("checkedAt", 0)))
+    print(f"[cctv-refresh] 확인 대상 {len(todo)}건 (신고 {sum(1 for c in todo if reported(c[0]))}건)", flush=True)
     channel_cache: dict[str, list[tuple[str, str]]] = {}
     taken = {e.get("useId") for e in entries.values() if e.get("useId") and e.get("useId") != e.get("origId")}
 

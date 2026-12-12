@@ -5,10 +5,13 @@ import {
   setSelectedCCTV,
   toggleFavorite,
   isFavorite,
+  reportYtFailure,
+  youtubeIdOf,
   type CCTVData,
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
 import HlsVideo from './HlsVideo';
+import YouTubeLive from './YouTubeLive';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
   traffic: 'TRAFFIC',
@@ -74,6 +77,7 @@ export default function CCTVViewer() {
   if (!cctv) return null;
 
   const isWindy = cctv.source === 'windy';
+  const ytId = youtubeIdOf(cctv.embedUrl);
   const hasPlayer = isWindy && cctv.embedUrl?.includes('webcams.windy.com');
 
   return (
@@ -169,8 +173,23 @@ export default function CCTVViewer() {
                 SNAPSHOT
               </div>
             </div>
+          ) : ytId ? (
+            // YouTube 라이브 — 실패(끝난 방송·임베드 금지)를 감지해 정지 화면 + 'YouTube에서 보기'로 대체하고 서버에 신고
+            <div className="relative">
+              <YouTubeLive
+                key={cctv.id}
+                videoId={ytId}
+                width={size.width}
+                height={size.height}
+                title={`CCTV: ${cctv.name}`}
+                onFail={(code) => reportYtFailure(cctv, ytId, code)}
+              />
+              <div className="pointer-events-none absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-400">
+                YOUTUBE LIVE
+              </div>
+            </div>
           ) : (
-            // YouTube embed (static cameras) or fallback
+            // 그 밖의 임베드 주소 (fallback)
             <div className="relative">
               <iframe
                 key={cctv.id}

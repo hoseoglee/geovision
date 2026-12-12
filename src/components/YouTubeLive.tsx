@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from 'react';
+
+/**
+ * YouTube 라이브 CCTV 재생 — 그냥 iframe 을 꽂는 대신 YouTube 공식 플레이어 API 를 써서 실패를 알아챈다.
+ * 왜 (2026-12-12): 라이브는 끝나면 영상 ID 가 바뀌고, 점검(몇 시간 간격) 사이에 끝난 것은
+ * YouTube 오류 화면이 그대로 떴다. 실패하면 → 최신 정지 화면 + 'YouTube에서 보기' 로 바꾸고 서버에 신고한다.
+ */
+
+type YTPlayer = { destroy(): void; mute(): void; playVideo(): void };
+type YTNamespace = { Player: new (el: HTMLElement, opts: unknown) => YTPlayer };
+declare global {
+  interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void }
+}
+
+let apiPromise: Promise<YTNamespace> | null = null;
+function loadApi(): Promise<YTNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); if (window.YT) resolve(window.YT); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.async = true;
+    s.onerror = () => { apiPromise = null; reject(new Error('api')); };
+    document.head.appendChild(s);
+  });
+  return apiPromise;
+}
+
+// 오류 코드 → 사용자에게 보여 줄 말 (https://developers.google.com/youtube/iframe_api_reference#onError)
+const REASON: Record<number, string> = {
+  100: '방송이 끝났거나 비공개로 바뀐 영상입니다',
+  101: '영상 주인이 다른 사이트에서의 재생을 막아 두었습니다',
+  150: '방송이 끝났거나, 영상 주인이 다른 사이트에서의 재생을 막아 두었습니다',
+  153: '재생 요청 정보가 빠져 YouTube 가 재생을 거절했습니다',
+  5: '이 기기의 플레이어가 영상을 열지 못했습니다',
+  2: '영상 주소가 올바르지 않습니다',
+  [-1]: '응답이 없어 재생을 멈췄습니다 (방송이 끊겼을 수 있습니다)',
+  [-2]: 'YouTube 플레이어를 불러오지 못했습니다 (네트워크 확인)',
+};
+
+const START_TIMEOUT_MS = 25_000;
+
+export default function YouTubeLive({ videoId, width, height, title, onFail }: {
+  videoId: string; width: number; height: number; title: string;
+  /** 재생 실패 시 1회 호출 — 코드: YouTube 오류 코드, -1 = 시간 초과, -2 = API 로드 실패 */
+  onFail?: (code: number) => void;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [failCode, setFailCode] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [thumbTick, setThumbTick] = useState(() => Date.now());
+  const [thumbOk, setThumbOk] = useState(true);
+  const retryRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => { setFailCode(null); setThumbOk(true); }, [videoId]);
+
+  useEffect(() => {
+    const host = hostRef.current; if (!host) return;
+    let player: YTPlayer | null = null;
+    let done = false;
+    const fail = (code: number) => {
+      if (done) return; done = true;
+      clearTimeout(timer);
+      setFailCode(code); setThumbTick(Date.now());
+      onFail?.(code);
+    };
+    const timer = setTimeout(() => fail(-1), START_TIMEOUT_MS);
+    const el = document.createElement('div');
+    host.replaceChildren(el);
+    loadApi().then((YT) => {
+      if (done) return;
+      player = new YT.Player(el, {
+        width, height, videoId,
+        playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0 },
+        events: {
+          onReady: (e: { target: YTPlayer }) => { e.target.mute(); e.target.playVideo(); },
+          // 1=재생 중, 3=버퍼링 — 둘 다 '살아 있음'으로 보고 시간 초과 감시를 끈다
+          onStateChange: (e: { data: number }) => { if (e.data === 1 || e.data === 3) { done = true; clearTimeout(timer); } },
+          onError: (e: { data: number }) => fail(e.data),
+        },
+      });
+    }).catch(() => fail(-2));
+    return () => { done = true; clearTimeout(timer); try { player?.destroy(); } catch { /* 이미 제거됨 */ } host.replaceChildren(); };
+    // onFail 은 매 렌더 새 함수라 의존성에서 뺀다 (재생성 → 플레이어 재시작 방지)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoId, attempt, width, height]);
+
+  // 실패 화면의 정지 화면은 1분마다 새로 받는다 (YouTube 라이브 미리보기는 몇 분 간격으로 갱신됨)
+  useEffect(() => {
+    if (failCode === null) return;
+    const t = setInterval(() => setThumbTick(Date.now()), 60_000);
+    retryRef.current?.focus({ preventScroll: true });
+    return () => clearInterval(t);
+  }, [failCode]);
+
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  return (
+    <div className="relative bg-black" style={{ width, height }}>
+      <div ref={hostRef} style={{ width, height }} title={title} hidden={failCode !== null} />
+      {failCode !== null && (
+        <div role="alert" className="absolute inset-0 font-sans">
+          {thumbOk && (
+            <img
+              src={`https://i.ytimg.com/vi/${videoId}/hqdefault_live.jpg?t=${thumbTick}`}
+              alt={`${title} 마지막 정지 화면`}
+              className="absolute inset-0 w-full h-full object-cover opacity-40"
+              onError={() => setThumbOk(false)}
+            />
+          )}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <p className="text-[12px] leading-relaxed text-zinc-100">
+              여기서는 재생할 수 없습니다
+              <span className="block text-[11px] text-zinc-400 mt-1">{REASON[failCode] ?? `YouTube 오류 ${failCode}`}</span>
+            </p>
+            <div className="flex gap-2">
+              <a
+                href={watchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                YouTube에서 보기
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+              </a>
+              <button
+                ref={retryRef}
+                type="button"
+                onClick={() => { setFailCode(null); setThumbOk(true); setAttempt((a) => a + 1); }}
+                className="text-[11px] px-3 py-1.5 rounded border border-zinc-500 text-zinc-200 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                다시 시도
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -117,6 +117,8 @@ export default function Globe() {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [windyCamsVersion, setWindyCamsVersion] = useState(0);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; lat: number; lng: number } | null>(null);
+  // 3D 지구본(WebGL)을 켜지 못했거나 도중에 끊긴 경우 — 예전엔 예외 하나로 앱 전체가 검은 화면이 됐다(2026-12-12)
+  const [glProblem, setGlProblem] = useState<'init' | 'lost' | null>(null);
   const lastMouseUpdateRef = useRef(0);
 
   // Billboard → 데이터 매핑 (호버/클릭용)
@@ -225,7 +227,9 @@ export default function Globe() {
       Cesium.Ion.defaultAccessToken = token;
     }
 
-    const viewer = new Cesium.Viewer(containerRef.current, {
+    let viewer: Cesium.Viewer;
+    try {
+    viewer = new Cesium.Viewer(containerRef.current, {
       timeline: false,
       animation: false,
       homeButton: false,
@@ -242,7 +246,23 @@ export default function Globe() {
       baseLayer: false,
       requestRenderMode: true,
       maximumRenderTimeChange: 0.5,
+      // 렌더 오류 시 Cesium 기본 오류 창 대신 아래 안내를 띄운다
+      showRenderLoopErrors: false,
+      // 폰 GPU 부담을 줄인다 — 고해상도 화면에서도 CSS 픽셀 기준으로 그림
+      useBrowserRecommendedResolution: true,
     });
+    } catch (e) {
+      console.error('[GeoVision] 3D 지구본(WebGL) 시작 실패:', e);
+      // Cesium 이 반쯤 만든 DOM 을 지워 빈 회색 상자가 남지 않게
+      if (containerRef.current) containerRef.current.innerHTML = '';
+      setGlProblem('init');
+      return;
+    }
+    viewer.scene.renderError.addEventListener((_scene, err) => {
+      console.error('[GeoVision] 렌더 오류:', err);
+      setGlProblem('lost');
+    });
+    viewer.canvas.addEventListener('webglcontextlost', () => setGlProblem('lost'));
 
     // Expose viewer for debugging
     (window as any).__cesiumViewer = viewer;
@@ -3958,6 +3978,27 @@ export default function Globe() {
         ref={containerRef}
         style={{ width: '100%', height: '100vh', position: 'absolute', top: 0, left: 0 }}
       />
+      {glProblem && (
+        <div className="fixed inset-0 z-[40] flex items-center justify-center p-6 pointer-events-none">
+          <div role="alert" className="pointer-events-auto max-w-sm w-full rounded-2xl bg-zinc-900/95 border border-white/10 shadow-2xl px-5 py-4 text-center">
+            <p className="text-[14px] font-semibold text-zinc-50">
+              {glProblem === 'init' ? '이 브라우저에서 3D 지구본을 켜지 못했습니다' : '3D 지구본 화면이 멈췄습니다'}
+            </p>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-zinc-400">
+              {glProblem === 'init'
+                ? '그래픽 기능(WebGL)이 꺼져 있거나 메모리가 부족할 때 생깁니다. 다른 탭을 닫고 다시 시도해 주세요. 위쪽 질문창과 아래쪽 사건 목록은 그대로 쓸 수 있습니다.'
+                : '폰이 그래픽 메모리를 회수하면 생깁니다. 다시 불러오면 이어서 볼 수 있습니다.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-3 px-4 h-10 rounded-lg bg-zinc-100 text-zinc-900 text-[13px] font-medium active:bg-zinc-300"
+            >
+              다시 불러오기
+            </button>
+          </div>
+        </div>
+      )}
       {tooltip && (
         <div
           className="fixed z-50 pointer-events-none font-mono text-[10px] leading-snug

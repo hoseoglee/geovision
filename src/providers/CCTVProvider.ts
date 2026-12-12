@@ -576,6 +576,26 @@ function applyYtStatus(list: CCTVData[]): CCTVData[] {
 
 export function getYtStatusSummary() { return ytStatusSummary; }
 
+/** 사용자 브라우저에서 YouTube 재생이 실패하면 서버에 신고 (2026-12-12).
+ *  서버는 다음 점검 때 이 카메라를 먼저 다시 보고, 확실한 실패(100·101·150)는 그때까지 목록에서 뺀다.
+ *  이 브라우저에서도 확실한 실패는 바로 지구본에서 뺀다 — 같은 실패를 다시 누르지 않게. */
+const HIDE_CODES = new Set([100, 101, 150]);
+export function reportYtFailure(cctv: CCTVData, videoId: string, code: number) {
+  fetch(`${import.meta.env.BASE_URL}api/cctv/report`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: cctv.id, videoId, code }),
+  }).catch(() => { /* 신고 실패는 무시 — 정기 점검이 결국 잡는다 */ });
+  if (HIDE_CODES.has(code)) {
+    ytStatus = { ...ytStatus, [cctv.id]: [0, videoId, 0] };
+    notifyListeners();
+  }
+}
+
+export function youtubeIdOf(url: string | undefined): string | null {
+  const m = url?.match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
 function rebuildSnapshot() {
   _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams, ...itsCams];
 }

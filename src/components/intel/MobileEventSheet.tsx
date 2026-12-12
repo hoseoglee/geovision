@@ -1,4 +1,4 @@
-import { ChevronUp, History } from 'lucide-react';
+import { ChevronUp, History, Layers } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useIntelStore } from '@/store/useIntelStore';
 import TopEventsPanel from './TopEventsPanel';
@@ -11,7 +11,10 @@ export default function MobileEventSheet() {
   const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
   const historyOpen = useIntelStore((s) => s.historyOpen);
   const regionOpen = useAppStore((s) => !!s.areaBriefingTarget);
-  if (regionOpen || historyOpen) return null;
+  const panelOpen = useIntelStore((s) => s.mobilePanelOpen);
+  const layersOn = useAppStore((s) => s.activeLayers.length);
+  const setPanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
+  if (regionOpen || historyOpen || panelOpen) return null;
 
   const top = events[0];
   const critical = events.filter((e) => e.severity === 'critical').length;
@@ -21,11 +24,28 @@ export default function MobileEventSheet() {
       <div className={`mx-2 mb-2 rounded-2xl bg-zinc-900/92 backdrop-blur-md border border-white/10 shadow-2xl flex flex-col
         ${open ? 'max-h-[70vh]' : ''}`}>
         <span className="mx-auto mt-2 w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        <div className="flex items-stretch">
+        {/* 폰에서 레이어(지진·항공·선박·CCTV…)·범례·도구를 여는 유일한 입구 */}
+        <button
+          type="button"
+          onClick={() => setPanelOpen(true)}
+          aria-label={`지도 메뉴 열기 — 레이어·범례·도구${layersOn ? ` (${layersOn}개 켜짐)` : ''}`}
+          className="relative ml-2 my-1.5 px-3 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.06]
+            text-zinc-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+        >
+          <Layers size={17} aria-hidden="true" />
+          <span className="text-[10.5px] leading-none">레이어</span>
+          {layersOn > 0 && (
+            <span aria-hidden="true" className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zinc-100 text-zinc-900 text-[10.5px] font-semibold leading-[18px] text-center">
+              {layersOn}
+            </span>
+          )}
+        </button>
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex items-center gap-2 px-4 py-3 text-left focus:outline-none"
+          className="flex-1 min-w-0 flex items-center gap-2 px-4 py-3 text-left focus:outline-none"
         >
           <span className="flex-1 min-w-0">
             <span className="block text-[13px] font-semibold text-zinc-50">
@@ -36,6 +56,7 @@ export default function MobileEventSheet() {
           </span>
           <ChevronUp size={16} aria-hidden="true" className={`text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
+        </div>
         {open && (
           <div className="overflow-y-auto px-4 pb-3 space-y-3">
             <TopEventsPanel compact />
