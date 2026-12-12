@@ -130,6 +130,8 @@ function newsEvents() {
   const t = feeds.news.meta?.latestSlot ? feeds.news.meta.latestSlot + 15 * 60_000 : feeds.news.updatedAt;
   return feeds.news.items.filter((n) => n.spike).map((n) => ({
     id: `news:${n.cell}:${day}`, kind: 'news', title: `보도 급증 — ${cleanPlaceName(n.place) || n.place}`,
+    // 무슨 일인지 한 줄(카드 제목 아래 상시 표시) — GDELT 사건 유형·행위자 기반
+    ...(n.topic ? { topic: n.topic } : {}),
     summary: `최근 2시간 보도 ${n.count2h}건(평소 ${n.baseline2h}건, ${n.ratio}배), 분쟁성 ${(n.conflict * 100).toFixed(0)}%`,
     lat: n.lat, lng: n.lng, time: t, base: Math.min(65, 20 + 10 * Math.log2(n.ratio)) + 15 * n.conflict,
     sources: n.topUrls.map((u) => { let h = 'GDELT'; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { /* */ } return { name: h, url: u }; }),
@@ -286,13 +288,15 @@ async function weatherAt(lat, lng) {
 }
 const countWithin = (list, lat, lng, km) => { let n = 0; for (const x of list) if (Math.abs(x.lat - lat) < km / 100 + 1 && distKm(lat, lng, x.lat, x.lng) <= km) n++; return n; };
 
-export async function region({ lat, lng, radiusKm = 300 }, llm) {
+// wantSummary: 사용자가 '요약 만들기'를 눌렀을 때만 LLM 을 부른다(지역을 누를 때마다 1분 기다리지 않게).
+// 누르지 않아도 10분 안에 만든 요약이 캐시에 있으면 그대로 돌려준다(비용 0).
+export async function region({ lat, lng, radiusKm = 300, wantSummary = false }, llm) {
   lat = Number(lat); lng = Number(lng); radiusKm = clamp(Number(radiusKm) || 300, 10, 3000);
   if (!isNum(lat) || !isNum(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw Object.assign(new Error('lat,lng required'), { status: 400 });
   const r = getRanked();
   const events = r.items.filter((e) => distKm(lat, lng, e.lat, e.lng) <= radiusKm).slice(0, 20);
   const newsNear = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= radiusKm).sort((a, b) => b.count2h - a.count2h).slice(0, 8)
-    .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls }));
+    .map((n) => ({ place: n.place, count2h: n.count2h, ratio: n.ratio, topUrls: n.topUrls, ...(n.topic ? { topic: n.topic } : {}) }));
   const nearestNews = feeds.news.items.filter((n) => distKm(lat, lng, n.lat, n.lng) <= Math.min(radiusKm, 150)).sort((a, b) => distKm(lat, lng, a.lat, a.lng) - distKm(lat, lng, b.lat, b.lng))[0];
   const place = nearestNews?.place || nearestCountry(lat, lng)?.name || null;
   const nearby = [...nearbyContext(lat, lng, radiusKm), ...krNearbyContext(lat, lng, radiusKm)];
@@ -310,11 +314,11 @@ export async function region({ lat, lng, radiusKm = 300 }, llm) {
     const top = g.items[0]; const n = cite(g.label, top?.url);
     return `- [${n}] ${g.label} ${g.count}건${g.fatalities ? `(사망 ${g.fatalities}명)` : ''}: ${top?.title || ''}${top?.summary ? ` — ${String(top.summary).slice(0, 120)}` : ''}`;
   });
-  const newsLines = newsNear.slice(0, 5).map((nw) => { const ns = nw.topUrls.slice(0, 2).map((u) => cite(hostOf(u), u)); return `- ${nw.place}: 최근 2h 보도 ${nw.count2h}건 (평소 대비 ${nw.ratio}배) 기사 ${ns.map((n) => `[${n}]`).join('')}`; });
+  const newsLines = newsNear.slice(0, 5).map((nw) => { const ns = nw.topUrls.slice(0, 2).map((u) => cite(hostOf(u), u)); return `- ${nw.place}: 최근 2h 보도 ${nw.count2h}건 (평소 대비 ${nw.ratio}배)${nw.topic ? ` — ${nw.topic}` : ''} 기사 ${ns.map((n) => `[${n}]`).join('')}`; });
   const key = `${cell1(lat, lng)}:${Math.round(radiusKm / 100)}`;
   let summary = null, cached = regionCache.get(key);
   if (cached?.summary && Date.now() - cached.at < 10 * 60_000) { summary = cached.summary; citations.length = 0; citations.push(...cached.citations); }
-  else if (llm) {
+  else if (llm && wantSummary) {
     const w = weather.status === 'fulfilled' ? weather.value : null;
     const prompt = `지역: ${place || ''} (위도 ${lat.toFixed(2)}, 경도 ${lng.toFixed(2)}, 반경 ${radiusKm}km)
 현재 관측: 항공기 ${counts.flights}, 선박 ${counts.ships}, 군용기 ${counts.mil}${w ? `, 기온 ${w.temp}°C, 풍속 ${w.wind}m/s, 날씨코드 ${w.weather_code}` : ''}

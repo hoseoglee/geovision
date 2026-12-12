@@ -8,6 +8,9 @@ import {
 } from '@/providers/CCTVProvider';
 
 const RADII = [0.5, 1, 2]; // km
+// 감시카메라(OSM) 위치·방향 — 2026-12-12 공개 Overpass 서버가 전부 장애(빈 DB·내부 오류·접속 불가)라 사용자 결정으로 보류.
+// 서버(/api/osm/cameras)는 남겨 두었으니 쓸 만한 공급처가 생기면 true 로 바꾸면 된다.
+const OSM_ENABLED = false;
 
 // 방위각(0=북) → 8방위 한국어
 function compass8(deg: number): string {
@@ -63,7 +66,7 @@ export default function CameraScanPanel() {
 
   // 감시카메라(OSM) — 그 지점 반경만 서버에서
   useEffect(() => {
-    if (!target) { setOsm([]); setError(null); return; }
+    if (!target || !OSM_ENABLED) { setOsm([]); setError(null); return; }
     let alive = true;
     setLoading(true); setError(null);
     fetchOsmCamerasByArea(target.lat, target.lng, radiusKm * 1000)
@@ -109,7 +112,7 @@ export default function CameraScanPanel() {
         <div className="flex-1 min-w-0">
           <h2 className="text-[14px] font-semibold text-zinc-50">주변 카메라</h2>
           <p className="text-[11px] text-zinc-500">{coordText} · 반경 {radiusKm}km</p>
-          <p className="text-[11px] text-zinc-500">여기를 비추는 카메라와 피하는 방향</p>
+          <p className="text-[11px] text-zinc-500">{OSM_ENABLED ? '여기를 비추는 카메라와 피하는 방향' : '이 주변에서 볼 수 있는 공개 생중계'}</p>
         </div>
         <button
           type="button"
@@ -172,6 +175,8 @@ export default function CameraScanPanel() {
           )}
         </section>
 
+        {OSM_ENABLED ? (
+          <>
         {/* 감시카메라 (OSM) — 영상 없음 */}
         <section>
           <h3 className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 mb-1.5">
@@ -249,6 +254,13 @@ export default function CameraScanPanel() {
             모든 카메라가 지도에 등록돼 있지는 않으니 참고용으로만 보세요.
           </span>
         </div>
+          </>
+        ) : (
+          <p className="flex items-start gap-1.5 pt-1 text-[10.5px] leading-relaxed text-zinc-500 border-t border-white/5">
+            <AlertTriangle size={11} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>감시카메라 위치·방향은 지도 데이터 공급처(공개 OpenStreetMap 서버) 장애로 잠시 쉽니다.</span>
+          </p>
+        )}
       </div>
     </div>
   );
