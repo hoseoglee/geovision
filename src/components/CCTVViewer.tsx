@@ -70,6 +70,7 @@ export default function CCTVViewer() {
 
   useEffect(() => {
     setLoadFailed(false);
+    setYtFailed(false);
     if (isPhone()) setPos(initialPos(panelWidth()));
   }, [cctv?.id]);
   useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
@@ -242,7 +243,7 @@ export default function CCTVViewer() {
                 {cctv.lat.toFixed(3)}, {cctv.lng.toFixed(3)}
               </span>
             </div>
-            <span className={`text-[8px] tracking-wider ${isWindy ? 'text-purple-400/70' : ytId && ytFailed ? 'text-zinc-500' : 'text-emerald-400/70'}`}>
+            <span className={`tracking-wider ${isWindy ? 'text-[8px] text-purple-400/70' : ytId && ytFailed ? 'text-[9px] text-zinc-400' : 'text-[8px] text-emerald-400/70'}`}>
               {isWindy ? 'WINDY' : ytId && ytFailed ? '연결 끊김' : 'LIVE'}
             </span>
           </div>
