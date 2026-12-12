@@ -40,6 +40,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
 const NewsRadioCard = lazy(() => import('./components/NewsRadioCard'));
+const NewsTvPlayer = lazy(() => import('./components/NewsTvPlayer'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
 const SearchModal = lazy(() => import('./components/SearchModal'));
 const ExportModal = lazy(() => import('./components/ExportModal'));
@@ -137,6 +138,7 @@ export default function App() {
         <NearbyCCTVPanel />
         <ExposureCheckPanel />
         <ErrorBoundary label="뉴스 라디오"><NewsRadioCard /></ErrorBoundary>
+        <ErrorBoundary label="뉴스 보기"><NewsTvPlayer /></ErrorBoundary>
         <KeyboardShortcuts />
         <SearchModal />
         <ExportModal />

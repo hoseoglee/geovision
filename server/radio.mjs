@@ -65,7 +65,7 @@ async function rbSearch(servers, params) {
 }
 
 // 나라 중심 — 지구본 나라 이름표(한국어)를 ISO 코드로 짝지음. 없으면 그 나라 방송국들의 가운데값
-function countryCentroids() {
+export function countryCentroids() {
   const out = {};
   let labels = [];
   for (const f of [path.join(DIST, 'geo/country-labels.json'), path.resolve(DIST, '../public/geo/country-labels.json')]) {
@@ -82,14 +82,14 @@ function countryCentroids() {
   return out;
 }
 
-const httpsUrl = (u) => u.replace(/^http:\/\//i, 'https://');
+export const httpsUrl = (u) => u.replace(/^http:\/\//i, 'https://');
 
 // 스트림을 한 번 열어 본다 — 지금 소리가 나오는 라이브인지(파일·끊김 아님), HLS 면 VOD(#EXT-X-ENDLIST)가 아닌지, CORS 가 열렸는지
-async function probe(url, hls) {
+export async function probe(url, hls, extra = {}) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 7000);
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 GeoVision/1.0', Origin: ORIGIN, 'Icy-MetaData': '0' }, signal: ctl.signal, redirect: 'follow' });
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 GeoVision/1.0', Origin: ORIGIN, 'Icy-MetaData': '0', ...extra }, signal: ctl.signal, redirect: 'follow' });
     if (!r.ok) return { ok: false };
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     const cors = !!r.headers.get('access-control-allow-origin');
@@ -101,7 +101,7 @@ async function probe(url, hls) {
       // 마스터 목록이면 첫 하위 목록까지 확인
       const sub = txt.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#'));
       if (/#EXT-X-STREAM-INF/.test(txt) && sub) {
-        const r2 = await fetch(new URL(sub, finalUrl).href, { headers: { 'User-Agent': 'Mozilla/5.0 GeoVision/1.0', Origin: ORIGIN }, signal: ctl.signal });
+        const r2 = await fetch(new URL(sub, finalUrl).href, { headers: { 'User-Agent': 'Mozilla/5.0 GeoVision/1.0', Origin: ORIGIN, ...extra }, signal: ctl.signal });
         if (r2.ok) {
           const t2 = await r2.text();
           if (/#EXT-X-ENDLIST/.test(t2) || /#EXT-X-PLAYLIST-TYPE:VOD/.test(t2)) return { ok: false, vod: true };
@@ -124,7 +124,7 @@ async function probe(url, hls) {
   } catch { return { ok: false }; } finally { clearTimeout(t); ctl.abort(); } // 끝나면 연결을 꼭 끊는다(라이브는 끝없이 흘러온다)
 }
 
-async function pool(items, n, fn) {
+export async function pool(items, n, fn) {
   let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }));
 }
@@ -248,33 +248,40 @@ export async function radioRoute(req, res, url, p, json) {
   if (p === '/api/radio/stream') {
     const st = byId.get(url.searchParams.get('id') || '');
     if (!st || !st.px) { json(res, 404, { error: 'unknown station' }); return true; }
-    let target;
-    try { target = new URL(url.searchParams.get('u') || st.u); } catch { json(res, 400, { error: 'bad url' }); return true; }
-    if (!/^https?:$/.test(target.protocol) || !allowed(target.host, st)) { json(res, 403, { error: 'host not allowed' }); return true; }
-    const ctl = new AbortController();
-    res.on('close', () => ctl.abort()); // 듣는 사람이 끄면 원 방송 연결도 바로 끊는다
-    let r;
-    try { r = await fetch(target.href, { headers: { 'User-Agent': 'Mozilla/5.0 GeoVision/1.0', 'Icy-MetaData': '0' }, signal: ctl.signal }); }
-    catch { if (!res.headersSent) json(res, 502, { error: 'upstream' }); return true; }
-    if (!r.ok) { json(res, 502, { error: `upstream HTTP ${r.status}` }); return true; }
-    const ct = r.headers.get('content-type') || '';
-    if (/mpegurl/i.test(ct) || /\.m3u8$/i.test(target.pathname)) {
-      const base = r.url || target.href;
-      const prox = (u) => { const abs = new URL(u, base); if (extraHosts.size < 256) extraHosts.add(abs.host); return `stream?id=${encodeURIComponent(st.id)}&u=${encodeURIComponent(abs.href)}`; };
-      const txt = (await r.text()).split('\n').map((line) => {
-        const L = line.trim(); if (!L) return line;
-        return L.startsWith('#') ? line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${prox(u)}"`) : prox(L);
-      }).join('\n');
-      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
-      res.end(txt);
-      return true;
-    }
-    // 소리 조각·연속 스트림 — 쌓지 않고 그대로 흘려 보낸다
-    const h = { 'Content-Type': ct || 'audio/mpeg', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' };
-    if (r.headers.get('content-length')) h['Content-Length'] = r.headers.get('content-length');
-    res.writeHead(200, h);
-    Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res);
-    return true;
+    return proxyStream(req, res, url, json, st);
   }
   return false;
+}
+
+/** 방송 하나를 우리 서버를 거쳐 흘려 보낸다(http 전용·CORS 닫힘·헤더 필요). st = { id, u, ua?, ref? } */
+export async function proxyStream(req, res, url, json, st) {
+  let target;
+  try { target = new URL(url.searchParams.get('u') || st.u); } catch { json(res, 400, { error: 'bad url' }); return true; }
+  if (!/^https?:$/.test(target.protocol) || !allowed(target.host, st)) { json(res, 403, { error: 'host not allowed' }); return true; }
+  const ctl = new AbortController();
+  res.on('close', () => ctl.abort()); // 듣는 사람이 끄면 원 방송 연결도 바로 끊는다
+  let r;
+  const hd = { 'User-Agent': st.ua || 'Mozilla/5.0 GeoVision/1.0', 'Icy-MetaData': '0' };
+  if (st.ref) hd.Referer = st.ref;
+  try { r = await fetch(target.href, { headers: hd, signal: ctl.signal }); }
+  catch { if (!res.headersSent) json(res, 502, { error: 'upstream' }); return true; }
+  if (!r.ok) { json(res, 502, { error: `upstream HTTP ${r.status}` }); return true; }
+  const ct = r.headers.get('content-type') || '';
+  if (/mpegurl/i.test(ct) || /\.m3u8$/i.test(target.pathname)) {
+    const base = r.url || target.href;
+    const prox = (u) => { const abs = new URL(u, base); if (extraHosts.size < 2048) extraHosts.add(abs.host); return `stream?id=${encodeURIComponent(st.id)}&u=${encodeURIComponent(abs.href)}`; };
+    const txt = (await r.text()).split('\n').map((line) => {
+      const L = line.trim(); if (!L) return line;
+      return L.startsWith('#') ? line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${prox(u)}"`) : prox(L);
+    }).join('\n');
+    res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
+    res.end(txt);
+    return true;
+  }
+  // 소리 조각·연속 스트림 — 쌓지 않고 그대로 흘려 보낸다
+  const h = { 'Content-Type': ct || (st.video ? 'video/mp2t' : 'audio/mpeg'), 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' };
+  if (r.headers.get('content-length')) h['Content-Length'] = r.headers.get('content-length');
+  res.writeHead(200, h);
+  Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res);
+  return true;
 }
