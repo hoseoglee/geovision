@@ -3,8 +3,11 @@ import type { CCTVData } from '@/providers/CCTVProvider';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 
-/** 원본 사이트에서만 보이던 카메라의 실제 영상(2026-12-13) — 서버가 원본 페이지에서 영상 주소를 찾아 중계한다(server/camstream.mjs) */
-type OriginStream = { type: 'hls'; url: string } | { type: 'youtube'; id: string } | { type: 'none'; reason?: string };
+/** 원본 사이트에서만 보이던 카메라의 실제 영상(2026-12-13) — 서버가 원본 페이지에서 영상 주소를 찾아 중계한다(server/camstream.mjs).
+ *  글자 읽기로 못 찾으면 서버 옆 실제 브라우저(scripts/cam-sniff.mjs)가 페이지를 열어 찾는다 → 그동안은 'pending'(몇 초 뒤 다시 물음).
+ *  그래도 영상 주소가 없으면 'shot' = 브라우저가 플레이어 화면을 몇 초마다 찍어 보내는 화면 중계. */
+type OriginStream = { type: 'hls'; url: string } | { type: 'youtube'; id: string } | { type: 'mp4' | 'image' | 'mjpeg' | 'shot'; url: string }
+  | { type: 'pending'; reason?: string } | { type: 'none'; reason?: string };
 const streamCache = new Map<string, { at: number; p: Promise<OriginStream> }>();
 function originStream(page: string): Promise<OriginStream> {
   const hit = streamCache.get(page);
@@ -14,7 +17,17 @@ function originStream(page: string): Promise<OriginStream> {
     .then((r) => (r.ok ? r.json() : { type: 'none' }) as Promise<OriginStream>)
     .catch(() => ({ type: 'none' }) as OriginStream);
   streamCache.set(page, { at: Date.now(), p });
+  p.then((r) => { if (r.type === 'pending') streamCache.delete(page); });
   return p;
+}
+/** 브라우저가 찾는 동안 3초 간격으로 다시 묻는다(최대 약 60초) */
+async function originStreamWait(page: string, alive: () => boolean): Promise<OriginStream> {
+  for (let i = 0; i < 20 && alive(); i++) {
+    const r = await originStream(page);
+    if (r.type !== 'pending') return r;
+    await new Promise((ok) => setTimeout(ok, 3000));
+  }
+  return { type: 'none', reason: '시간 초과' };
 }
 /** 관광 웹캠(EarthCam·Skyline·색인 사이트)이나 사진 없이 페이지만 있는 카메라만 찾아본다 — 도로청 교통 카메라는 원래 사진이다 */
 const tryOrigin = (c: CCTVData) => !!c.pageUrl && !c.videoUrl && (c.source === 'skyline' || c.source === 'earthcam' || !c.imageUrl);
@@ -30,16 +43,19 @@ export default function SnapshotView(props: { cctv: CCTVData; width: number; hei
     setStream(null);
     if (!want || !cctv.pageUrl) return;
     let alive = true;
-    originStream(cctv.pageUrl).then((r) => { if (alive) setStream(r); });
+    originStreamWait(cctv.pageUrl, () => alive).then((r) => { if (alive) setStream(r); });
     return () => { alive = false; };
   }, [cctv.id, cctv.pageUrl, want]);
 
-  if (stream?.type === 'hls' || stream?.type === 'youtube') {
+  if (stream && stream.type !== 'none' && stream.type !== 'pending') {
+    const base = import.meta.env.BASE_URL;
     return (
       <div className="relative" style={{ width, height }}>
-        {stream.type === 'hls'
-          ? <HlsVideo key={cctv.id} src={`${import.meta.env.BASE_URL}${stream.url}`} width={width} height={height} title={`CCTV: ${cctv.name}`} />
-          : <YouTubeLive key={cctv.id} videoId={stream.id} width={width} height={height} title={`CCTV: ${cctv.name}`} />}
+        {stream.type === 'hls' ? <HlsVideo key={cctv.id} src={`${base}${stream.url}`} width={width} height={height} title={`CCTV: ${cctv.name}`} />
+          : stream.type === 'youtube' ? <YouTubeLive key={cctv.id} videoId={stream.id} width={width} height={height} title={`CCTV: ${cctv.name}`} />
+          : stream.type === 'mp4' ? <video key={cctv.id} src={`${base}${stream.url}`} autoPlay muted loop playsInline controls className="block object-contain bg-black" style={{ width, height }} />
+          : <RefreshImage key={cctv.id} src={`${base}${stream.url}`} every={stream.type === 'shot' ? 2500 : stream.type === 'mjpeg' ? 0 : 20_000} width={width} height={height} alt={cctv.name}
+              note={stream.type === 'shot' ? '화면 중계 · 원본 플레이어를 몇 초마다 찍어 보여 줍니다' : stream.type === 'image' ? '원본 사이트 사진 · 20초마다 새로 받음' : undefined} />}
         <div className="pointer-events-none absolute bottom-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">
           {cctv.provider || cctv.source} 제공
         </div>
@@ -53,6 +69,32 @@ export default function SnapshotView(props: { cctv: CCTVData; width: number; hei
     );
   }
   return <Snapshot {...props} finding={want && stream === null} />;
+}
+
+/** 몇 초마다 새로 받는 사진(화면 중계·사진형 웹캠). every=0 이면 MJPEG 처럼 한 번 열어 두면 계속 바뀌는 주소 */
+function RefreshImage({ src, every, width, height, alt, note }: { src: string; every: number; width: number; height: number; alt: string; note?: string }) {
+  const [shown, setShown] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const [waiting, setWaiting] = useState(true);
+  useEffect(() => {
+    if (!every) { setShown(src); setWaiting(false); return; }
+    let alive = true;
+    // 다음 사진을 미리 받아 다 받은 뒤에 바꿔 끼운다 — 깜빡임 없이. 202(아직 준비 중)면 빈 사진이 오므로 무시
+    const url = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    fetch(url).then(async (r) => {
+      if (!alive) return;
+      if (r.status === 200) { const b = URL.createObjectURL(await r.blob()); setShown((old) => { if (old?.startsWith('blob:')) URL.revokeObjectURL(old); return b; }); setWaiting(false); }
+    }).catch(() => {}).finally(() => { if (alive) setTimeout(() => alive && setTick((n) => n + 1), every); });
+    return () => { alive = false; };
+  }, [src, every, tick]);
+  useEffect(() => () => { if (shown?.startsWith('blob:')) URL.revokeObjectURL(shown); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      {shown ? <img src={shown} alt={alt} className="block object-contain bg-black" style={{ width, height }} />
+        : <div className="flex items-center justify-center bg-zinc-900 text-[13px] text-zinc-300" style={{ width, height }} aria-live="polite">{waiting ? '원본 화면을 불러오는 중입니다…' : ''}</div>}
+      {note && <div className="pointer-events-none absolute top-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">{note}</div>}
+    </>
+  );
 }
 
 function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTVData; width: number; height: number; refreshMul?: number; finding: boolean }) {
@@ -75,7 +117,7 @@ function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTV
   if (!cctv.imageUrl && !cctv.videoUrl && cctv.pageUrl) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-6 text-center bg-zinc-900" style={{ width, height }}>
-        <p className="text-[13px] text-zinc-200" aria-live="polite">{finding ? '원본 사이트에서 실제 영상을 찾는 중입니다…' : `이 카메라는 ${cctv.provider || '원본'} 페이지에서만 볼 수 있습니다.`}</p>
+        <p className="text-[13px] text-zinc-200" aria-live="polite">{finding ? '원본 사이트에서 실제 영상을 찾는 중입니다… (길면 1분)' : `이 카메라는 ${cctv.provider || '원본'} 페이지에서만 볼 수 있습니다.`}</p>
         {/* 사이트가 끼워넣기를 막아 두었으므로 작은 별도 창으로 연다(창이 막히면 새 탭) */}
         <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
           onClick={(e) => { if (window.open(cctv.pageUrl, `cam-${cctv.id}`, 'popup,width=1100,height=760')) e.preventDefault(); }}

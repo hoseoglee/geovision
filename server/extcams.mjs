@@ -146,11 +146,68 @@ export const COLLECTORS = {
   // 전 세계 YouTube 라이브 카메라 — scripts/livecams.py 가 '지금 방송 중 + 외부 재생 허용'을 확인하고 지도 검색으로 위치를 찾아
   // /state/live_cams.json 으로 만든다(6시간마다 재점검). 끝난 방송은 그 파일에서 빠지므로 여기서는 읽기만 한다.
   async livecams() { return liveFromFile(); },
+  // Windy Webcams(전 세계 약 6.7만 대, 대부분 관광·산·해변 웹캠) — 무료 키는 한 번에 50개·offset 1000 까지라 지도를 4등분해 가며 모두 받는다.
+  // 분당 300회 제한 → 0.25초 간격, 전체 약 2,000회(10분). 목록은 천천히 바뀌므로 7일에 한 번만 새로 받고 나머지는 /state/windy_cams.json.
+  // 재생은 Windy 공식 플레이어(오늘 하루 타임랩스, iframe 허용) — 지도 안에서 바로 본다.
+  async windy() {
+    const file = path.join(STATE_DIR, 'windy_cams.json');
+    try { const c = JSON.parse(await fs.promises.readFile(file, 'utf8')); if (Date.now() - c.at < 7 * 86400_000 && c.cams?.length) return c.cams; } catch { /* 처음 */ }
+    const key = process.env.VITE_WINDY_KEY || process.env.WINDY_KEY;
+    if (!key) throw new Error('no windy key');
+    const out = new Map();
+    let calls = 0;
+    const get = async (bbox, offset) => {
+      await new Promise((r) => setTimeout(r, 250)); calls++;
+      const u = `https://api.windy.com/webcams/api/v3/webcams?limit=50&offset=${offset}&bbox=${bbox.join(',')}&include=location,images,player,urls`;
+      for (let i = 0; ; i++) {
+        const r = await fetch(u, { headers: { 'x-windy-api-key': key }, signal: AbortSignal.timeout(30_000) });
+        if (r.status === 429 && i < 3) { await new Promise((ok) => setTimeout(ok, 30_000)); continue; }
+        if (!r.ok) throw new Error(`windy HTTP ${r.status}`);
+        return r.json();
+      }
+    };
+    const take = (w) => {
+      const L = w.location || {};
+      if (w.status !== 'active') return;
+      out.set(w.webcamId, { id: `windy-${w.webcamId}`, name: w.title, city: L.city || L.region || '', country: L.country_code || L.country || '',
+        lat: num(L.latitude), lng: num(L.longitude), embedUrl: w.player?.day || '', thumbnailUrl: w.images?.current?.preview || '', pageUrl: w.urls?.detail, src: 'windy' });
+    };
+    // bbox = [북, 동, 남, 서]
+    const walk = async (n, e, s, w, depth = 0) => {
+      const first = await get([n, e, s, w], 0);
+      const total = first.total || 0;
+      (first.webcams || []).forEach(take);
+      if (total <= 50) return;
+      if (total <= 1000 || depth >= 12) {
+        for (let off = 50; off < Math.min(total, 1000); off += 50) (await get([n, e, s, w], off)).webcams?.forEach(take);
+        return;
+      }
+      const mn = (n + s) / 2, me = (e + w) / 2;
+      await walk(n, me, mn, w, depth + 1); await walk(n, e, mn, me, depth + 1);
+      await walk(mn, me, s, w, depth + 1); await walk(mn, e, s, me, depth + 1);
+    };
+    for (const [w, e] of [[-180, -90], [-90, 0], [0, 90], [90, 180]]) await walk(90, e, -90, w);
+    const cams = [...out.values()];
+    console.log(`[extcams] windy ${cams.length}대 (요청 ${calls}회)`);
+    await fs.promises.writeFile(file, JSON.stringify({ at: Date.now(), cams }));
+    return cams;
+  },
   async skyline() {
     const d = JSON.parse(await fs.promises.readFile(path.join(STATE_DIR, 'skyline_cams.json'), 'utf8'));
     return (d.cams || []).map(({ geo, ...c }) => c);
   },
 };
+
+// 지역별 수집기 묶음(2026-12-13 3배 확대) — 각국 도로청·관광 웹캠 공개 목록. 파일이 없거나 깨져도 나머지는 돈다.
+// 각 모듈은 COLLECTORS(이름 → 함수)와 선택적으로 PROVIDERS(이름 → 화면에 보일 출처 이름)를 내보낸다.
+export const PROVIDERS = { windy: 'Windy Webcams' };
+for (const f of ['extcams-americas.mjs', 'extcams-europe.mjs', 'extcams-asia.mjs']) {
+  try {
+    const m = await import(`./${f}`);
+    for (const [k, fn] of Object.entries(m.COLLECTORS || {})) if (!COLLECTORS[k]) COLLECTORS[k] = fn;
+    Object.assign(PROVIDERS, m.PROVIDERS || {});
+  } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.warn('[extcams] 모듈', f, e.message); }
+}
 
 const LIVE_FILE = path.join(STATE_DIR, 'live_cams.json');
 const LIVE_KIND = { city_music: '도시 전경(음악)', traffic: '교통', city: '도시', street: '거리', beach: '해변', harbor: '항구', ski: '스키장',
@@ -231,7 +288,7 @@ export async function refreshExtCams() {
   const byId = new Map(db.cams.map((c) => [c.id, c]));
   for (const [name, fn] of Object.entries(COLLECTORS)) {
     try {
-      const list = (await fn()).filter((c) => c && ok(c.lat, c.lng));
+      const list = (await fn()).filter((c) => c && ok(c.lat, c.lng)).map((c) => (c.provider || !PROVIDERS[name] ? c : { ...c, provider: PROVIDERS[name] }));
       // 이 출처의 옛 항목을 지우고 새로 넣는다 — 실패한 출처는 지난번 것을 그대로 둔다
       for (const [id, c] of byId) if (c.src === name) byId.delete(id);
       for (const c of list) byId.set(c.id, c);
@@ -241,6 +298,19 @@ export async function refreshExtCams() {
       console.warn('[extcams]', name, e.message);
     }
   }
+  // Windy 는 도로청 카메라를 다시 모아 둔 것이 많다(미국 2.9만 대 중 상당수) — 다른 출처 카메라 약 100m 안에 있는 Windy 항목은 뺀다
+  const cell = (la, lo) => `${Math.round(la * 1000)},${Math.round(lo * 1000)}`;
+  const taken = new Set();
+  for (const c of byId.values()) if (c.src !== 'windy') taken.add(cell(c.lat, c.lng));
+  let windyDup = 0;
+  for (const [id, c] of byId) {
+    if (c.src !== 'windy') continue;
+    const la = Math.round(c.lat * 1000), lo = Math.round(c.lng * 1000);
+    let hit = false;
+    for (let a = -1; a <= 1 && !hit; a++) for (let b = -1; b <= 1 && !hit; b++) hit = taken.has(`${la + a},${lo + b}`);
+    if (hit) { byId.delete(id); windyDup++; }
+  }
+  if (sources.windy) sources.windy = { ...sources.windy, dupDropped: windyDup, count: (sources.windy.count || 0) - windyDup };
   db = { updatedAt: Date.now(), sources, cams: [...byId.values()] };
   try {
     await fs.promises.writeFile(DB_FILE + '.tmp', JSON.stringify(db));
@@ -291,14 +361,24 @@ export function ccOf(country) {
   if (/^[A-Za-z]{2}$/.test(c)) return c.toUpperCase();
   return CC_BY_NAME.get(c.toLowerCase()) || c || '??';
 }
-const SCENIC_SRC = new Set(['skyline', 'earthcam', 'earthcamdir']);
+const SCENIC_SRC = new Set(['skyline', 'earthcam', 'earthcamdir', 'windy']);
 const isScenic = (c) => SCENIC_SRC.has(c.src) || (c.src === 'livecams' && !['traffic', 'railway'].includes(c.kind));
-const hasVideo = (c) => !!(c.hlsUrl || c.embedUrl || /youtu/.test(c.pageUrl || '') || c.src === 'skyline' || c.src === 'earthcam');
-let catFor = null, catAll = [];
+// sniffOk = 실제 브라우저(scripts/cam-sniff.mjs 야간 일괄)가 원본 페이지에서 영상을 찾은 카메라 — '실시간' 표시를 추정이 아닌 확인으로
+const hasVideo = (c) => !!(c.hlsUrl || (c.embedUrl && c.src !== 'windy') || /youtu/.test(c.pageUrl || '') || c.src === 'skyline' || c.src === 'earthcam' || c.sniffOk);
+const SNIFF_FILE = path.join(STATE_DIR, 'cam_sniff.json');
+let catFor = null, catAll = [], sniffAt = 0, sniffCheckAt = 0;
+function sniffChanged() {
+  if (Date.now() - sniffCheckAt < 60_000) return false;
+  sniffCheckAt = Date.now();
+  try { const m = fs.statSync(SNIFF_FILE).mtimeMs; if (m !== sniffAt) { sniffAt = m; return true; } } catch { /* 없음 */ }
+  return false;
+}
 function catalogBase() {
-  if (catFor === db.cams) return catAll;
+  if (catFor === db.cams && !sniffChanged()) return catAll;
+  let ok = new Set();
+  try { const sn = JSON.parse(fs.readFileSync(SNIFF_FILE, 'utf8')).pages || {}; ok = new Set(Object.keys(sn).filter((k) => ['hls', 'mp4', 'youtube', 'mjpeg'].includes(sn[k].type))); } catch { /* 없음 */ }
   const dup = new Set(db.cams.map((c) => c.dupOf).filter(Boolean));
-  catAll = db.cams.filter((c) => !dup.has(c.id)).map((c) => ({ ...c, cc: ccOf(c.country) }));
+  catAll = db.cams.filter((c) => !dup.has(c.id)).map((c) => ({ ...c, cc: ccOf(c.country), ...(c.pageUrl && ok.has(c.pageUrl) ? { sniffOk: true } : {}) }));
   catFor = db.cams;
   return catAll;
 }

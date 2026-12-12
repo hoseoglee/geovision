@@ -32,7 +32,7 @@ function localFor(scope: CatalogScope, all: CCTVData[]): CCTVData[] {
   });
 }
 // 원본 사이트 영상도 서버가 중계해 이 화면에서 바로 재생되므로 '실시간'으로 같이 센다(재생 창 표시와 같은 말)
-const relayed = (c: CCTVData) => c.source === 'skyline' || (c.source === 'earthcam' && /earthcam\.com/.test(c.pageUrl || '')) || /youtu/.test(c.pageUrl || '');
+const relayed = (c: CCTVData) => !!c.sniffOk || c.source === 'skyline' || (c.source === 'earthcam' && /earthcam\.com/.test(c.pageUrl || '')) || /youtu/.test(c.pageUrl || '');
 const hasVideo = (c: CCTVData) => c.source !== 'windy' && !!(c.hlsUrl || c.embedUrl || relayed(c));
 const kindLabel = (c: CCTVData) => (c.source === 'windy' ? '타임랩스' : hasVideo(c) ? '실시간' : c.videoUrl ? '짧은 영상' : c.imageUrl ? '정지화면' : '공식 페이지');
 /** 도시로 묶었으니 이름 끝의 같은 도시 꼬리(' - Rome')는 뺀다 */

@@ -182,12 +182,12 @@ LOCAL_TERMS = {  # 언어별 '라이브 카메라' 표현 (국가 검색에 붙�
     "ja": ["ライブカメラ", "ライブカメラ 海", "ライブカメラ 道路", "ライブカメラ 駅", "ライブカメラ 港", "ライブカメラ スキー場", "ライブカメラ 富士山",
            "ライブカメラ 川", "ライブカメラ 空港", "ライブカメラ 鉄道", "ライブカメラ 桜", "ライブカメラ 温泉"],
     "ko": ["실시간 라이브캠", "라이브캠", "실시간 CCTV", "실시간 해변", "실시간 바다", "실시간 스키장"],
-    "zh": ["实时直播 摄像头", "直播 实景", "即時影像", "即時 直播 攝影機", "24小時 直播 景觀"],
-    "es": ["cámara en vivo", "webcam en vivo", "en vivo playa", "en vivo puerto", "cámara tráfico en vivo"],
-    "pt": ["câmera ao vivo", "ao vivo praia", "webcam ao vivo"],
-    "fr": ["webcam en direct", "en direct plage", "webcam live station de ski"],
-    "it": ["webcam in diretta", "diretta live webcam", "webcam live spiaggia"],
-    "de": ["live webcam", "webcam live stream", "webcam skigebiet live"],
+    "zh": ["实时直播 摄像头", "直播 实景", "即時影像", "即時 直播 攝影機", "24小時 直播 景觀", "即時影像 直播", "實況 直播"],
+    "es": ["cámara en vivo", "webcam en vivo", "en vivo playa", "en vivo puerto", "cámara tráfico en vivo", "en directo webcam", "cámara en directo"],
+    "pt": ["câmera ao vivo", "ao vivo praia", "webcam ao vivo", "câmara em direto", "ao vivo 24 horas"],
+    "fr": ["webcam en direct", "en direct plage", "webcam live station de ski", "caméra en direct", "webcam port en direct"],
+    "it": ["webcam in diretta", "diretta live webcam", "webcam live spiaggia", "telecamera in diretta", "webcam porto live"],
+    "de": ["live webcam", "webcam live stream", "webcam skigebiet live", "Livecam", "Panorama Webcam live", "Webcam Hafen live"],
     "nl": ["webcam live", "livecam haven"],
     "tr": ["canlı kamera", "canlı yayın kamera", "canlı mobese"],
     "pl": ["kamera na żywo", "kamera live"],
@@ -204,12 +204,42 @@ LOCAL_TERMS = {  # 언어별 '라이브 카메라' 표현 (국가 검색에 붙�
     "hu": ["élő webkamera"],
     "ro": ["camera live", "webcam live"],
     "hr": ["kamera uživo"],
+    # 2026-12-13 확대 — 각국 현지어로 직접 검색 (사용자 지시 "각국 현지 인터넷을 직접 검색")
+    "ar": ["بث مباشر كاميرا", "كاميرا مباشرة", "بث مباشر من"],
+    "he": ["מצלמה חיה", "שידור חי מצלמה"],
+    "fa": ["دوربین زنده", "پخش زنده دوربین"],
+    "hi": ["लाइव कैमरा", "लाइव दर्शन"],
+    "ms": ["kamera langsung", "siaran langsung kamera"],
+    "tl": ["live cam", "live camera ngayon"],
+    "bg": ["камера на живо", "уеб камера на живо"],
+    "sr": ["kamera uživo", "камера уживо"],
+    "sk": ["webkamera naživo", "kamera naživo"],
+    "da": ["webcam live", "live kamera"],
+    "is": ["vefmyndavél", "bein útsending"],
+    "et": ["veebikaamera otse"],
+    "lv": ["tiešraides kamera"],
+    "lt": ["kamera tiesiogiai"],
+    "sq": ["kamera live", "kamera drejtpërdrejt"],
+    "ka": ["ლაივ კამერა", "ვებკამერა"],
+    "hy": ["ուղիղ տեսախցիկ"],
+    "az": ["canlı kamera"],
+    "kk": ["тікелей эфир камера", "веб камера онлайн"],
+    "sw": ["kamera mubashara"],
+    "bn": ["লাইভ ক্যামেরা"],
+    "ur": ["لائیو کیمرہ"],
+    "mn": ["шууд камер"],
+    "ne": ["लाइभ क्यामेरा"],
 }
 COUNTRY_LANG = {"JP": "ja", "KR": "ko", "CN": "zh", "TW": "zh", "HK": "zh", "ES": "es", "MX": "es", "AR": "es", "CL": "es",
                 "CO": "es", "PE": "es", "UY": "es", "CR": "es", "PA": "es", "BR": "pt", "PT": "pt", "FR": "fr", "BE": "fr",
                 "CH": "de", "IT": "it", "DE": "de", "AT": "de", "NL": "nl", "TR": "tr", "PL": "pl", "RU": "ru", "UA": "uk",
                 "CZ": "cs", "SE": "sv", "NO": "no", "FI": "fi", "GR": "el", "TH": "th", "VN": "vi", "ID": "id", "HU": "hu",
-                "RO": "ro", "HR": "hr", "SI": "hr", "DO": "es", "EC": "es", "VE": "es", "CU": "es", "BO": "es", "PY": "es"}
+                "RO": "ro", "HR": "hr", "SI": "hr", "DO": "es", "EC": "es", "VE": "es", "CU": "es", "BO": "es", "PY": "es",
+                "SA": "ar", "AE": "ar", "EG": "ar", "MA": "ar", "JO": "ar", "QA": "ar", "KW": "ar", "OM": "ar", "BH": "ar", "LB": "ar",
+                "TN": "ar", "DZ": "ar", "IQ": "ar", "IL": "he", "IR": "fa", "IN": "hi", "MY": "ms", "PH": "tl", "BG": "bg", "RS": "sr",
+                "BA": "sr", "ME": "sr", "SK": "sk", "DK": "da", "IS": "is", "EE": "et", "LV": "lv", "LT": "lt", "AL": "sq", "XK": "sq",
+                "GE": "ka", "AM": "hy", "AZ": "az", "KZ": "kk", "BY": "ru", "KE": "sw", "TZ": "sw", "BD": "bn", "PK": "ur", "MN": "mn",
+                "NP": "ne", "LU": "fr", "MC": "fr", "SG": "zh", "MO": "zh", "GT": "es", "HN": "es", "SV": "es", "NI": "es"}
 US_STATES = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "Florida", "Georgia",
              "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland",
              "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire",
@@ -254,7 +284,9 @@ def country_names() -> dict[str, str]:
 
 def local_name(c: dict, lang: str) -> str | None:
     rx = {"ja": r"[぀-ヿ一-鿿]", "zh": r"[一-鿿]", "ko": r"[가-힯]", "ru": r"[Ѐ-ӿ]",
-          "uk": r"[Ѐ-ӿ]", "el": r"[Ͱ-Ͽ]", "th": r"[฀-๿]"}.get(lang)
+          "uk": r"[Ѐ-ӿ]", "el": r"[Ͱ-Ͽ]", "th": r"[฀-๿]", "ar": r"[؀-ۿ]", "fa": r"[؀-ۿ]",
+          "ur": r"[؀-ۿ]", "he": r"[֐-׿]", "hi": r"[ऀ-ॿ]", "ne": r"[ऀ-ॿ]", "bn": r"[ঀ-৿]", "ka": r"[Ⴀ-ჿ]", "hy": r"[԰-֏]",
+          "bg": r"[Ѐ-ӿ]", "kk": r"[Ѐ-ӿ]", "mn": r"[Ѐ-ӿ]"}.get(lang)
     if not rx:
         return None
     for a in c["alts"]:
@@ -353,6 +385,20 @@ def build_queries() -> list[tuple[str, int]]:
         ln = local_name(c, lang) if lang else None
         if ln and lang:
             qs.append((f"{ln} {LOCAL_TERMS[lang][0]}", 60))
+    # 2026-12-13 3배 확대: 도시 이름(현지 표기, 없으면 영문) + 그 나라 말 '라이브 카메라' 표현 — 현지 채널은 영어 제목을 안 쓴다
+    for c in cs[:4000]:
+        lang = COUNTRY_LANG.get(c["cc"])
+        if not lang:
+            continue
+        nm = local_name(c, lang) or c["name"]
+        for t in LOCAL_TERMS[lang][:2]:
+            qs.append((f"{nm} {t}", 50))
+    for cc in countries:
+        lang = COUNTRY_LANG.get(cc)
+        n = names.get(cc)
+        if lang and n:
+            for t in LOCAL_TERMS[lang][2:]:
+                qs.append((f"{n} {t}", 80))
     seen, out = set(), []
     for q, n in qs:
         if q.lower() not in seen:

@@ -1,0 +1,17 @@
+# GeoVision 원본 사이트 카메라 영상 찾기(실제 브라우저 tsb) — 상시. 설치:
+#   cp scripts/systemd/geovision-camsniff.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now geovision-camsniff
+# tsb(taskspace-browser) 서비스가 먼저 떠 있어야 한다. 죽으면 10초 뒤 다시 뜬다(재부팅 뒤에도 자동).
+[Unit]
+Description=GeoVision cam-sniff (browser stream finder + screen relay)
+After=network-online.target taskspace-browser.service
+Wants=taskspace-browser.service
+
+[Service]
+Environment=MODE=watch
+Environment=GV_STATE_DIR=%h/.anima/state/geovision
+ExecStart=/bin/bash -c 'exec %h/.local/bin/tsb nodejs < %h/workspace/project_geovision/scripts/cam-sniff.mjs'
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
