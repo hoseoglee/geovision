@@ -31,7 +31,7 @@ export default function CCTVWall() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [cams.length]);
-  if (!cams.length) return null;
+  if (cams.length < 2) return null;
   const pc = vw >= 768;
   // 빈 칸이 생기면 '+ 더하기' 칸으로 채운다(명소 카드가 닫혀 있어도 다시 고를 수 있게)
   const slots = cams.length < MULTI_MAX && cams.length > 1 && cams.length % 2 === 1 ? cams.length + 1 : cams.length;
@@ -39,7 +39,7 @@ export default function CCTVWall() {
   // 다 쓰도록 열 수를 1..N 다 따져 칸이 가장 커지는 배치를 고른다
   const GAP = 8, CAP = 32, HEAD = 41;
   const availW = pc ? vw - Math.max(leftEdge, 0) - 12 - 16 : vw - 16;
-  const availH = pc ? vh - 64 - 72 : vh * 0.4;
+  const availH = pc ? vh - 64 - 72 : vh * 0.4; // 위 64(검색줄 아래) ~ 아래 보기 전환 막대 위
   let cols = 1, tileW = 0;
   for (let c = 1; c <= slots; c++) {
     const rows = Math.ceil(slots / c);
@@ -55,12 +55,12 @@ export default function CCTVWall() {
     <section
       aria-label={`동시 보기 ${cams.length}대`}
       // PC: 오른쪽 아래 보기 전환 막대(3D·위성·도로) 위로 / 폰: 하단 메뉴 막대 위로, 높이는 화면 40%까지
-      className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'right-4 bottom-[72px]' : 'left-2 right-2 bottom-[92px] max-h-[40vh] overflow-y-auto'}`}
-      style={{ width: W }}
+      className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[40vh] overflow-y-auto'}`}
+      style={pc ? { width: W, left: Math.max(leftEdge, 0) + 12 } : { width: W }}
     >
       <header className="flex items-center gap-2 px-3 py-2 border-b border-white/10">
         <h2 className="text-[13px] font-medium text-zinc-100">동시 보기 <span className="text-zinc-400">{cams.length}대</span></h2>
-        <span className="text-[11px] text-zinc-500 truncate">명소 목록에서 체크하면 더해집니다</span>
+        <span className="text-[11px] text-zinc-500 truncate">목록에서 체크를 풀면 빠지고, 1대가 되면 보통 창으로 돌아갑니다</span>
         <button type="button" onClick={clearMultiCCTVs} aria-label="동시 보기 모두 닫기"
           className="ml-auto p-2 -m-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
           <X size={16} aria-hidden="true" />
