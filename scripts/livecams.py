@@ -969,7 +969,7 @@ KIND_LABEL = {"city_music": "도시 전경(음악)", "traffic": "교통", "city"
 
 def cmd_build(args) -> int:
     cand, pr, llm, loc = load("cand.json", {}), load("probe.json", {}), load("llm.json", {}), load("loc.json", {})
-    prev = {c["vid"]: c for c in (json.loads(OUT.read_text()).get("cams", []) if OUT.exists() else [])}
+    prev = {c["vid"]: c for c in (json.loads(OUT.read_text()).get("cams", []) if OUT.exists() else []) if c.get("vid")}  # 교통 HLS 항목엔 vid 가 없다
     have = existing_ids()
     cams, unlocated = [], []
     seen_key: set[str] = set()
