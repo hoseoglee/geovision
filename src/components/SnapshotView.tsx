@@ -4,20 +4,21 @@ import type { CCTVData } from '@/providers/CCTVProvider';
 /** 정지화면 CCTV(공공 교통 카메라·EarthCam·Skyline) — 30초마다 새 사진을 받는다.
  *  런던 TfL 처럼 짧은 영상 조각이 있으면 영상을 반복 재생한다.
  *  EarthCam·Skyline 은 외부 영상 재생을 막아 두어 [원본 사이트에서 보기]로 실제 영상을 연다. */
-export default function SnapshotView({ cctv, width, height }: { cctv: CCTVData; width: number; height: number }) {
+export default function SnapshotView({ cctv, width, height, refreshMul = 1 }: { cctv: CCTVData; width: number; height: number; /** 동시 보기일 때 새로 받는 간격 배수 */ refreshMul?: number }) {
+  const every = 30_000 * refreshMul;
   const [tick, setTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const [useVideo, setUseVideo] = useState(!!cctv.videoUrl);
   useEffect(() => {
     setFailed(false); setUseVideo(!!cctv.videoUrl);
-    const t = setInterval(() => setTick((n) => n + 1), 30_000);
+    const t = setInterval(() => setTick((n) => n + 1), every);
     return () => clearInterval(t);
-  }, [cctv.id, cctv.videoUrl]);
+  }, [cctv.id, cctv.videoUrl, every]);
 
   // 사이트 쪽 캐시를 피하려고 주소 끝에 시각을 붙인다(Skyline 대표 사진은 하루 단위라 붙이지 않는다)
-  const bust = cctv.source === 'skyline' ? '' : `${cctv.imageUrl?.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / 30_000)}`;
+  const bust = cctv.source === 'skyline' ? '' : `${cctv.imageUrl?.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / every)}`;
   const src = `${cctv.imageUrl}${bust}`;
-  const label = cctv.source === 'skyline' ? '사이트 대표 사진 · 실제 영상은 원본에서' : cctv.source === 'earthcam' ? '정지화면 · 실제 영상은 원본에서' : useVideo ? '최근 영상 조각 · 몇 분마다 갱신' : '정지화면 · 30초마다 새로 받음';
+  const label = cctv.source === 'skyline' ? '사이트 대표 사진 · 실제 영상은 원본에서' : cctv.source === 'earthcam' ? '정지화면 · 실제 영상은 원본에서' : useVideo ? '최근 영상 조각 · 몇 분마다 갱신' : `정지화면 · ${every / 1000}초마다 새로 받음`;
 
   // 사진 없이 공식 페이지로만 볼 수 있는 카메라(예: 스페이스니들 PanoCam)
   if (!cctv.imageUrl && !cctv.videoUrl && cctv.pageUrl) {

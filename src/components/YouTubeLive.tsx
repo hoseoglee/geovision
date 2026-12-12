@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
  * YouTube 오류 화면이 그대로 떴다. 실패하면 → 최신 정지 화면 + 'YouTube에서 보기' 로 바꾸고 서버에 신고한다.
  */
 
-type YTPlayer = { destroy(): void; mute(): void; playVideo(): void };
+type YTPlayer = { destroy(): void; mute(): void; playVideo(): void; setPlaybackQuality?(q: string): void };
 type YTNamespace = { Player: new (el: HTMLElement, opts: unknown) => YTPlayer };
 declare global {
   interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void }
@@ -42,8 +42,12 @@ const REASON: Record<number, string> = {
 
 const START_TIMEOUT_MS = 25_000;
 
-export default function YouTubeLive({ videoId, width, height, title, onFail, onRetry }: {
+export default function YouTubeLive({ videoId, width, height, title, onFail, onRetry, renderScale = 1, qualityHint }: {
   videoId: string; width: number; height: number; title: string;
+  /** 1 보다 작으면 플레이어를 그만큼 작게 만들고 화면에서만 키운다(동시 보기 트래픽 절약) */
+  renderScale?: number;
+  /** YouTube 에 건네는 화질 희망값(무시될 수 있음) */
+  qualityHint?: string;
   /** '다시 시도'를 누를 때 — 바깥 창의 '재생 불가' 표시를 되돌린다 */
   onRetry?: () => void;
   /** 재생 실패 시 1회 호출 — 코드: YouTube 오류 코드, -1 = 시간 초과, -2 = API 로드 실패 */
@@ -65,8 +69,11 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
 
   // 크기가 바뀌면 플레이어를 새로 만들지 않고 크기만 바꾼다(동시 보기 창 크기 조절 중 영상이 끊기던 문제, 2026-12-13)
   const playerRef = useRef<YTPlayer | null>(null);
-  const sizeRef = useRef({ width, height });
-  sizeRef.current = { width, height };
+  const sw = Math.round(width * renderScale), sh = Math.round(height * renderScale);
+  const sizeRef = useRef({ width: sw, height: sh });
+  sizeRef.current = { width: sw, height: sh };
+  const hintRef = useRef(qualityHint);
+  hintRef.current = qualityHint;
   useEffect(() => {
     const host = hostRef.current; if (!host) return;
     let player: YTPlayer | null = null;
@@ -86,7 +93,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
         width: sizeRef.current.width, height: sizeRef.current.height, videoId,
         playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0 },
         events: {
-          onReady: (e: { target: YTPlayer }) => { e.target.mute(); e.target.playVideo(); },
+          onReady: (e: { target: YTPlayer }) => { e.target.mute(); if (hintRef.current) try { e.target.setPlaybackQuality?.(hintRef.current); } catch { /* 지원 안 함 */ } e.target.playVideo(); },
           // 1=재생 중, 3=버퍼링 — 둘 다 '살아 있음'으로 보고 시간 초과 감시를 끈다
           onStateChange: (e: { data: number }) => { if (e.data === 1 || e.data === 3) { done = true; clearTimeout(timer); setPlaying(true); } },
           onError: (e: { data: number }) => fail(e.data),
@@ -98,7 +105,8 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
     // onFail 은 매 렌더 새 함수라 의존성에서 뺀다 (재생성 → 플레이어 재시작 방지)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId, attempt]);
-  useEffect(() => { try { (playerRef.current as unknown as { setSize?: (w: number, h: number) => void })?.setSize?.(width, height); } catch { /* 아직 준비 전 */ } }, [width, height]);
+  useEffect(() => { try { (playerRef.current as unknown as { setSize?: (w: number, h: number) => void })?.setSize?.(sw, sh); } catch { /* 아직 준비 전 */ } }, [sw, sh]);
+  useEffect(() => { if (qualityHint) try { playerRef.current?.setPlaybackQuality?.(qualityHint); } catch { /* 지원 안 함 */ } }, [qualityHint]);
 
   // 실패 화면의 정지 화면은 1분마다 새로 받는다 (YouTube 라이브 미리보기는 몇 분 간격으로 갱신됨)
   useEffect(() => {
@@ -111,7 +119,9 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
   return (
     <div className="relative bg-black" style={{ width, height }}>
-      <div ref={hostRef} style={{ width, height }} title={title} hidden={failCode !== null} />
+      <div style={{ width, height, overflow: 'hidden' }} hidden={failCode !== null}>
+        <div ref={hostRef} style={{ width: sw, height: sh, transform: renderScale < 1 ? `scale(${width / sw}, ${height / sh})` : undefined, transformOrigin: '0 0' }} title={title} />
+      </div>
       {attempt > 0 && failCode === null && !playing && (
         <div ref={loadingRef} tabIndex={-1} role="status" className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 text-[11px] text-zinc-300 font-sans outline-none pointer-events-none">
           <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
