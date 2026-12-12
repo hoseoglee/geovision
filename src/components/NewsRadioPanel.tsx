@@ -14,6 +14,18 @@ import { RADIO_LAYER } from '@/hooks/useNewsRadioGlobe';
 type Tab = 'news' | 'radio';
 const TAB_KEY = 'gv.newsRadioTab';
 
+// Radio Browser 의 언어 이름(영어 소문자)을 한국어로 — 흔한 것만, 나머지는 원래대로
+const LANG_KO: Record<string, string> = {
+  korean: '한국어', english: '영어', japanese: '일본어', chinese: '중국어', mandarin: '중국어', cantonese: '광둥어', spanish: '스페인어',
+  french: '프랑스어', german: '독일어', italian: '이탈리아어', portuguese: '포르투갈어', russian: '러시아어', arabic: '아랍어',
+  turkish: '튀르키예어', greek: '그리스어', dutch: '네덜란드어', polish: '폴란드어', romanian: '루마니아어', ukrainian: '우크라이나어',
+  hindi: '힌디어', indonesian: '인도네시아어', vietnamese: '베트남어', thai: '태국어', swedish: '스웨덴어', norwegian: '노르웨이어',
+  danish: '덴마크어', finnish: '핀란드어', czech: '체코어', hungarian: '헝가리어', hebrew: '히브리어', persian: '페르시아어',
+  catalan: '카탈루냐어', serbian: '세르비아어', croatian: '크로아티아어', bulgarian: '불가리아어', tagalog: '타갈로그어', malay: '말레이어',
+};
+const langKo = (l: string) => [...new Set(l.split(/[,;/]/).map((x) => x.trim().toLowerCase()).filter(Boolean)
+  .map((x) => LANG_KO[x] ?? x.charAt(0).toUpperCase() + x.slice(1)))].slice(0, 2).join('·');
+
 function norm(t: string) { return t.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, ''); }
 
 export function NewsRadioMenu() {
@@ -50,7 +62,7 @@ function NewsRadioPanel() {
   const loaded = tab === 'news' ? tv.loaded : radio.loaded;
   const items: Item[] = useMemo(() => tab === 'news'
     ? tv.channels.map((c) => ({ id: c.id, name: c.n, sub: [c.q, c.lb.includes('Not 24/7') ? '종일 방송 아님' : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id, votes: 0 }))
-    : radio.stations.map((s) => ({ id: s.id, name: s.n, sub: [s.st, s.lang].filter(Boolean).join(' · '), cc: s.cc, major: !!s.cast, on: radio.current?.id === s.id, votes: s.v })),
+    : radio.stations.map((s) => ({ id: s.id, name: s.n, sub: s.lang ? langKo(s.lang) : '', cc: s.cc, major: !!s.cast, on: radio.current?.id === s.id, votes: s.v })),
   [tab, tv.channels, tv.current, radio.stations, radio.current]);
 
   // 나라별 묶음 — 한국 먼저, 나머지는 방송 많은 순
@@ -108,7 +120,7 @@ function NewsRadioPanel() {
       </div>
       <p className="text-[11.5px] leading-snug text-zinc-400">
         {tab === 'news'
-          ? '지금 송출 중인 뉴스 TV 채널입니다. 누르면 화면 오른쪽 아래에서 영상이 나옵니다.'
+          ? '지금 송출 중인 뉴스 TV 채널입니다. 누르면 바로 영상이 나옵니다.'
           : '지금 송출 중인 뉴스·시사 라디오입니다. 누르면 바로 들을 수 있습니다.'}
       </p>
 
@@ -117,7 +129,7 @@ function NewsRadioPanel() {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
           placeholder={tab === 'news' ? '채널·나라 검색 (예: YTN, 영국)' : '방송국·나라 검색 (예: BBC, 일본)'}
           aria-label={tab === 'news' ? '뉴스 채널 또는 나라 이름으로 찾기' : '라디오 방송국 또는 나라 이름으로 찾기'}
-          className="flex-1 min-w-0 bg-transparent text-[13px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none" />
+          className="flex-1 min-w-0 appearance-none bg-transparent border-0 p-0 text-[13px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden" />
         {q && <button type="button" onClick={() => setQ('')} aria-label="검색어 지우기" className="w-10 h-10 -mr-3 flex items-center justify-center text-zinc-400 hover:text-zinc-100"><X size={14} aria-hidden="true" /></button>}
       </label>
 
@@ -183,6 +195,7 @@ function NewsRadioPanel() {
           );
         })}
       </ul>
+      {(tv.current || radio.current) && <div aria-hidden="true" className="md:hidden shrink-0" style={{ height: tv.current ? 300 : 180 }} />}
       <p className="text-[10.5px] text-zinc-500">
         {tab === 'news' ? '출처 iptv-org(공개 방송 목록) · 12시간마다 지금 송출 중인지 직접 확인한 채널만' : '출처 Radio Browser(공개 방송 목록) · 12시간마다 지금 송출 중인지 직접 확인한 방송만'}
       </p>
