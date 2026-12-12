@@ -478,8 +478,8 @@ export default function ControlPanel() {
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-2 scrollbar-thin scrollbar-thumb-zinc-700">
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsLauncher /></div>
-          {/* 주요 명소 — 사건 아래. 폰 서랍에서도 보인다 */}
-          <ErrorBoundary label="주요 명소"><LandmarksLauncher /></ErrorBoundary>
+          {/* CCTV(랜드마크·국가별 관광명소·전체 리스트) — 사건 아래. 폰 서랍에서도 보인다 */}
+          <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}

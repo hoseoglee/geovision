@@ -12,6 +12,7 @@ import { startKrFeeds, KR_FEEDS, krHlsProxy } from './feeds-kr.mjs';
 import { startIntel, setIntelLlm, topEvents, region, ask, historyEvents, historyCells } from './intel.mjs';
 import { imageryCompare, imageryImage } from './imagery.mjs';
 import { startExtCams, extCamsRoute } from './extcams.mjs';
+import { camStreamRoute } from './camstream.mjs';
 import { startMoreFeeds, MORE_FEEDS, moreRoute } from './feeds-more.mjs';
 import { exposureRoute } from './exposure.mjs';
 import { startRadio, radioRoute } from './radio.mjs';
@@ -375,6 +376,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/imagery/compare') { const [st, body] = await imageryCompare(url); return json(res, st, body, { 'Cache-Control': 'no-cache' }); }
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);
+    if (p.startsWith('/api/cctv/') && await camStreamRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/cctv/') && await extCamsRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/radio/') && await radioRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/newstv/') && await newsTvRoute(req, res, url, p, json)) return;
