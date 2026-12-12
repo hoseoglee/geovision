@@ -41,7 +41,7 @@ export default function SnapshotView(props: { cctv: CCTVData; width: number; hei
           ? <HlsVideo key={cctv.id} src={`${import.meta.env.BASE_URL}${stream.url}`} width={width} height={height} title={`CCTV: ${cctv.name}`} />
           : <YouTubeLive key={cctv.id} videoId={stream.id} width={width} height={height} title={`CCTV: ${cctv.name}`} />}
         <div className="pointer-events-none absolute bottom-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">
-          {cctv.provider || cctv.source} · 원본 사이트 영상을 이곳에서 재생
+          {cctv.provider || cctv.source} 제공
         </div>
         {cctv.pageUrl && (
           <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
