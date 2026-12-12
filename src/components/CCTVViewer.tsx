@@ -26,14 +26,28 @@ const TYPE_COLORS: Record<CCTVData['type'], string> = {
   webcam: 'text-purple-400',
 };
 
+
+const isPhone = () => window.innerWidth < 768;
+/** 창 폭 — 폰은 좌우 8px 여백만 남기고 꽉 채움, PC 는 최대 520px */
+const panelWidth = () => (isPhone() ? window.innerWidth - 16 : Math.min(window.innerWidth - 32, 520));
+/** 처음 위치 — 폰: 가운데·위쪽 질문창(높이 ≈64px) 바로 아래, PC: 예전 자리(왼쪽 메뉴 옆) */
+const initialPos = (w: number) => (isPhone() ? { x: Math.round((window.innerWidth - w) / 2), y: 72 } : clampPos({ x: 140, y: 100 }, w));
+/** 제목줄(≈32px)이 항상 화면 안에 남도록 — 창을 잡아 다시 끌 수 있어야 한다 */
+function clampPos(p: { x: number; y: number }, w: number) {
+  const maxX = Math.max(0, window.innerWidth - w);
+  const maxY = Math.max(0, window.innerHeight - 40);
+  return { x: Math.min(Math.max(0, p.x), maxX), y: Math.min(Math.max(0, p.y), maxY) };
+}
+
 /** CCTV Live Stream overlay — draggable floating panel */
 export default function CCTVViewer() {
   const cctv = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
   const [minimized, setMinimized] = useState(false);
-  const [pos, setPos] = useState({ x: 140, y: 100 });
+  // 폰에서는 고정 x=140 이 화면 폭(≈400px)보다 넓은 창을 오른쪽 밖으로 밀어냈다(2026-12-12) → 폭에 맞춰 가운데·질문창 아래에 둔다
+  const [pos, setPos] = useState(() => initialPos(panelWidth()));
   const [imgError, setImgError] = useState(false);
   const [size, setSize] = useState(() => {
-    const w = Math.min(window.innerWidth - 32, 520);
+    const w = panelWidth();
     return { width: w, height: Math.round(w * 9 / 16) };
   });
   const [loadFailed, setLoadFailed] = useState(false);
@@ -42,34 +56,42 @@ export default function CCTVViewer() {
 
   useEffect(() => {
     const handleResize = () => {
-      const w = Math.min(window.innerWidth - 32, 520);
+      const w = panelWidth();
       setSize({ width: w, height: Math.round(w * 9 / 16) });
+      setPos((p) => clampPos(p, w));
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  useEffect(() => { setLoadFailed(false); }, [cctv?.id]);
+  useEffect(() => {
+    setLoadFailed(false);
+    if (isPhone()) setPos(initialPos(panelWidth()));
+  }, [cctv?.id]);
   useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
 
-  const onMouseDown = useCallback((e: React.MouseEvent) => {
+  // 마우스·손가락 모두 끌기 가능 (예전엔 mousedown 만 받아 폰에서 창을 옮길 수 없었다), 화면 밖으로는 못 나가게
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y };
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       if (!dragRef.current) return;
-      setPos({
+      setPos(clampPos({
         x: dragRef.current.origX + (ev.clientX - dragRef.current.startX),
         y: dragRef.current.origY + (ev.clientY - dragRef.current.startY),
-      });
+      }, size.width));
     };
     const onUp = () => {
       dragRef.current = null;
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }, [pos]);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }, [pos, size.width]);
 
   if (!cctv) return null;
 
@@ -79,20 +101,20 @@ export default function CCTVViewer() {
   return (
     <div
       className="fixed z-[60] font-mono"
-      style={{ left: pos.x, top: pos.y }}
+      style={{ left: pos.x, top: pos.y, width: size.width }}
     >
       {/* Header — drag handle */}
       <div
         className="flex items-center justify-between px-3 py-1.5 bg-zinc-900/95 border border-emerald-500/40
-          border-b-0 rounded-t cursor-move select-none"
-        onMouseDown={onMouseDown}
+          border-b-0 rounded-t cursor-move select-none touch-none"
+        onPointerDown={onPointerDown}
       >
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-          <span className="text-emerald-400 text-[10px] font-bold tracking-widest">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2 h-2 shrink-0 rounded-full bg-red-500 animate-pulse" />
+          <span className="text-emerald-400 text-[10px] font-bold tracking-widest truncate" title={cctv.name}>
             CCTV — {cctv.name.toUpperCase()}
           </span>
-          <span className={`text-[8px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
+          <span className={`shrink-0 text-[8px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
             {TYPE_LABELS[cctv.type]}
           </span>
           {isWindy && (
@@ -101,7 +123,7 @@ export default function CCTVViewer() {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={() => { if (cctv) setFav(toggleFavorite(cctv.id)); }}
             className={`text-xs px-1 ${fav ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}

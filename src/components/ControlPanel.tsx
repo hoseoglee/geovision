@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, History, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -36,6 +36,8 @@ const CORE_LAYERS: { id: string; label: string }[] = [
 function CoreLayers() {
   const active = useAppStore((s) => s.activeLayers);
   const toggle = useAppStore((s) => s.toggleLayer);
+  const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
+  const toggleOverlay = useAppStore((s) => s.toggleOverlay);
   return (
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="text-[13px] font-semibold text-zinc-100">지도에 표시</h3>
@@ -60,6 +62,19 @@ function CoreLayers() {
             </button>
           );
         })}
+        {/* CCTV 는 예전에 "더 보기 > 전체 레이어" 깊숙이 있었다(2026-12-12 사용자 지적) → 첫 화면 칩으로 */}
+        <button
+          type="button"
+          aria-pressed={cctvOn}
+          onClick={() => toggleOverlay('cctv')}
+          className={`col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+            ${cctvOn ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'bg-white/[0.04] text-zinc-300 border-white/15 hover:bg-white/10'}`}
+        >
+          <span className="inline-flex items-center gap-1">
+            {cctvOn ? <Check size={11} aria-hidden="true" /> : <Video size={12} aria-hidden="true" />}
+            CCTV 실시간 영상
+          </span>
+        </button>
       </div>
     </section>
   );
