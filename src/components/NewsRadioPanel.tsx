@@ -32,7 +32,7 @@ export function NewsRadioMenu() {
   );
 }
 
-interface Item { id: string; name: string; sub: string; cc: string; major: boolean; on: boolean }
+interface Item { id: string; name: string; sub: string; cc: string; major: boolean; on: boolean; votes: number }
 
 function NewsRadioPanel() {
   const [tab, setTabRaw] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'radio' ? 'radio' : 'news'));
@@ -49,8 +49,8 @@ function NewsRadioPanel() {
 
   const loaded = tab === 'news' ? tv.loaded : radio.loaded;
   const items: Item[] = useMemo(() => tab === 'news'
-    ? tv.channels.map((c) => ({ id: c.id, name: c.n, sub: [c.q, c.lb.includes('Not 24/7') ? '종일 방송 아님' : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id }))
-    : radio.stations.map((s) => ({ id: s.id, name: s.n, sub: [s.st, s.lang].filter(Boolean).join(' · '), cc: s.cc, major: !!s.cast, on: radio.current?.id === s.id })),
+    ? tv.channels.map((c) => ({ id: c.id, name: c.n, sub: [c.q, c.lb.includes('Not 24/7') ? '종일 방송 아님' : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id, votes: 0 }))
+    : radio.stations.map((s) => ({ id: s.id, name: s.n, sub: [s.st, s.lang].filter(Boolean).join(' · '), cc: s.cc, major: !!s.cast, on: radio.current?.id === s.id, votes: s.v })),
   [tab, tv.channels, tv.current, radio.stations, radio.current]);
 
   // 나라별 묶음 — 한국 먼저, 나머지는 방송 많은 순
@@ -64,9 +64,10 @@ function NewsRadioPanel() {
       g.list.push(it);
     }
     const arr = [...m.values()];
-    for (const g of arr) g.list.sort((a, b) => Number(b.major) - Number(a.major) || a.name.localeCompare(b.name));
+    // 뉴스는 서버 순서 그대로(유튜브 공식 생방송 YTN·연합뉴스TV… → 주요 채널 → 이름순), 라디오는 주요 방송 → 인기순
+    if (tab === 'radio') for (const g of arr) g.list.sort((a, b) => Number(b.major) - Number(a.major) || b.votes - a.votes);
     return arr.sort((a, b) => (b.cc === 'KR' ? 1 : 0) - (a.cc === 'KR' ? 1 : 0) || b.list.length - a.list.length || a.name.localeCompare(b.name, 'ko'));
-  }, [items, q]);
+  }, [items, q, tab]);
 
   // 처음엔 한국(없으면 첫 나라)만 펼친다. 검색 중엔 모두 펼침
   const [open, setOpen] = useState<Set<string>>(() => new Set(['KR']));
