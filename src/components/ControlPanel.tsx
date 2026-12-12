@@ -7,14 +7,15 @@ import { useIntelStore } from '@/store/useIntelStore';
 import { NewsClusterButton } from './NewsClusterTimelapse';
 import { OilPricePanelToggle } from './OilPricePanel';
 import { BeforeAfterToggle } from './BeforeAfterSlider';
-import LayerSelector from './LayerSelector';
+import { GROUPS as LAYER_GROUPS, SWATCH, keyHint } from './LayerSelector';
 import HeatmapControls from './HeatmapControls';
 import FilterControls from './FilterControls';
-import LandmarkNav from './LandmarkNav';
 import Legend from './Legend';
-import OverlaySelector from './OverlaySelector';
+import { OVERLAYS } from './OverlaySelector';
+import { MenuIcon } from './MenuIcon';
+import { fetchFeedStatus, type FeedStatusEntry } from '@/providers/feedClient';
+import { LAYER_FEED } from '@/providers/IntelFeedsProvider';
 import { GeofenceControls } from './GeofencePanel';
-import CCTVFilter from './CCTVFilter';
 import { CCTV_KINDS } from '@/providers/CCTVProvider';
 import { MeasurementControls } from './MeasurementPanel';
 import AnalyticsDashboard from './AnalyticsDashboard';
@@ -40,7 +41,13 @@ const CORE_LAYERS: { id: string; label: string }[] = [
 function LayersMenu() {
   const active = useAppStore((s) => s.activeLayers);
   const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
-  const on = [...CORE_LAYERS.filter((l) => active.includes(l.id)).map((l) => l.label), ...(cctvOn ? ['CCTV'] : [])];
+  const overlays = useAppStore((s) => s.activeOverlays);
+  const allLayers = LAYER_GROUPS.flatMap((g) => g.layers).filter((l) => !l.overlay);
+  const on = [
+    ...allLayers.filter((l) => active.includes(l.id)).map((l) => CORE_LAYERS.find((c) => c.id === l.id)?.label ?? l.label),
+    ...(cctvOn ? ['CCTV'] : []),
+    ...OVERLAYS.filter((o) => o.id !== 'cctv' && overlays.includes(o.id)).map((o) => o.label),
+  ];
   return (
     <MenuCardItem
       id="layers"
@@ -49,6 +56,7 @@ function LayersMenu() {
       line={on.length ? on.join(' · ') : '켜진 것이 없습니다 — 눌러서 고르세요'}
     >
       <CoreLayers />
+      <MoreLayerChips />
       <div className="mt-4"><Legend /></div>
     </MenuCardItem>
   );
@@ -172,6 +180,77 @@ function CoreLayers() {
   );
 }
 
+const CHIP = 'px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300';
+const CHIP_ON = 'bg-zinc-100 text-zinc-900 border-zinc-100';
+const CHIP_OFF = 'bg-white/[0.04] text-zinc-300 border-white/15 hover:bg-white/10';
+
+/** 예전 '더 보기 > 전체 레이어'(체크박스 목록)를 '지도에 표시' 와 같은 칩으로 합친 것(2026-12-12 사용자 요청) */
+function MoreLayerChips() {
+  const active = useAppStore((s) => s.activeLayers);
+  const toggle = useAppStore((s) => s.toggleLayer);
+  const overlays = useAppStore((s) => s.activeOverlays);
+  const toggleOverlay = useAppStore((s) => s.toggleOverlay);
+  const counts = useAppStore((s) => s.dataCounts);
+  const [status, setStatus] = useState<Record<string, FeedStatusEntry> | null>(null);
+  // 폰엔 마우스 올림 설명이 안 보여, 마지막으로 누른 칩의 설명을 묶음 아래 한 줄로
+  const [info, setInfo] = useState<{ group: string; text: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetchFeedStatus(60_000).then((s) => { if (alive && s) setStatus(s); });
+    load();
+    const t = setInterval(load, 120_000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  const core = new Set(CORE_LAYERS.map((l) => l.id));
+  const groups = [
+    ...LAYER_GROUPS.map((g) => ({ title: g.title, items: g.layers.filter((l) => !core.has(l.id) && !l.overlay) })),
+    { title: '지도 위 정보', items: OVERLAYS.filter((o) => o.id !== 'cctv').map((o) => ({ id: o.id, label: o.label, hint: '', source: undefined as string | undefined, overlay: o.id })) },
+  ].filter((g) => g.items.length);
+  return (
+    <div className="mt-3 space-y-2.5">
+      {groups.map((g) => (
+        <section key={g.title} aria-label={g.title}>
+          <h4 className="text-[11px] text-zinc-400 mb-1">{g.title}</h4>
+          <div className="grid grid-cols-3 gap-1.5">
+            {g.items.map((l) => {
+              const isOverlay = 'overlay' in l && !!l.overlay;
+              const on = isOverlay ? overlays.includes(l.id) : active.includes(l.id);
+              const key = isOverlay ? null : keyHint(status?.[LAYER_FEED[l.id] ?? l.id]);
+              const locked = !!key?.full && !on;
+              const n = counts[l.id];
+              const desc = [l.hint, l.source && `출처 ${l.source}`, key?.info].filter(Boolean).join(' · ');
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-pressed={on}
+                  aria-disabled={locked || undefined}
+                  title={desc || l.label}
+                  onClick={() => {
+                    if (desc) setInfo({ group: g.title, text: `${l.label} — ${desc}` });
+                    if (locked) return;
+                    if (isOverlay) toggleOverlay(l.id); else toggle(l.id);
+                  }}
+                  className={`${CHIP} ${locked ? 'bg-transparent text-zinc-600 border-white/10 cursor-not-allowed' : on ? CHIP_ON : CHIP_OFF}`}
+                >
+                  <span className="inline-flex items-center gap-1 max-w-full">
+                    {on ? <Check size={11} aria-hidden="true" className="shrink-0" /> : <MenuIcon id={l.id} size={12} />}
+                    <span className="truncate">{l.label}</span>
+                    {SWATCH[l.id] && <span aria-hidden="true" className={`shrink-0 inline-block w-1.5 h-1.5 rounded-full ${SWATCH[l.id]}`} />}
+                    {on && !isOverlay && n !== undefined && <span className="shrink-0 text-[10px] tabular-nums text-zinc-500">{n === 0 ? '없음' : n.toLocaleString()}</span>}
+                  </span>
+                  {locked && <span className="sr-only"> (키 대기 — 아직 켤 수 없음)</span>}
+                </button>
+              );
+            })}
+          </div>
+          {info?.group === g.title && <p className="mt-1 text-[10.5px] leading-snug text-zinc-500" aria-live="polite">{info.text}</p>}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function Fold({ title, hint, children, defaultOpen = false }: { title: string; hint?: string; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -248,21 +327,12 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
   const toggleExtras = useIntelStore((s) => s.toggleExtras);
   const lab = useIntelStore((s) => s.labVisible);
   const toggleLab = useIntelStore((s) => s.toggleLab);
-  const dataCounts = useAppStore((s) => s.dataCounts);
   const showBorders = useAppStore((s) => s.showBorders);
   const toggleBorders = useAppStore((s) => s.toggleBorders);
   const setIss = useAppStore((s) => s.setIssLiveStream);
 
   return (
     flat ? <div className="flex flex-col gap-1">
-      <Fold title="전체 레이어" hint="위성, 해저케이블, 원전 등">
-        <LayerSelector dataCounts={dataCounts} />
-        <OverlaySelector />
-        <CCTVFilter />
-      </Fold>
-      <Fold title="장소 바로가기">
-        <LandmarkNav />
-      </Fold>
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
@@ -296,15 +366,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
           <OilPricePanelToggle />
         </div>
       </Fold>
-    </div> : <Fold title="더 보기" hint="전체 레이어 · 화면 효과 · 측정 · 실험 기능">
-      <Fold title="전체 레이어" hint="위성, 해저케이블, 원전 등">
-        <LayerSelector dataCounts={dataCounts} />
-        <OverlaySelector />
-        <CCTVFilter />
-      </Fold>
-      <Fold title="장소 바로가기">
-        <LandmarkNav />
-      </Fold>
+    </div> : <Fold title="더 보기" hint="화면 효과 · 측정 · 실험 기능">
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
@@ -412,7 +474,7 @@ export default function ControlPanel() {
           <MenuCardItem id="cyber" title="사이버 취약점" line="최근 7일 · 미국 CISA 의 '실제 악용 확인' 목록">
             <CyberKevPanel defaultOpen />
           </MenuCardItem>
-          <MenuCardItem id="more" title="더 보기" line="전체 레이어 · 장소 · 화면 효과 · 도구 · 실험 기능">
+          <MenuCardItem id="more" title="더 보기" line="화면 효과 · 도구 · 실험 기능">
             <MoreSection flat />
           </MenuCardItem>
         </div>
