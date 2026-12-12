@@ -15,7 +15,10 @@ export default function CCTVWall() {
   // 머리줄을 끌어 옮긴 자리(PC). 창을 닫으면 원래 자리로
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
-  useEffect(() => { if (!cams.length) setPos(null); }, [cams.length]);
+  // 오른쪽 아래 모서리를 끌어 정한 크기(PC) — 칸 배치는 이 크기 안에서 다시 계산
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const rs = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  useEffect(() => { if (!cams.length) { setPos(null); setBox(null); } }, [cams.length]);
   useEffect(() => {
     const measure = () => {
       setVw(window.innerWidth); setVh(window.innerHeight);
@@ -51,14 +54,28 @@ export default function CCTVWall() {
     setPos({ x, y });
   };
   const onUp = () => { drag.current = null; };
+  const onRsDown = (e: RPE<HTMLElement>) => {
+    e.stopPropagation();
+    const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    rs.current = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+    // 크기를 바꾸면 위치도 지금 자리로 고정(왼쪽 위 기준으로 늘어나게)
+    if (!pos) setPos({ x: r.left, y: r.top });
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onRsMove = (e: RPE<HTMLElement>) => {
+    if (!rs.current) return;
+    const s = rs.current;
+    setBox({ w: Math.max(300, Math.min(s.w + e.clientX - s.x, window.innerWidth - 16)), h: Math.max(220, Math.min(s.h + e.clientY - s.y, window.innerHeight - 16)) });
+  };
+  const onRsUp = () => { rs.current = null; };
   const pc = vw >= 768;
   // 빈 칸이 생기면 '+ 더하기' 칸으로 채운다(명소 카드가 닫혀 있어도 다시 고를 수 있게)
   const slots = cams.length < MULTI_MAX && cams.length > 1 && cams.length % 2 === 1 ? cams.length + 1 : cams.length;
   // 2026-12-12 사용자 지적: 대수가 늘면 칸이 작아졌다 → 남는 화면(왼쪽 패널·카드 오른쪽 ~ 오른쪽 끝, 위 64 ~ 아래 막대 위)을
   // 다 쓰도록 열 수를 1..N 다 따져 칸이 가장 커지는 배치를 고른다
   const GAP = 8, CAP = 32, HEAD = 41;
-  const availW = pc ? vw - Math.max(leftEdge, 0) - 12 - 16 : vw - 16;
-  const availH = pc ? vh - 64 - 72 : vh * 0.4; // 위 64(검색줄 아래) ~ 아래 보기 전환 막대 위
+  const availW = pc ? (box ? box.w : vw - Math.max(leftEdge, 0) - 12 - 16) : vw - 16;
+  const availH = pc ? (box ? box.h : vh - 64 - 72) : vh * 0.4; // 위 64(검색줄 아래) ~ 아래 보기 전환 막대 위
   let cols = 1, tileW = 0;
   for (let c = 1; c <= slots; c++) {
     const rows = Math.ceil(slots / c);
@@ -68,7 +85,7 @@ export default function CCTVWall() {
     if (w > tileW) { tileW = w; cols = c; }
   }
   // 1대일 땐 너무 커지지 않게(보통 창보다 크게, 화면을 다 덮지는 않게)
-  tileW = Math.max(Math.min(tileW, cams.length === 1 ? 1120 : tileW), 160);
+  tileW = Math.max(Math.min(tileW, cams.length === 1 && !box ? 1120 : tileW), 120);
   const tileH = Math.round((tileW * 9) / 16);
   const W = cols * tileW + GAP * (cols + 1);
   return (
@@ -86,8 +103,9 @@ export default function CCTVWall() {
         title={pc ? '끌어서 옮길 수 있습니다' : undefined}
         className={`flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move' : ''}`}
       >
-        <h2 className="text-[13px] font-medium text-zinc-100">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span></h2>
-        <span className="text-[11px] text-zinc-500 truncate">명소 목록에서 누르면 더해지고, 다시 누르면 빠집니다</span>
+        <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span></h2>
+        {cams.length >= 10 && <span className="shrink-0 text-[11px] text-amber-300/90">많이 켜면 느려질 수 있어요 (최대 {MULTI_MAX}대)</span>}
+        <span className="text-[11px] text-zinc-500 truncate">명소 목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절</span>
         <button type="button" onClick={clearMultiCCTVs} aria-label="동시 보기 모두 닫기"
           className="ml-auto p-2 -m-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
           <X size={16} aria-hidden="true" />
@@ -121,6 +139,21 @@ export default function CCTVWall() {
           </button>
         )}
       </div>
+      {pc && (
+        <div
+          role="separator"
+          aria-label="크기 조절 — 끌어서 늘리거나 줄입니다"
+          title="끌어서 크기 조절"
+          onPointerDown={onRsDown}
+          onPointerMove={onRsMove}
+          onPointerUp={onRsUp}
+          onPointerCancel={onRsUp}
+          onDoubleClick={() => setBox(null)}
+          className="absolute right-0 bottom-0 w-5 h-5 cursor-se-resize touch-none flex items-end justify-end p-1 text-zinc-500 hover:text-zinc-200"
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1 1 9M9 5 5 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
+        </div>
+      )}
     </section>
   );
 }

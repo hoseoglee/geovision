@@ -615,9 +615,10 @@ export function getSelectedCCTV() {
 
 /*
  * 여러 대 동시 보기(2026-12-12) — 영상 창은 하나. 체크한 카메라 = 화면에 보이는 카메라.
- * 명소 목록은 '동시 보기' 카드 하나로 본다(1대여도). 지도에서 카메라를 누르면 보통 CCTV 창(_selectedCCTV)으로, 이때 카드는 닫힌다. 6대까지.
+ * 명소 목록은 '동시 보기' 카드 하나로 본다(1대여도). 지도에서 카메라를 누르면 보통 CCTV 창(_selectedCCTV)으로, 이때 카드는 닫힌다. MULTI_MAX 대까지.
  */
-export const MULTI_MAX = 6;
+// 2026-12-13 사용자: 6대 제한 이유 없음 → 16대. 많이 켜면 영상마다 플레이어가 돌아 느려질 수 있어 창에 안내만 한다
+export const MULTI_MAX = 16;
 let _multi: CCTVData[] = [];
 let _multiListeners: (() => void)[] = [];
 export function getMultiCCTVs() { return _multi; }
