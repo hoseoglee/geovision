@@ -24,9 +24,11 @@ export default function SnapshotView({ cctv, width, height }: { cctv: CCTVData; 
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-6 text-center bg-zinc-900" style={{ width, height }}>
         <p className="text-[13px] text-zinc-200">이 카메라는 {cctv.provider || '원본'} 페이지에서만 볼 수 있습니다.</p>
+        {/* 사이트가 끼워넣기를 막아 두었으므로 작은 별도 창으로 연다(창이 막히면 새 탭) */}
         <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
+          onClick={(e) => { if (window.open(cctv.pageUrl, `cam-${cctv.id}`, 'popup,width=1100,height=760')) e.preventDefault(); }}
           className="text-[13px] px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
-          공식 페이지에서 보기 ↗
+          별도 창으로 보기 ↗
         </a>
       </div>
     );
