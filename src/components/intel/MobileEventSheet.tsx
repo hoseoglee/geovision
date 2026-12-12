@@ -51,10 +51,12 @@ export default function MobileEventSheet() {
           aria-label={cctvOn ? 'CCTV 끄기' : 'CCTV 켜기 — 지도에 실시간 카메라 표시'}
           className={`ml-1.5 my-1.5 px-3 flex flex-col items-center justify-center gap-0.5 rounded-xl border
             focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-            ${cctvOn ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : 'border-white/10 bg-white/[0.06] text-zinc-200 active:bg-white/[0.14]'}`}
+            ${cctvOn ? 'relative bg-emerald-500/20 text-emerald-300 border-emerald-400/70' : 'border-white/10 bg-white/[0.06] text-zinc-200 active:bg-white/[0.14]'}`}
         >
+          {/* 켜짐 표시는 흰 바탕 대신 초록 강조 — 폰 브라우저 강제 다크모드에서 흰 바탕이 지워져 켜졌는지 안 보였다 */}
+          {cctvOn && <span aria-hidden="true" className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400" />}
           <Video size={17} aria-hidden="true" />
-          <span className="text-[10.5px] leading-none">CCTV</span>
+          <span className="text-[10.5px] leading-none">{cctvOn ? 'CCTV 켜짐' : 'CCTV'}</span>
         </button>
         <button
           type="button"
