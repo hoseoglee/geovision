@@ -137,7 +137,7 @@ function unregisterLabelLayer(labels: Cesium.LabelCollection) {
   labelLayers.delete(labels);
 }
 
-const LABEL_FONT = '500 12px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+const LABEL_FONT = '600 14px "Pretendard", "Apple SD Gothic Neo", sans-serif';
 const LABEL_BG = Cesium.Color.BLACK.withAlpha(0.62);
 const LABEL_PAD = new Cesium.Cartesian2(5, 3);
 

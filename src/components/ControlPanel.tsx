@@ -244,6 +244,8 @@ function MoreSection() {
   const lab = useIntelStore((s) => s.labVisible);
   const toggleLab = useIntelStore((s) => s.toggleLab);
   const dataCounts = useAppStore((s) => s.dataCounts);
+  const showBorders = useAppStore((s) => s.showBorders);
+  const toggleBorders = useAppStore((s) => s.toggleBorders);
   const setIss = useAppStore((s) => s.setIssLiveStream);
 
   return (
@@ -259,6 +261,7 @@ function MoreSection() {
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
+        <Switch label="국경선·나라 이름" on={showBorders} onToggle={toggleBorders} />
         <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
         <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
       </Fold>

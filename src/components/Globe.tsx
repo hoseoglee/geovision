@@ -205,6 +205,7 @@ export default function Globe() {
   const activeLayers = useAppStore((s) => s.activeLayers);
   const regionFocus = useAppStore((s) => s.regionFocus);
   const mapFocus = useAppStore((s) => s.mapFocus);
+  const showBorders = useAppStore((s) => s.showBorders);
   // 지역만 보기 중이면 반경 밖은 그리지 않는다(항공기·선박·군용기)
   const regionFocusRef = useRef(regionFocus);
   regionFocusRef.current = regionFocus;
@@ -921,14 +922,14 @@ export default function Globe() {
         },
         label: {
           text: `◆ ${cp.name}`,
-          font: '10px monospace',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           fillColor: color,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 2,
           outlineColor: Cesium.Color.BLACK,
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -12),
-          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3),
+          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.7),
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
@@ -1124,6 +1125,55 @@ export default function Globe() {
     return () => { setSelectedLabelAnchor(null); if (!viewer.isDestroyed()) viewer.entities.remove(ent); };
   }, [selectedEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 국경선 + 한국어 나라 이름 (Natural Earth 1:50m, public/geo) — 위성 화면에도 어디가 어느 나라인지 보이게
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !showBorders) return;
+    let cancelled = false;
+    const lines = new Cesium.PolylineCollection();
+    const names = new Cesium.LabelCollection({ scene: viewer.scene });
+    (async () => {
+      try {
+        const base = import.meta.env.BASE_URL;
+        const [borders, labels] = await Promise.all([
+          fetch(`${base}geo/borders.json`).then((r) => r.json()) as Promise<number[][]>,
+          fetch(`${base}geo/country-labels.json`).then((r) => r.json()) as Promise<[string, number, number, number][]>,
+        ]);
+        if (cancelled || viewer.isDestroyed()) return;
+        const lineColor = Cesium.Color.WHITE.withAlpha(0.55);
+        for (const flat of borders) {
+          lines.add({ positions: Cesium.Cartesian3.fromDegreesArray(flat), width: 1.5, material: Cesium.Material.fromType('Color', { color: lineColor }) });
+        }
+        // 큰 나라(등급 낮음)는 멀리서도, 작은 나라는 가까이 갔을 때만 — 지구 전체에서 글자가 겹쳐 뭉개지지 않게
+        const maxDist = (rank: number) => (rank <= 2 ? 2.6e7 : rank === 3 ? 1.4e7 : rank === 4 ? 8e6 : rank === 5 ? 5e6 : 3e6);
+        for (const [name, lng, lat, rank] of labels) {
+          names.add({
+            position: Cesium.Cartesian3.fromDegrees(lng, lat, 3000),
+            text: name,
+            font: `${rank <= 2 ? '700 17px' : '600 15px'} Pretendard, system-ui, sans-serif`,
+            fillColor: Cesium.Color.WHITE.withAlpha(0.92),
+            outlineColor: Cesium.Color.BLACK.withAlpha(0.85),
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
+            verticalOrigin: Cesium.VerticalOrigin.CENTER,
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist(rank)),
+          });
+        }
+        viewer.scene.primitives.add(lines);
+        viewer.scene.primitives.add(names);
+        viewer.scene.requestRender();
+      } catch (e) { console.warn('[borders]', e); }
+    })();
+    return () => {
+      cancelled = true;
+      if (!viewer.isDestroyed()) {
+        if (viewer.scene.primitives.contains(lines)) viewer.scene.primitives.remove(lines);
+        if (viewer.scene.primitives.contains(names)) viewer.scene.primitives.remove(names);
+      }
+    };
+  }, [showBorders]);
+
   // 지역만 보기: 반경을 원으로 보여 준다
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -1209,7 +1259,7 @@ export default function Globe() {
             position: issPos,
             label: {
               text: '  ISS',
-              font: '12px monospace',
+              font: '600 13px Pretendard, system-ui, sans-serif',
               fillColor: Cesium.Color.fromCssColorString('#FFD700'),
               outlineColor: Cesium.Color.BLACK,
               outlineWidth: 3,
@@ -1217,7 +1267,7 @@ export default function Globe() {
               horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
               verticalOrigin: Cesium.VerticalOrigin.CENTER,
               pixelOffset: new Cesium.Cartesian2(18, 0),
-              scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 1e8, 0.5),
+              scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 1e8, 0.7),
               show: true,
             },
           });
@@ -1343,7 +1393,7 @@ export default function Globe() {
           position: Cesium.Cartesian3.fromDegrees(sat.lng, sat.lat, 0),
           label: {
             text: `📡 ${sat.name}\n${sType.toUpperCase()} | ∅${radiusKm.toLocaleString()} km\nAlt: ${Math.round(sat.alt)} km | θ=${halfAngle}°`,
-            font: '11px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: color,
             outlineColor: Cesium.Color.BLACK,
             outlineWidth: 3,
@@ -1654,13 +1704,13 @@ export default function Globe() {
           },
           label: {
             text: `DARK ${Math.round(gap.gapDurationMs / 60000)}m`,
-            font: '9px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.fromCssColorString('#FF4500'),
             outlineColor: Cesium.Color.BLACK,
             outlineWidth: 2,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             pixelOffset: new Cesium.Cartesian2(0, -18),
-            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.2, 2e6, 0.4),
+            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.2, 2e6, 0.7),
           },
         });
         removeEntities.push(warningEntity);
@@ -1789,14 +1839,14 @@ export default function Globe() {
           },
           label: {
             text: `M${q.magnitude.toFixed(1)}`,
-            font: '11px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.RED,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -10),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 1e7, 0.2),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 1e7, 0.7),
             show: false,
           },
           description: quakeDesc,
@@ -2109,14 +2159,14 @@ export default function Globe() {
           },
           label: {
             text: `🔗 ${cable.name}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: cableColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -12),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 8e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 8e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2147,14 +2197,14 @@ export default function Globe() {
           },
           label: {
             text: `⚔ ${base.name} [${base.country}]`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: bColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -14),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2184,14 +2234,14 @@ export default function Globe() {
           },
           label: {
             text: `☢ ${plant.name} (${plant.reactors}R)`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: nColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -16),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2218,14 +2268,14 @@ export default function Globe() {
           },
           label: {
             text: `⚓ #${port.rank} ${port.name}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.fromCssColorString('#00BFFF'),
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -14),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2273,14 +2323,14 @@ export default function Globe() {
           },
           label: {
             text: `${current.warm ? '🔴' : '🔵'} ${current.name}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: curColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -12),
-            scaleByDistance: new Cesium.NearFarScalar(5e5, 1, 8e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(5e5, 1, 8e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2337,14 +2387,14 @@ export default function Globe() {
           },
           label: {
             text: `${labelIcon} ${pipeline.name}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: pColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -12),
-            scaleByDistance: new Cesium.NearFarScalar(5e5, 1, 8e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(5e5, 1, 8e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2382,14 +2432,14 @@ export default function Globe() {
           },
           label: {
             text: `${typeIcons[refinery.type] || '🏭'} ${refinery.name}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: rColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -14),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2422,14 +2472,14 @@ export default function Globe() {
           },
           label: {
             text: `💧 ${plant.name}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: dColor,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -14),
-            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 5e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -2455,14 +2505,14 @@ export default function Globe() {
         },
         label: {
           text: '☀ SUBSOLAR',
-          font: '11px monospace',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           fillColor: Cesium.Color.YELLOW,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 2,
           outlineColor: Cesium.Color.BLACK,
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -14),
-          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 1e7, 0.3),
+          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 1e7, 0.7),
         },
       });
       overlayEntitiesRef.current.push(entity);
@@ -2610,13 +2660,13 @@ export default function Globe() {
           cctvLabels.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
             text: landmark ? `★ ${landmarkNameOf(cam) ?? cam.name}` : cam.name,
-            font: landmark ? 'bold 12px sans-serif' : '10px monospace',
+            font: landmark ? '700 15px Pretendard, system-ui, sans-serif' : '600 13px Pretendard, system-ui, sans-serif',
             fillColor: landmark ? Cesium.Color.GOLD : Cesium.Color.WHITE,
             outlineColor: Cesium.Color.BLACK,
             outlineWidth: landmark ? 3 : 2,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             pixelOffset: new Cesium.Cartesian2(0, landmark ? -20 : -12),
-            scaleByDistance: landmark ? new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.5) : new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.2),
+            scaleByDistance: landmark ? new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.7) : new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, landmark ? 2e6 : 5e5),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           });
@@ -2886,14 +2936,14 @@ export default function Globe() {
           },
           label: {
             text: `${icon} ${evt.title}`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: color,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             outlineWidth: 2,
             outlineColor: Cesium.Color.BLACK,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -14),
-            scaleByDistance: new Cesium.NearFarScalar(5e5, 1, 8e6, 0.3),
+            scaleByDistance: new Cesium.NearFarScalar(5e5, 1, 8e6, 0.7),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 6e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
@@ -3007,14 +3057,14 @@ export default function Globe() {
         adsbLabels.add({
           position: pos,
           text: `${ac.callsign || ac.hex}\n${ac.type}\nFL${Math.round(ac.altitude / 100)}`,
-          font: '9px monospace',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           fillColor: MIL_COLOR,
           outlineColor: Cesium.Color.BLACK,
           outlineWidth: 2,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           pixelOffset: new Cesium.Cartesian2(15, 0),
           horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
-          scaleByDistance: new Cesium.NearFarScalar(1e5, 1.0, 5e6, 0.3),
+          scaleByDistance: new Cesium.NearFarScalar(1e5, 1.0, 5e6, 0.7),
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e6),
         });
 
@@ -3129,13 +3179,13 @@ export default function Globe() {
         labels.add({
           position: Cesium.Cartesian3.fromDegrees(w.lng, w.lat, 50000),
           text: `${icon} ${w.temperature.toFixed(0)}°C\n${w.city}`,
-          font: '11px monospace',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           fillColor: Cesium.Color.fromCssColorString(tempColor),
           outlineColor: Cesium.Color.BLACK,
           outlineWidth: 3,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           verticalOrigin: Cesium.VerticalOrigin.CENTER,
-          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 2e7, 0.4),
+          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 2e7, 0.7),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         });
       }
@@ -3212,14 +3262,14 @@ export default function Globe() {
           },
           label: {
             text: `🌀 ${t.name}\nCAT${t.category} ${t.windSpeed}kn\n${t.pressure}hPa`,
-            font: '10px monospace',
+            font: '600 13px Pretendard, system-ui, sans-serif',
             fillColor: color,
             outlineColor: Cesium.Color.BLACK,
             outlineWidth: 3,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -20),
-            scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 2e7, 0.4),
+            scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 2e7, 0.7),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
         });
@@ -3305,7 +3355,7 @@ export default function Globe() {
         },
         label: {
           text: `🌋 ${vol.name} (${vol.elevation}m)\n${vol.status.toUpperCase()} | Last: ${vol.lastEruption}`,
-          font: '10px monospace',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           fillColor: color,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 2,
@@ -3405,10 +3455,10 @@ export default function Globe() {
         },
         label: {
           text: labelText,
-          font: '14px sans-serif',
+          font: '600 15px Pretendard, system-ui, sans-serif',
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -8),
-          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 1e7, 0.3),
+          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 1e7, 0.7),
           show: false,
         },
         description: desc,
@@ -3518,10 +3568,10 @@ export default function Globe() {
         },
         label: {
           text: isOrigin ? '★' : '•',
-          font: '12px sans-serif',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -10),
-          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 8e6, 0.3),
+          scaleByDistance: new Cesium.NearFarScalar(1e5, 1, 8e6, 0.7),
           show: true,
           fillColor: color,
         },
@@ -3917,14 +3967,14 @@ export default function Globe() {
         },
         label: {
           text: `⚠ ${gap.shipName}`,
-          font: '9px monospace',
+          font: '600 13px Pretendard, system-ui, sans-serif',
           fillColor: Cesium.Color.fromCssColorString('#FF6666'),
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           outlineWidth: 2,
           outlineColor: Cesium.Color.BLACK,
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
           pixelOffset: new Cesium.Cartesian2(0, -12),
-          scaleByDistance: new Cesium.NearFarScalar(5e4, 1, 3e6, 0.4),
+          scaleByDistance: new Cesium.NearFarScalar(5e4, 1, 3e6, 0.7),
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3e6),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },

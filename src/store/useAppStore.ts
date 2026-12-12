@@ -63,6 +63,9 @@ interface AppState {
   setRegionFocus: (f: { lat: number; lng: number; radiusKm: number; label?: string } | null) => void;
   /** 지도에 짚어 줄 한 지점(근처 사건·근처 생중계를 눌렀을 때) — 고리 + 이름표 */
   mapFocus: { id: string; lat: number; lng: number; label: string } | null;
+  /** 국경선·나라 이름(한국어) 표시 — 기본 켬 */
+  showBorders: boolean;
+  toggleBorders: () => void;
   setMapFocus: (f: { id: string; lat: number; lng: number; label: string } | null) => void;
   viewMode: 'google3d' | 'aerial' | 'label' | 'road';
 
@@ -190,12 +193,14 @@ export const useAppStore = create<AppState>((set) => ({
   cameraScanTarget: null,
   regionFocus: null,
   mapFocus: null,
+  showBorders: (() => { try { return localStorage.getItem('gv.showBorders') !== '0'; } catch { return true; } })(),
   viewMode: 'google3d',
 
   setAreaBriefingTarget: (target) => set({ areaBriefingTarget: target }),
   setCameraScanTarget: (target) => set({ cameraScanTarget: target }),
   setRegionFocus: (f) => set({ regionFocus: f }),
   setMapFocus: (f) => set({ mapFocus: f }),
+  toggleBorders: () => set((s) => { try { localStorage.setItem('gv.showBorders', s.showBorders ? '0' : '1'); } catch { /* */ } return { showBorders: !s.showBorders }; }),
   setViewMode: (mode) => set({ viewMode: mode }),
 
   toggleHeatmap: (heatmap) =>
