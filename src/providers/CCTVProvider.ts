@@ -599,16 +599,24 @@ export async function loadNearbyCams(lat: number, lng: number, radiusKm = 50): P
 let _selectedCCTV: CCTVData | null = null;
 let _selectedListeners: (() => void)[] = [];
 
-export function setSelectedCCTV(cctv: CCTVData | null) {
+function _setSel(cctv: CCTVData | null) {
   _selectedCCTV = cctv;
   _selectedListeners.forEach((fn) => fn());
+}
+/** 한 대만 보기 — 지도·목록에서 카메라를 고르면 동시 보기는 끝나고 그 한 대로 바뀐다(화면 = 체크 상태, 2026-12-12) */
+export function setSelectedCCTV(cctv: CCTVData | null) {
+  if (_multi.length) { _multi = []; _multiListeners.forEach((fn) => fn()); }
+  _setSel(cctv);
 }
 
 export function getSelectedCCTV() {
   return _selectedCCTV;
 }
 
-// 여러 대 동시 보기(2026-12-12) — 명소 목록에서 체크한 카메라들. 너무 많으면 브라우저가 버거워 6대까지
+/*
+ * 여러 대 동시 보기(2026-12-12) — 영상 창은 하나. 체크한 카메라 = 화면에 보이는 카메라.
+ * 1대면 보통 CCTV 창(_selectedCCTV), 2대 이상이면 같은 창이 격자(_multi)로 바뀐다. 브라우저 부담 때문에 6대까지.
+ */
 export const MULTI_MAX = 6;
 let _multi: CCTVData[] = [];
 let _multiListeners: (() => void)[] = [];
@@ -617,13 +625,19 @@ export function subscribeMultiCCTVs(fn: () => void) {
   _multiListeners.push(fn);
   return () => { _multiListeners = _multiListeners.filter((f) => f !== fn); };
 }
-/** 체크/해제. 가득 차면 false 를 돌려준다 */
+/** 지금 화면에 보이는 카메라들(1대 창 또는 격자) */
+export function viewingCCTVs(): CCTVData[] {
+  return _multi.length ? _multi : _selectedCCTV ? [_selectedCCTV] : [];
+}
+/** 체크/해제. 가득 차면 false */
 export function toggleMultiCCTV(c: CCTVData): boolean {
-  if (_multi.some((x) => x.id === c.id)) _multi = _multi.filter((x) => x.id !== c.id);
-  else if (_multi.length >= MULTI_MAX) return false;
-  else _multi = [..._multi, c];
-  // 동시 보기가 남는 화면을 다 쓰므로 한 대짜리 창은 닫는다(겹침 방지)
-  if (_multi.length && _selectedCCTV) setSelectedCCTV(null);
+  const cur = viewingCCTVs();
+  let next: CCTVData[];
+  if (cur.some((x) => x.id === c.id)) next = cur.filter((x) => x.id !== c.id);
+  else if (cur.length >= MULTI_MAX) return false;
+  else next = [...cur, c];
+  if (next.length >= 2) { _multi = next; _setSel(null); }
+  else { _multi = []; _setSel(next[0] ?? null); }
   _multiListeners.forEach((fn) => fn());
   return true;
 }

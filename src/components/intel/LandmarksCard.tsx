@@ -151,10 +151,10 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                 </div>
                 {openName === l.name && (
                   <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={`${l.name} 카메라`}>
-                    <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? `동시 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : '네모를 체크하면 여러 대를 함께 봅니다'}</li>
+                    <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? `동시 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : '이름을 누르면 그 한 대만, 네모를 더 체크하면 같은 창에서 함께 봅니다'}</li>
                     {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
-                      const checked = multi.some((x) => x.id === c.id);
+                      const checked = multi.length ? multi.some((x) => x.id === c.id) : on;
                       return (
                         <li key={c.id} className="flex items-center gap-1">
                           <button
@@ -174,13 +174,13 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                           <button
                             type="button"
                             onClick={() => play(l, c)}
-                            aria-current={on || undefined}
+                            aria-current={checked || undefined}
                             className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-                              ${on ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-300 hover:bg-white/[0.06]'}`}
+                              ${checked ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-300 hover:bg-white/[0.06]'}`}
                           >
                             <span className="text-[11px] text-zinc-500 w-4 shrink-0 text-right">{k + 1}</span>
                             <span className="flex-1 min-w-0 truncate text-[12px]">{cleanName(c)}</span>
-                            <span className={`text-[10.5px] shrink-0 ${on ? 'text-amber-300' : 'text-zinc-500'}`}>{on ? '재생 중' : kindOf(c)}</span>
+                            <span className={`text-[10.5px] shrink-0 ${checked ? 'text-amber-300' : 'text-zinc-500'}`}>{checked ? (multi.length ? '보는 중' : '재생 중') : kindOf(c)}</span>
                           </button>
                         </li>
                       );
