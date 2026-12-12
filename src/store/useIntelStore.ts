@@ -113,6 +113,8 @@ interface IntelState {
   extrasVisible: boolean;
   labVisible: boolean;
   mobileSheetOpen: boolean;
+  /** 폰(<768px)에서 왼쪽 메뉴(레이어·범례·도구)를 서랍으로 연 상태 */
+  mobilePanelOpen: boolean;
 
   fetchTop: () => Promise<void>;
   setSelectedEventId: (id: string | null) => void;
@@ -123,6 +125,7 @@ interface IntelState {
   toggleExtras: () => void;
   toggleLab: () => void;
   setMobileSheetOpen: (v: boolean) => void;
+  setMobilePanelOpen: (v: boolean) => void;
 }
 
 export const useIntelStore = create<IntelState>((set, get) => ({
@@ -140,6 +143,7 @@ export const useIntelStore = create<IntelState>((set, get) => ({
   extrasVisible: false,
   labVisible: false,
   mobileSheetOpen: false,
+  mobilePanelOpen: false,
 
   fetchTop: async () => {
     if (get().loading) return;
@@ -198,4 +202,5 @@ export const useIntelStore = create<IntelState>((set, get) => ({
   toggleExtras: () => set((s) => ({ extrasVisible: !s.extrasVisible })),
   toggleLab: () => set((s) => ({ labVisible: !s.labVisible })),
   setMobileSheetOpen: (v) => set({ mobileSheetOpen: v }),
+  setMobilePanelOpen: (v) => set({ mobilePanelOpen: v, ...(v ? { mobileSheetOpen: false } : {}) }),
 }));
