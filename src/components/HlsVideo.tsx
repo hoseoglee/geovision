@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * HLS(m3u8) 실시간 영상 — 국내 ITS CCTV 용.
- * Safari 는 기본 재생, 그 밖의 브라우저는 hls.js 를 필요할 때만 불러 쓴다(첫 화면 번들에 넣지 않음).
+ * HLS(m3u8) 실시간 영상 — 국내 ITS CCTV·미국 주 교통국(511NY·511MN) 카메라.
+ * hls.js 를 필요할 때만 불러 쓴다(첫 화면 번들에 넣지 않음). MSE 가 없는 브라우저만 기본 재생.
  */
 export default function HlsVideo({ src, width, height, title, maxHeight }: { src: string; width: number; height: number; title: string; /** 동시 보기일 때 해상도 상한 */ maxHeight?: number }) {
   const capRef = useRef(maxHeight);
@@ -26,22 +26,30 @@ export default function HlsVideo({ src, width, height, title, maxHeight }: { src
     setErr(null);
     let destroy: (() => void) | undefined;
     let cancelled = false;
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    const native = () => {
       video.src = src;
       video.play().catch(() => { /* 자동 재생이 막혀도 컨트롤로 재생 가능 */ });
-    } else {
-      import('hls.js').then(({ default: Hls }) => {
-        if (cancelled) return;
-        if (!Hls.isSupported()) { setErr('이 브라우저는 실시간 영상(HLS)을 재생할 수 없습니다'); return; }
-        const hls = new Hls({ lowLatencyMode: true, maxBufferLength: 10, capLevelToPlayerSize: true });
-        hlsRef.current = hls;
-        hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) setErr('영상을 불러오지 못했습니다 — 잠시 뒤 다시 열어 보세요'); });
-        hls.loadSource(src);
-        hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => { applyCap(); video.play().catch(() => {}); });
-        destroy = () => { hlsRef.current = null; hls.destroy(); };
-      }).catch(() => setErr('영상 재생 모듈을 불러오지 못했습니다'));
-    }
+    };
+    // hls.js(MSE) 우선 — 최신 Chrome 은 HLS 를 'maybe'(기본 재생 가능)라 답하지만 MPEG-TS 를 못 읽는다
+    // (DEMUXER_ERROR_COULD_NOT_PARSE, 2026-12-13 미국 주 교통국 영상에서 확인). MSE 가 없는 iOS Safari 등만 기본 재생.
+    import('hls.js').then(({ default: Hls }) => {
+      if (cancelled) return;
+      if (!Hls.isSupported()) {
+        if (video.canPlayType('application/vnd.apple.mpegurl')) native();
+        else setErr('이 브라우저는 실시간 영상(HLS)을 재생할 수 없습니다');
+        return;
+      }
+      const hls = new Hls({ lowLatencyMode: true, maxBufferLength: 10, capLevelToPlayerSize: true });
+      hlsRef.current = hls;
+      hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) setErr('영상을 불러오지 못했습니다 — 잠시 뒤 다시 열어 보세요'); });
+      hls.loadSource(src);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => { applyCap(); video.play().catch(() => {}); });
+      destroy = () => { hlsRef.current = null; hls.destroy(); };
+    }).catch(() => {
+      if (video.canPlayType('application/vnd.apple.mpegurl')) native();
+      else setErr('영상 재생 모듈을 불러오지 못했습니다');
+    });
     return () => { cancelled = true; destroy?.(); video.removeAttribute('src'); video.load(); };
   }, [src]);
 
@@ -53,7 +61,7 @@ export default function HlsVideo({ src, width, height, title, maxHeight }: { src
           {err}
         </div>
       )}
-      <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-300">ITS 실시간</div>
+      <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-300">{src.includes('/api/kr/hls') ? 'ITS 실시간' : '실시간'}</div>
     </div>
   );
 }
