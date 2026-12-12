@@ -36,7 +36,7 @@ function bearing8(aLat: number, aLng: number, bLat: number, bLng: number) {
   return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(deg / 45) % 8];
 }
 
-const SOURCE_LABEL: Record<CCTVData['source'], string> = { its: '국가교통정보', windy: 'Windy', youtube: '유튜브', static: '유튜브', gov: '공공 교통', earthcam: 'EarthCam', skyline: 'SkylineWebcams' };
+const SOURCE_LABEL: Record<CCTVData['source'], string> = { its: '국가교통정보', windy: 'Windy', youtube: '유튜브', static: '유튜브', gov: '공공 교통', earthcam: 'EarthCam', skyline: 'SkylineWebcams', official: '공식 사이트' };
 
 function geoErrorMessage(err: GeolocationPositionError | null) {
   if (!window.isSecureContext) return '이 주소에서는 위치를 쓸 수 없습니다. https 주소로 열어 주세요.';

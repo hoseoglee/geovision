@@ -274,7 +274,7 @@ export function topEvents(limit = 10) {
   for (const e of [...r.items].filter((x) => KR_KIND_SET.has(x.kind) && x.time >= since).sort((a, b) => b.time - a.time)) {
     if (seenTitle.has(e.title)) continue;
     seenTitle.add(e.title); domestic.push(e);
-    if (domestic.length >= 5) break;
+    if (domestic.length >= 15) break;
   }
   return { updatedAt: r.updatedAt, items: r.items.slice(0, clamp(limit | 0 || 10, 1, 200)), domestic };
 }
