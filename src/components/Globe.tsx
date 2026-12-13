@@ -13,7 +13,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, releaseDynamicCams, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -2000,9 +2000,14 @@ export default function Globe() {
     overlayImageryRef.current = [];
     // CCTV 포인트/라벨 컬렉션 — 토글 시 show/hide (destroy 대신)
     if (!activeOverlays.includes('cctv')) {
-      if (cctvPrimitiveRef.current) { cctvPrimitiveRef.current.show = false; viewer.scene.requestRender(); }
-      if (cctvStarCollRef.current) cctvStarCollRef.current.show = false;
-      if (cctvLabelCollRef.current) cctvLabelCollRef.current.show = false;
+      // 숨기기만 하면 점·이름표 수만 개가 그래픽·일반 메모리에 남는다 → 끄면 지우고, 받아 둔 카메라 목록도 버린다 (2026-12-13)
+      for (const ref of [cctvPrimitiveRef, cctvStarCollRef, cctvLabelCollRef] as { current: Cesium.Primitive | any }[]) {
+        if (ref.current) { viewer.scene.primitives.remove(ref.current); ref.current = null; }
+      }
+      cctvBillboardDataRef.current.clear();
+      cctvListRef.current = null;
+      releaseDynamicCams();
+      viewer.scene.requestRender();
       // FOV/썸네일 엔티티 + 카메라 리스너는 비활성 시 정리
       for (const e of cctvFovEntitiesRef.current) viewer.entities.remove(e);
       cctvFovEntitiesRef.current = [];

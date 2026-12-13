@@ -763,6 +763,21 @@ function trimExtraCams(lng: number, lat: number) {
   for (const c of keep) extraIds.add(c.id);
   extraDone.clear();
 }
+/*
+ * CCTV 를 끄면 지도를 옮기며 받아 둔 카메라(서버 DB·Windy)를 버린다 (2026-12-13).
+ * 예전엔 끄면 지도 점만 숨기고 받은 목록(PC 최대 4만 대)은 그대로 들고 있어, 안 보는데도 메모리를 차지했다.
+ * 고정 목록(직접 고른 1,669대)·국내 ITS 는 사건 카드의 '근처 CCTV'가 쓰므로 남긴다. 다시 켜면 보는 곳부터 새로 받는다.
+ */
+export function releaseDynamicCams(): void {
+  if (!windyCams.length && !extraCams.length) return;
+  windyCams = [];
+  windyCache.clear();
+  _bootstrapped = false;
+  extraCams = [];
+  extraIds.clear();
+  extraDone.clear();
+  notifyListeners();
+}
 /** 보이는 범위(서·남·동·북, 도)의 외부 CCTV 를 받아 합친다. 1도 격자 단위로 한 번만 받는다 */
 export async function loadExtraCams(w: number, s: number, e: number, n: number): Promise<void> {
   const key = [w, s, e, n].map((v) => Math.floor(v)).join(',');
