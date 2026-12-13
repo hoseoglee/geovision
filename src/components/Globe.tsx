@@ -38,6 +38,7 @@ import thermalShader from '@/filters/thermal';
 import flirShader from '@/filters/flir';
 import animeShader from '@/filters/anime';
 import lutShader from '@/filters/lut';
+import { LOW_MEMORY_DEVICE } from '@/utils/device';
 import { createHeatmapPrimitive, createHaloPrimitive, precisionForAltitude, aggregatePoints, type HeatmapPoint } from '@/layers/HeatmapLayer';
 import { AnomalyHaloDetector } from '@/layers/AnomalyHaloDetector';
 import { useGeofenceGlobe } from "@/hooks/useGeofenceGlobe";
@@ -336,12 +337,16 @@ export default function Globe() {
     // MSAA(기본 4배) 대신 가벼운 FXAA — 레티나 화면에서 GPU 부담이 크게 준다
     viewer.scene.msaaSamples = 1;
     viewer.scene.postProcessStages.fxaa.enabled = true;
+    // 저메모리 기기는 지도 타일을 덜 붙잡아 둔다(기본 100장)
+    if (LOW_MEMORY_DEVICE) viewer.scene.globe.tileCacheSize = 40;
 
     if (hasValidToken) {
       (async () => {
         try {
           const tileset = await Cesium.createGooglePhotorealistic3DTileset();
-          tileset.maximumScreenSpaceError = 24;
+          tileset.maximumScreenSpaceError = LOW_MEMORY_DEVICE ? 32 : 24;
+          // 아이패드·폰: 3D 건물 캐시 기본값(512MB+넘침 512MB)이 사파리 탭 한도를 넘겨 페이지가 다시 열렸다 → 작게
+          if (LOW_MEMORY_DEVICE) { tileset.cacheBytes = 128 * 1024 * 1024; tileset.maximumCacheOverflowBytes = 64 * 1024 * 1024; }
           const NEAR_M = 200_000;
           const syncTileset = () => {
             const show = viewer.camera.positionCartographic.height < NEAR_M;
@@ -2680,18 +2685,20 @@ export default function Globe() {
           // Point → CCTVData 매핑 (클릭 핸들링)
           bbDataMap.set(pt, cam);
 
-          // 라벨은 500km 이내에서만 표시 — 랜드마크는 금색 굵은 글씨로 2,000km 까지
-          cctvLabels.add({
+          // 처음엔 랜드마크 이름만 만든다(금색, 2,000km 까지). 일반 카메라 이름은 아래 updateNearLabels 가
+          // 500km 아래로 내려왔을 때 화면 안의 것만 붙인다 — 예전엔 수만 대 전부에 이름(글자마다 그림 1장)을 만들어
+          // 아이패드 사파리가 메모리 초과로 페이지를 다시 열었다(2026-12-13).
+          if (landmark) cctvLabels.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: landmark ? `★ ${landmarkNameOf(cam) ?? cam.name}` : cam.name,
-            font: landmark ? '700 16px Pretendard, system-ui, sans-serif' : '600 14px Pretendard, system-ui, sans-serif',
-            fillColor: landmark ? Cesium.Color.GOLD : Cesium.Color.WHITE,
+            text: `★ ${landmarkNameOf(cam) ?? cam.name}`,
+            font: '700 16px Pretendard, system-ui, sans-serif',
+            fillColor: Cesium.Color.GOLD,
             outlineColor: Cesium.Color.BLACK,
-            outlineWidth: landmark ? 3 : 2,
+            outlineWidth: 3,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            pixelOffset: new Cesium.Cartesian2(0, landmark ? -20 : -12),
-            scaleByDistance: landmark ? new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.9) : new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.9),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, landmark ? 2e6 : 5e5),
+            pixelOffset: new Cesium.Cartesian2(0, -20),
+            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.9),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 2e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           });
         }
@@ -2710,12 +2717,58 @@ export default function Globe() {
       // heading이 있는 모든 카메라를 FOV 대상으로 (하드코딩 40개 제한 제거)
       const fovCandidates = cctvs.filter((c) => c.heading != null);
 
+      /** 500km 아래에서 화면 안 일반 카메라 이름만 붙인다(최대 NEAR_LABEL_MAX 개). 이름 목록은 컬렉션에 붙여 둬서
+       *  같은 컬렉션을 재사용하는 다음 실행도 이어받는다 */
+      const NEAR_LABEL_MAX = LOW_MEMORY_DEVICE ? 150 : 400;
+      const updateNearLabels = (v: Cesium.Viewer, altitude: number) => {
+        const coll = cctvLabelCollRef.current;
+        if (!coll || coll.isDestroyed()) return;
+        const near: Map<string, Cesium.Label> = ((coll as any)._near ??= new Map());
+        let want = new Set<string>();
+        const byId = new Map<string, CCTVData>();
+        if (altitude < 5e5) {
+          const rect = v.camera.computeViewRectangle();
+          if (rect) {
+            for (const cam of cctvs) {
+              if (isLandmarkCam(cam)) continue;
+              if (!Cesium.Rectangle.contains(rect, Cesium.Cartographic.fromDegrees(cam.lng, cam.lat))) continue;
+              byId.set(cam.id, cam);
+              if (byId.size >= NEAR_LABEL_MAX) break;
+            }
+            want = new Set(byId.keys());
+          }
+        }
+        let changed = false;
+        for (const [id, label] of near) {
+          if (!want.has(id)) { coll.remove(label); near.delete(id); changed = true; }
+        }
+        for (const [id, cam] of byId) {
+          if (near.has(id)) continue;
+          near.set(id, coll.add({
+            position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
+            text: cam.name,
+            font: '600 14px Pretendard, system-ui, sans-serif',
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 2,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            pixelOffset: new Cesium.Cartesian2(0, -12),
+            scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.9),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e5),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          }));
+          changed = true;
+        }
+        if (changed) v.scene.requestRender();
+      };
+
       /** 뷰포트 내 카메라 중 고도 기반으로 FOV/썸네일 동적 생성 */
       const updateCCTVLOD = () => {
         const v = viewerRef.current;
         if (!v) return;
 
         const altitude = v.camera.positionCartographic.height;
+        updateNearLabels(v, altitude);
 
         // FOV: 50km 이내에서만 생성
         const needFov = altitude < 5e4;
