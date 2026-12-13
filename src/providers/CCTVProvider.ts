@@ -3,6 +3,7 @@
 // Dynamic: Windy Webcams API v3 (by viewport bounding box)
 
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
+import { LOW_MEMORY_DEVICE } from '../utils/device';
 import { LANDMARK_CCTVS, LANDMARK_OF } from '../data/landmarkCCTVs';
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
 import { OFFICIAL_LANDMARK_CCTVS } from '../data/officialLandmarkCams';
@@ -745,6 +746,23 @@ export function toExtraCCTV(c: ExtraCamRow): CCTVData {
 }
 /** 서버 DB 에서 온 카메라인지(지도 범위로 받은 것) — 전체 목록에서 브라우저 쪽 카메라와 겹치지 않게 */
 export const isExtraCamId = (id: string) => extraIds.has(id);
+/*
+ * 지도를 여기저기 옮기면 받은 카메라가 끝없이 쌓였다(서버 DB 8만 대, 2026-12-13) → 아이패드 사파리 메모리 초과로 페이지가 다시 열림.
+ * 한도를 넘으면 지금 보는 곳에서 먼 것부터 버리고 3/4 만 남긴다. 버린 지역은 다시 가면 새로 받는다.
+ */
+const EXTRA_MAX = LOW_MEMORY_DEVICE ? 12000 : 40000;
+function trimExtraCams(lng: number, lat: number) {
+  if (extraCams.length <= EXTRA_MAX) return;
+  const keep = extraCams
+    .map((c) => ({ c, d: (c.lat - lat) ** 2 + ((c.lng - lng) * Math.cos(lat * Math.PI / 180)) ** 2 }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, Math.floor(EXTRA_MAX * 0.75))
+    .map((x) => x.c);
+  extraCams = keep;
+  extraIds.clear();
+  for (const c of keep) extraIds.add(c.id);
+  extraDone.clear();
+}
 /** 보이는 범위(서·남·동·북, 도)의 외부 CCTV 를 받아 합친다. 1도 격자 단위로 한 번만 받는다 */
 export async function loadExtraCams(w: number, s: number, e: number, n: number): Promise<void> {
   const key = [w, s, e, n].map((v) => Math.floor(v)).join(',');
@@ -761,7 +779,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
       extraCams.push(toExtraCCTV(c));
       added++;
     }
-    if (added) { extraCams = [...extraCams]; notifyListeners(); }
+    if (added) { trimExtraCams((w + e) / 2, (s + n) / 2); extraCams = [...extraCams]; notifyListeners(); }
   } catch { extraDone.delete(key); }
 }
 
