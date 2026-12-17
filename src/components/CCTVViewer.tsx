@@ -11,6 +11,7 @@ import {
   type CCTVData,
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
+import { PUBLIC } from '@/publicMode';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
@@ -274,7 +275,7 @@ export default function CCTVViewer() {
           </div>
           {/* AI Analysis section */}
           <div className="bg-zinc-900/95">
-            <CCTVAnalysis cctv={cctv} />
+            {!PUBLIC && <CCTVAnalysis cctv={cctv} />}
           </div>
         </div>
       )}

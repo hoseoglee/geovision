@@ -201,11 +201,13 @@ export const COLLECTORS = {
 // 지역별 수집기 묶음(2026-12-13 3배 확대) — 각국 도로청·관광 웹캠 공개 목록. 파일이 없거나 깨져도 나머지는 돈다.
 // 각 모듈은 COLLECTORS(이름 → 함수)와 선택적으로 PROVIDERS(이름 → 화면에 보일 출처 이름)를 내보낸다.
 export const PROVIDERS = { windy: 'Windy Webcams' };
+let resolveAsiaImage = null;
 for (const f of ['extcams-americas.mjs', 'extcams-europe.mjs', 'extcams-asia.mjs']) {
   try {
     const m = await import(`./${f}`);
     for (const [k, fn] of Object.entries(m.COLLECTORS || {})) if (!COLLECTORS[k]) COLLECTORS[k] = fn;
     Object.assign(PROVIDERS, m.PROVIDERS || {});
+    if (m.resolveAsiaImage) resolveAsiaImage = m.resolveAsiaImage;
   } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.warn('[extcams] 모듈', f, e.message); }
 }
 
@@ -435,8 +437,10 @@ export async function extCamsRoute(req, res, url, p, json) {
   }
   if (p === '/api/cctv/img') {
     const id = url.searchParams.get('sg') || '';
+    const asia = url.searchParams.get('asia') || '';
     try {
-      const u = /^\d+$/.test(id) ? await sgImage(id) : null;
+      // '@asia:<src>:<id>' — 사진 주소가 몇 분마다 바뀌는 아시아 출처(일본 국토교통성·싱가포르 OneMotoring)
+      const u = asia ? (resolveAsiaImage ? await resolveAsiaImage(asia) : null) : /^\d+$/.test(id) ? await sgImage(id) : null;
       if (!u) return json(res, 404, { error: 'no image' }), true;
       res.writeHead(302, { Location: u, 'Cache-Control': 'no-cache' }); res.end();
     } catch (e) { json(res, 502, { error: e.message }); }

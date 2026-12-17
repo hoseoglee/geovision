@@ -8,6 +8,8 @@ import { flyTo } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { ccOf, countryKo } from '@/utils/country';
 import { cleanName } from './common';
+import { PUBLIC } from '@/publicMode';
+import { publicCatalog } from '@/providers/publicCatalog';
 
 /**
  * CCTV 메뉴의 '국가별 관광명소'·'전체 리스트' 탭 (2026-12-13).
@@ -19,7 +21,9 @@ type CountryRow = { cc: string; n: number; video: number };
 type CityRow = { city: string; n: number; video: number; lat: number; lng: number };
 type Resp = { total: number; countries?: CountryRow[]; cities?: CityRow[]; items?: ExtraCamRow[] };
 
-const api = (q: string) => fetch(`${import.meta.env.BASE_URL}api/cctv/catalog?${q}`).then((r) => (r.ok ? r.json() as Promise<Resp> : null)).catch(() => null);
+const api = (q: string) => PUBLIC
+  ? publicCatalog(new URLSearchParams(q)).catch(() => null) as Promise<Resp | null>
+  : fetch(`${import.meta.env.BASE_URL}api/cctv/catalog?${q}`).then((r) => (r.ok ? r.json() as Promise<Resp> : null)).catch(() => null);
 const SHOW = 200;
 
 /** 브라우저 쪽 카메라 중 이 탭에 들어갈 것 — 관광명소는 명소·전경·도시를 비추는 방송 */
@@ -32,7 +36,8 @@ function localFor(scope: CatalogScope, all: CCTVData[]): CCTVData[] {
   });
 }
 // 원본 사이트 영상도 서버가 중계해 이 화면에서 바로 재생되므로 '실시간'으로 같이 센다(재생 창 표시와 같은 말)
-const relayed = (c: CCTVData) => !!c.sniffOk || c.source === 'skyline' || (c.source === 'earthcam' && /earthcam\.com/.test(c.pageUrl || '')) || /youtu/.test(c.pageUrl || '');
+// 공개판엔 중계 서버가 없어 원본 사이트 영상은 '실시간'이 아니다(원본 링크로 연다)
+const relayed = (c: CCTVData) => !PUBLIC && (!!c.sniffOk || c.source === 'skyline' || (c.source === 'earthcam' && /earthcam\.com/.test(c.pageUrl || '')) || /youtu/.test(c.pageUrl || ''));
 const hasVideo = (c: CCTVData) => c.source !== 'windy' && !!(c.hlsUrl || c.embedUrl || relayed(c));
 const kindLabel = (c: CCTVData) => (c.source === 'windy' ? '타임랩스' : hasVideo(c) ? '실시간' : c.videoUrl ? '짧은 영상' : c.imageUrl ? '정지화면' : '공식 페이지');
 /** 도시로 묶었으니 이름 끝의 같은 도시 꼬리(' - Rome')는 뺀다 */

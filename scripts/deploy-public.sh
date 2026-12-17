@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# 공개판(Vercel) 배포 (2026-12-18) — max cron 이 6시간마다 돌린다.
+#  1) 코드가 바뀌었으면 공개판 다시 빌드 (vite --mode public → dist-public)
+#  2) 최신 카메라 목록을 정적 파일로 내보내기 (scripts/export-public-cctv.mjs)
+#  3) git 저장소 밖 폴더에서 vercel deploy --prod
+#     (저장소 안에서 배포하면 Vercel Hobby 가 커밋 작성자를 검사해 막는다 — lessons 2026-11-22)
+# 상태는 재부팅에도 남도록 ~/.anima/state/geovision-public/ 에 둔다. 매번 처음부터 다시 만들어도 되는 구조(진행 기록 없음).
+set -euo pipefail
+
+REPO="${GV_REPO:-$HOME/workspace/project_geovision}"
+STATE="${GV_STATE_DIR:-$HOME/.anima/state/geovision}"
+WORK="$HOME/.anima/state/geovision-public"
+SITE="$WORK/site"
+PROJECT_ID="${GV_VERCEL_PROJECT_ID:-prj_h7wnyO5bXKwLwcFySIZeq0yskj84}"   # Vercel 프로젝트 geovision-cctv (hoho's projects)
+SECRET="$HOME/.anima/scripts/secret.sh"
+LIMIT_MB=90   # Vercel Hobby CLI 업로드 한도(약 100MB)에 닿기 전에 알린다
+log() { echo "[$(date '+%F %T')] $*"; }
+
+mkdir -p "$WORK"
+cd "$REPO"
+
+# 1) 빌드 — 마지막으로 빌드한 커밋과 같으면 건너뛴다
+HEAD_SHA=$(git rev-parse HEAD)
+if [ ! -f "$WORK/built_sha" ] || [ "$(cat "$WORK/built_sha")" != "$HEAD_SHA" ] || [ ! -f "$WORK/build/index.html" ]; then
+  log "빌드 시작 ($HEAD_SHA)"
+  npx vite build --mode public --outDir "$WORK/build" --emptyOutDir >/dev/null
+  echo "$HEAD_SHA" > "$WORK/built_sha"
+fi
+
+# 2) 화면 파일 + 최신 데이터를 배포 폴더로
+mkdir -p "$SITE"
+rsync -a --delete --exclude data/ "$WORK/build/" "$SITE/"
+node scripts/export-public-cctv.mjs "$STATE" "$SITE"
+cat > "$SITE/vercel.json" <<'JSON'
+{
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/cesium/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
+    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=600" }] }
+  ]
+}
+JSON
+
+SIZE_MB=$(du -sb "$SITE" | awk '{printf "%d", $1/1e6}')
+FILES=$(find "$SITE" -type f | wc -l)
+log "배포 폴더 ${SIZE_MB}MB · 파일 ${FILES}개"
+if [ "$SIZE_MB" -gt "$LIMIT_MB" ]; then
+  bash "$HOME/.anima/scripts/tg-log-send.sh" text "⚠️ GeoVision 공개판 배포 폴더가 ${SIZE_MB}MB — Vercel 무료 한도(약 100MB)에 가까움. 데이터 조각 줄이기 필요" --source=geovision_public || true
+fi
+
+# 3) 배포
+TOKEN=$(bash "$SECRET" get vercel.token 2>/dev/null)
+TEAM=$(bash "$SECRET" get vercel.team_id 2>/dev/null)
+[ -n "$TOKEN" ] && [ -n "$TEAM" ] || { log "금고에 vercel.token/team_id 없음"; exit 1; }
+URL=$(cd "$WORK" && VERCEL_ORG_ID="$TEAM" VERCEL_PROJECT_ID="$PROJECT_ID" \
+  npx --yes vercel@latest deploy "$SITE" --prod --yes --token "$TOKEN" 2>"$WORK/deploy.err" | tail -1) || {
+  log "배포 실패: $(tail -5 "$WORK/deploy.err")"
+  bash "$HOME/.anima/scripts/tg-log-send.sh" text "❌ GeoVision 공개판 Vercel 배포 실패: $(tail -2 "$WORK/deploy.err" | tr '\n' ' ')" --source=geovision_public || true
+  exit 1
+}
+date +%s > "$WORK/last_ok"
+log "배포 완료: $URL"

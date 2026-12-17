@@ -1,0 +1,57 @@
+// 공개판 카메라 목록 (2026-12-18) — 서버 /api/cctv/catalog 와 같은 응답을 브라우저에서 만든다.
+// 목록을 처음 열 때 색인(data/index.json, 이름·도시·나라·좌표만)을 한 번 받고,
+// 카메라 줄이 필요할 때만 그 카메라가 있는 지역 조각에서 재생 정보를 찾아 붙인다(server/extcams.mjs catalog() 와 같은 규칙).
+import { PUBLIC_DATA } from '@/publicMode';
+import { resolvePublicCams, type ExtraCamRow } from './CCTVProvider';
+
+/** [id, 이름, 도시, 나라, 나라코드, 위도, 경도, 표시(1=관광 전경, 2=실시간 영상)] */
+type IndexRow = [string, string, string, string, string, number, number, number];
+const SCENIC = 1, VIDEO = 2;
+let indexP: Promise<IndexRow[]> | null = null;
+function loadIndex(): Promise<IndexRow[]> {
+  if (!indexP) {
+    indexP = fetch(`${PUBLIC_DATA}index.json`)
+      .then((r) => (r.ok ? r.json() as Promise<{ rows?: IndexRow[] }> : { rows: [] }))
+      .then((b) => b.rows || [])
+      .catch(() => { indexP = null; return []; });
+  }
+  return indexP;
+}
+
+type CountryRow = { cc: string; n: number; video: number };
+type CityRow = { city: string; n: number; video: number; lat: number; lng: number };
+export type CatalogResp = { total: number; countries?: CountryRow[]; cities?: CityRow[]; items?: ExtraCamRow[] };
+
+const CAT_DIRECT = 400;
+const hasVideo = (r: IndexRow) => (r[7] & VIDEO) !== 0;
+async function itemsOf(rows: IndexRow[], max: number): Promise<ExtraCamRow[]> {
+  const sorted = [...rows].sort((a, b) => Number(hasVideo(b)) - Number(hasVideo(a)) || a[2].localeCompare(b[2]) || a[1].localeCompare(b[1])).slice(0, max);
+  const full = await resolvePublicCams(sorted.map((r) => ({ id: r[0], lat: r[5], lng: r[6] })));
+  const byId = new Map(full.map((c) => [c.id, c]));
+  return sorted.map((r) => byId.get(r[0])).filter((c): c is ExtraCamRow => !!c);
+}
+
+export async function publicCatalog(q: URLSearchParams): Promise<CatalogResp | null> {
+  let list = await loadIndex();
+  if (!list.length) return null;
+  if (q.get('scope') === 'scenic') list = list.filter((r) => (r[7] & SCENIC) !== 0);
+  const cc = (q.get('cc') || '').toUpperCase();
+  const city = q.get('city');
+  const text = (q.get('q') || '').trim().toLowerCase();
+  if (text) {
+    const hit = list.filter((r) => (!cc || r[4] === cc) && `${r[1]} ${r[2]} ${r[3]}`.toLowerCase().includes(text));
+    // 검색 결과는 여러 지역에 흩어져 있어 앞쪽 120대만 재생 정보를 받아 온다(나머지는 범위를 좁히면 보임)
+    return { total: hit.length, items: await itemsOf(hit, 120) };
+  }
+  if (!cc) {
+    const m = new Map<string, CountryRow>();
+    for (const r of list) { const e = m.get(r[4]) || { cc: r[4], n: 0, video: 0 }; e.n++; if (hasVideo(r)) e.video++; m.set(r[4], e); }
+    return { total: list.length, countries: [...m.values()].sort((a, b) => b.n - a.n) };
+  }
+  const inCc = list.filter((r) => r[4] === cc);
+  if (city) { const hit = inCc.filter((r) => r[2] === city); return { total: hit.length, items: await itemsOf(hit, 1500) }; }
+  if (inCc.length <= CAT_DIRECT) return { total: inCc.length, items: await itemsOf(inCc, CAT_DIRECT) };
+  const m = new Map<string, CityRow>();
+  for (const r of inCc) { const k = r[2] || '(도시 정보 없음)'; const e = m.get(k) || { city: k, n: 0, video: 0, lat: r[5], lng: r[6] }; e.n++; if (hasVideo(r)) e.video++; m.set(k, e); }
+  return { total: inCc.length, cities: [...m.values()].sort((a, b) => b.video - a.video || b.n - a.n) };
+}

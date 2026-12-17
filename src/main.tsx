@@ -1,13 +1,15 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import PublicApp from './PublicApp';
+import { PUBLIC } from './publicMode';
 import './index.css';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { unregisterServiceWorker } from './sw-register';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    {PUBLIC ? <PublicApp /> : <App />}
   </React.StrictMode>,
 );
 

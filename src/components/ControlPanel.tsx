@@ -17,6 +17,8 @@ import { LAYER_FEED } from '@/providers/IntelFeedsProvider';
 import { GeofenceControls } from './GeofencePanel';
 import { CCTV_KINDS } from '@/providers/CCTVProvider';
 import { MeasurementControls } from './MeasurementPanel';
+import { PUBLIC } from '@/publicMode';
+import PublicAbout from './PublicAbout';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
@@ -63,7 +65,8 @@ function LayersMenu() {
   );
 }
 
-function CoreLayers() {
+/** cctvOnly: 공개판 — 지진·항공기 같은 레이어 칩 없이 CCTV 칩만 */
+function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
   const active = useAppStore((s) => s.activeLayers);
   const toggle = useAppStore((s) => s.toggleLayer);
   const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
@@ -86,7 +89,7 @@ function CoreLayers() {
       <p className="text-[11px] text-zinc-500 mb-1.5">눌러서 켜고 끕니다 · 켜진 항목은 흰색과 체크 표시</p>
       {/* 9개 칩이 3줄로 고르게 — flex-wrap 은 마지막 줄에 칩 하나만 남겨 균형이 깨졌다 */}
       <div className="grid grid-cols-3 gap-1.5">
-        {CORE_LAYERS.map((l) => {
+        {(cctvOnly ? [] : CORE_LAYERS).map((l) => {
           const on = active.includes(l.id);
           return (
             <button
@@ -461,8 +464,8 @@ export default function ControlPanel() {
       >
         <div className="px-4 pt-3 pb-2 border-b border-white/10 flex-shrink-0 flex items-start gap-2">
           <div className="flex-1 min-w-0">
-            <h2 className="text-zinc-50 text-[15px] font-semibold">GeoVision</h2>
-            <p className="text-zinc-500 text-[11px] mt-0.5">지금 세계에서 일어나는 일</p>
+            <h2 className="text-zinc-50 text-[15px] font-semibold">{PUBLIC ? 'GeoVision CCTV' : 'GeoVision'}</h2>
+            <p className="text-zinc-500 text-[11px] mt-0.5">{PUBLIC ? '전 세계 공개 카메라 지도' : '지금 세계에서 일어나는 일'}</p>
           </div>
           <button
             type="button"
@@ -476,6 +479,17 @@ export default function ControlPanel() {
 
         {/* 폰: 레이어 칩을 맨 위로(flex order), PC: 원래 순서(md:order-none) */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-2 scrollbar-thin scrollbar-thumb-zinc-700">
+          {PUBLIC ? (
+            <>
+              <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
+              <MenuCardItem id="cctv-map" title="지도에 표시할 카메라" line="종류 고르기 · 랜드마크만 · 내 근처 찾기">
+                <CoreLayers cctvOnly />
+              </MenuCardItem>
+              <MenuCardItem id="about" title="이 사이트에 대해" line="카메라 출처 · 이용 안내">
+                <PublicAbout />
+              </MenuCardItem>
+            </>
+          ) : (<>
           {/* 폰에서는 사건 목록·7일 다시 보기가 아래 시트에 있으므로 서랍에는 지도 설정만 */}
           <div className="hidden md:block"><TopEventsLauncher /></div>
           {/* CCTV(랜드마크·국가별 관광명소·전체 리스트) — 사건 아래. 폰 서랍에서도 보인다 */}
@@ -501,6 +515,7 @@ export default function ControlPanel() {
           <MenuCardItem id="more" title="더 보기" line="화면 효과 · 도구 · 실험 기능">
             <MoreSection flat />
           </MenuCardItem>
+          </>)}
         </div>
       </div>
 
@@ -509,7 +524,7 @@ export default function ControlPanel() {
         onClick={() => setCollapsed((prev) => !prev)}
         className="hidden md:flex self-start mt-3 bg-zinc-900/85 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-zinc-50
           w-7 h-7 items-center justify-center rounded-r focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
-        aria-label={collapsed ? '사건 패널 펼치기' : '사건 패널 접기'}
+        aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
         aria-expanded={!collapsed}
       >
         {collapsed ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
