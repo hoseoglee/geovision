@@ -20,6 +20,10 @@ mkdir -p "$WORK"
 cd "$REPO"
 
 # 1) 빌드 — 마지막으로 빌드한 커밋과 같으면 건너뛴다
+# main 의 최신 코드로 — 로컬 수정이 있거나 다른 브랜치면 건너뛰고 지금 코드로 배포한다
+if [ "$(git rev-parse --abbrev-ref HEAD)" = main ]; then
+  git pull -q --ff-only origin main 2>/dev/null || log "코드 갱신 건너뜀(git pull 실패) — 지금 코드로 진행"
+fi
 HEAD_SHA=$(git rev-parse HEAD)
 if [ ! -f "$WORK/built_sha" ] || [ "$(cat "$WORK/built_sha")" != "$HEAD_SHA" ] || [ ! -f "$WORK/build/index.html" ]; then
   log "빌드 시작 ($HEAD_SHA)"
