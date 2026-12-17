@@ -101,8 +101,8 @@ export default function PublicApp() {
           <Globe2 size={14} aria-hidden="true" />
           전 세계 보기
         </button>
-        {/* 폰에서 카드가 열려 있으면 범례가 카드를 덮으므로 숨긴다 */}
-        {!playing && <div className={card ? 'max-md:hidden' : ''}><Legend /></div>}
+        {/* 카드가 열려 있으면 화면이 좁을 때(폰·태블릿, 1280 미만) 범례가 카드와 겹치므로 숨긴다 */}
+        {!playing && <div className={card ? 'max-xl:hidden' : ''}><Legend /></div>}
       </div>
       {/* 폰: 왼쪽 메뉴는 서랍 — 여는 버튼. 카드가 열려 있으면 카드 아래쪽을 가리므로 숨긴다(카드의 X 로 닫으면 다시 보임) */}
       {!mobileOpen && !card && (
