@@ -5,6 +5,7 @@ import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
+import { getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
@@ -16,7 +17,7 @@ const DOTS: { color: string; label: string; star?: boolean }[] = [
   { color: '#FFD23F', label: '명소', star: true },
   { color: '#00FF00', label: '교통' },
   { color: '#00FFFF', label: '항만·해안' },
-  { color: '#00FF88', label: '도시·관광·방송' },
+  { color: '#FF7EB6', label: '도시·관광·방송' },
   { color: '#BB86FC', label: '웹캠(Windy 등)' },
 ];
 const KINDS: [string, string][] = [
@@ -30,7 +31,7 @@ const KINDS: [string, string][] = [
 function Legend() {
   const [open, setOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   return (
-    <div className="rounded-xl border border-white/15 bg-zinc-950/90 backdrop-blur-md text-zinc-200 shadow-lg w-[15.5rem] max-w-[calc(100vw-1.5rem)]">
+    <div className="rounded-xl border border-white/15 bg-zinc-950/90 backdrop-blur-md text-zinc-200 shadow-lg w-[15.5rem] max-w-[calc(100vw-1.5rem)] [word-break:keep-all]">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="public-legend"
         className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] font-medium focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded-xl">
         <span className="flex-1 text-left">지도 보는 법</span>
@@ -76,6 +77,8 @@ export default function PublicApp() {
   const mobileOpen = useIntelStore((s) => s.mobilePanelOpen);
   const setMobileOpen = useIntelStore((s) => s.setMobilePanelOpen);
   const card = useSyncExternalStore(subscribeSideCard, getOpenSideCard);
+  // 재생 창이 떠 있으면 범례는 창 뒤에 깔린다(1440 폭 등) → 숨긴다. 창을 닫으면 다시 보임
+  const playing = useSyncExternalStore(subscribeMultiCCTVs, getMultiCCTVs).length > 0;
   // 처음 온 사람은 CCTV 목록 카드를 열어 둔다 — 무엇을 할 수 있는지 바로 보이게
   useEffect(() => {
     try { if (localStorage.getItem('gv.sideCard') === null) openSideCard('landmarks'); } catch { /* 저장소 없음 */ }
@@ -99,7 +102,7 @@ export default function PublicApp() {
           전 세계 보기
         </button>
         {/* 폰에서 카드가 열려 있으면 범례가 카드를 덮으므로 숨긴다 */}
-        <div className={card ? 'max-md:hidden' : ''}><Legend /></div>
+        {!playing && <div className={card ? 'max-md:hidden' : ''}><Legend /></div>}
       </div>
       {/* 폰: 왼쪽 메뉴는 서랍 — 여는 버튼. 카드가 열려 있으면 카드 아래쪽을 가리므로 숨긴다(카드의 X 로 닫으면 다시 보임) */}
       {!mobileOpen && !card && (
