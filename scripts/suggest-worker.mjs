@@ -122,6 +122,12 @@ function prompt(s) {
  "keywords": ["제목에서 이 장소를 알아볼 낱말 3~6개 — 소문자 영어와 현지어 섞어서"]}`;
 }
 async function review(s) {
+  // hermes 가 바쁘거나 재시작 중이면 연결이 끊긴다(2026-12-18 첫 실행 'fetch failed') → 30초 간격 3번
+  for (let i = 0; ; i++) {
+    try { return await reviewOnce(s); } catch (e) { if (i >= 2) throw e; log('심사 재시도', i + 1, String(e).slice(0, 80)); await new Promise((r) => setTimeout(r, 30_000)); }
+  }
+}
+async function reviewOnce(s) {
   const r = await fetch(LLM_URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt: prompt(s), system: SYSTEM, timeout: 180, session_key: 'geovision-suggest', fresh_context: true }),
