@@ -1,0 +1,19 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/auth/:provider/:action", "destination": "/api/auth?provider=:provider&action=:action" },
+    { "source": "/api/auth/:provider", "destination": "/api/auth?provider=:provider" },
+    { "source": "/app", "destination": "/app/index.html" }
+  ],
+  "headers": [
+    { "source": "/app/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, max-age=31536000, immutable" }] },
+    { "source": "/app/cesium/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, max-age=604800" }] },
+    { "source": "/app/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, max-age=600" }] },
+    { "source": "/app/index.html", "headers": [{ "key": "Cache-Control", "value": "private, no-cache" }] },
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+      { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+    ] }
+  ]
+}

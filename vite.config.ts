@@ -4,7 +4,7 @@ import cesium from 'vite-plugin-cesium';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  // 공개판(Vercel, --mode public) 은 도메인 루트에서, 제목·설명도 CCTV 지도용으로
+  // 공개판(Vercel, --mode public) 은 /app/ 아래(첫 화면 '/' 은 가입 안내 — public-site/landing), 제목·설명도 CCTV 지도용으로
   const isPublic = mode === 'public';
   const publicHtml = {
     name: 'public-html',
@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
   };
   return {
     // max hermes 게이트웨이(caddy) 의 /geovision/ 하위 경로로 서비스
-    base: isPublic ? '/' : '/geovision/',
+    base: isPublic ? '/app/' : '/geovision/',
     build: isPublic ? { outDir: 'dist-public' } : undefined,
     plugins: [react(), cesium(), publicHtml],
     resolve: {

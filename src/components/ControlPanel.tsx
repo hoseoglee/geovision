@@ -19,6 +19,9 @@ import { CCTV_KINDS } from '@/providers/CCTVProvider';
 import { MeasurementControls } from './MeasurementPanel';
 import { PUBLIC } from '@/publicMode';
 import PublicAbout from './PublicAbout';
+import PublicAccount from './PublicAccount';
+import SuggestPlace from './SuggestPlace';
+import AuditLog from './AuditLog';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
@@ -485,8 +488,14 @@ export default function ControlPanel() {
               <MenuCardItem id="cctv-map" title="지도에 표시할 카메라" line="종류 고르기 · 랜드마크만 · 내 근처 찾기">
                 <CoreLayers cctvOnly />
               </MenuCardItem>
+              <MenuCardItem id="suggest" title="장소 추천" line="보고 싶은 곳을 알려 주면 카메라를 찾아 더합니다">
+                <SuggestPlace />
+              </MenuCardItem>
               <MenuCardItem id="about" title="이 사이트에 대해" line="카메라 출처 · 이용 안내">
                 <PublicAbout />
+              </MenuCardItem>
+              <MenuCardItem id="account" title="내 계정" line="로그아웃 · 계정 지우기">
+                <PublicAccount />
               </MenuCardItem>
             </>
           ) : (<>
@@ -511,6 +520,12 @@ export default function ControlPanel() {
           <ErrorBoundary label="뉴스·라디오"><NewsRadioMenu /></ErrorBoundary>
           <MenuCardItem id="cyber" title="사이버 취약점" line="최근 7일 · 미국 CISA 의 '실제 악용 확인' 목록">
             <CyberKevPanel defaultOpen />
+          </MenuCardItem>
+          <MenuCardItem id="suggest" title="장소 추천" line="추천 받기 · 공개판에 들어온 추천과 처리 결과">
+            <SuggestPlace />
+          </MenuCardItem>
+          <MenuCardItem id="audit" title="가입·추천 감사 기록" line="공개판 가입·로그인·실패·추천·반영 기록">
+            <AuditLog />
           </MenuCardItem>
           <MenuCardItem id="more" title="더 보기" line="화면 효과 · 도구 · 실험 기능">
             <MoreSection flat />
