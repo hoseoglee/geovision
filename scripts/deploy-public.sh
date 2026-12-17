@@ -38,6 +38,8 @@ fi
 #    /api/*, middleware.js  로그인·추천·감사 기록, /app 은 로그인한 사람만  ← public-site
 mkdir -p "$SITE/app"
 rsync -a --delete --exclude data/ "$WORK/build/" "$SITE/app/"
+# vite-plugin-cesium 은 base(/app/) 를 한 번 더 붙여 build/app/cesium 에 둔다 → /app/cesium 으로 옮긴다
+if [ -d "$WORK/build/app/cesium" ]; then rsync -a --delete "$WORK/build/app/cesium/" "$SITE/app/cesium/"; rm -rf "$SITE/app/app"; fi
 rsync -a public-site/landing/ "$SITE/"
 rsync -a --delete public-site/api/ "$SITE/api/"
 rsync -a --delete public-site/lib/ "$SITE/lib/"
