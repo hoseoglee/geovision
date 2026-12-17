@@ -1,3 +1,4 @@
+import { PUBLIC } from '@/publicMode';
 import { create } from "zustand";
 
 export interface CameraTarget {
@@ -137,7 +138,8 @@ function loadCctvKinds(): string[] {
 
 export const useAppStore = create<AppState>((set) => ({
   activeLayers: [],
-  activeOverlays: [],
+  // 공개판은 CCTV 지도 하나뿐이라 처음부터 켠다
+  activeOverlays: PUBLIC ? ['cctv'] : [],
   cctvLandmarkOnly: false,
   cctvKinds: loadCctvKinds(),
   toggleCctvKind: (kind) =>

@@ -4,10 +4,20 @@ import cesium from 'vite-plugin-cesium';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  // 공개판(Vercel, --mode public) 은 도메인 루트에서, 제목·설명도 CCTV 지도용으로
+  const isPublic = mode === 'public';
+  const publicHtml = {
+    name: 'public-html',
+    transformIndexHtml: (html: string) => isPublic
+      ? html.replace('<title>GeoVision</title>', '<title>GeoVision CCTV — 전 세계 공개 카메라 지도</title>\n    <meta name="description" content="전 세계 정부·도로청·관광 웹캠과 유튜브 라이브캠 13만여 대를 3D 지구본 위에서 바로 봅니다." />')
+          .replace('<link rel="manifest" href="/manifest.json" />', '')
+      : html,
+  };
   return {
     // max hermes 게이트웨이(caddy) 의 /geovision/ 하위 경로로 서비스
-    base: '/geovision/',
-    plugins: [react(), cesium()],
+    base: isPublic ? '/' : '/geovision/',
+    build: isPublic ? { outDir: 'dist-public' } : undefined,
+    plugins: [react(), cesium(), publicHtml],
     resolve: {
       alias: { '@': '/src' },
     },

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/fix-cesium-path.mjs",
     "preview": "vite preview",
+    "build:public": "vite build --mode public",
     "validate:cctv": "node scripts/validate-cctvs.mjs --existing --report",
     "validate:cctv:file": "node scripts/validate-cctvs.mjs --file"
   },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import HlsVideo from './HlsVideo';
+import { PUBLIC } from '@/publicMode';
 import YouTubeLive from './YouTubeLive';
 
 /** 원본 사이트에서만 보이던 카메라의 실제 영상(2026-12-13) — 서버가 원본 페이지에서 영상 주소를 찾아 중계한다(server/camstream.mjs).
@@ -30,7 +31,8 @@ async function originStreamWait(page: string, alive: () => boolean): Promise<Ori
   return { type: 'none', reason: '시간 초과' };
 }
 /** 관광 웹캠(EarthCam·Skyline·색인 사이트)이나 사진 없이 페이지만 있는 카메라만 찾아본다 — 도로청 교통 카메라는 원래 사진이다 */
-const tryOrigin = (c: CCTVData) => !!c.pageUrl && !c.videoUrl && (c.source === 'skyline' || c.source === 'earthcam' || !c.imageUrl);
+// 공개판엔 원본 페이지를 대신 읽어 줄 서버가 없다 → 사진 + [원본 사이트에서 보기]
+const tryOrigin = (c: CCTVData) => !PUBLIC && !!c.pageUrl && !c.videoUrl && (c.source === 'skyline' || c.source === 'earthcam' || !c.imageUrl);
 
 /** 정지화면 CCTV(공공 교통 카메라·EarthCam·Skyline) — 30초마다 새 사진을 받는다.
  *  런던 TfL 처럼 짧은 영상 조각이 있으면 영상을 반복 재생한다.

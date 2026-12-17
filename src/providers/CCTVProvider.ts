@@ -2,6 +2,7 @@
 // Static: well-known public webcams (YouTube live streams) + ~130 verified public webcams
 // Dynamic: Windy Webcams API v3 (by viewport bounding box)
 
+import { PUBLIC, PUBLIC_DATA, PUBLIC_TILE_DEG, tileKeyOf } from '@/publicMode';
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
 import { LOW_MEMORY_DEVICE } from '../utils/device';
 import { LANDMARK_CCTVS, LANDMARK_OF } from '../data/landmarkCCTVs';
@@ -694,7 +695,8 @@ export function getYtStatusSummary() { return ytStatusSummary; }
  *  이 브라우저에서도 확실한 실패는 바로 지구본에서 뺀다 — 같은 실패를 다시 누르지 않게. */
 const HIDE_CODES = new Set([100, 101, 150]);
 export function reportYtFailure(cctv: CCTVData, videoId: string, code: number) {
-  fetch(`${import.meta.env.BASE_URL}api/cctv/report`, {
+  // 공개판엔 신고를 받을 서버가 없다 — 이 브라우저에서만 숨긴다
+  if (!PUBLIC) fetch(`${import.meta.env.BASE_URL}api/cctv/report`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: cctv.id, videoId, code }),
   }).catch(() => { /* 신고 실패는 무시 — 정기 점검이 결국 잡는다 */ });
@@ -780,6 +782,7 @@ export function releaseDynamicCams(): void {
 }
 /** 보이는 범위(서·남·동·북, 도)의 외부 CCTV 를 받아 합친다. 1도 격자 단위로 한 번만 받는다 */
 export async function loadExtraCams(w: number, s: number, e: number, n: number): Promise<void> {
+  if (PUBLIC) return loadPublicTiles(w, s, e, n);
   const key = [w, s, e, n].map((v) => Math.floor(v)).join(',');
   if (extraDone.has(key)) return;
   extraDone.add(key);
@@ -798,9 +801,76 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
   } catch { extraDone.delete(key); }
 }
 
+// ── 공개판: 서버 대신 정적 지역 조각(data/cams/{위도칸}_{경도칸}.json)을 읽는다 (2026-12-18) ──
+// 조각 하나 = 2°×2° 안의 모든 카메라(라이브 먼저). 지도에는 조각마다 일부만 올리고(폰 메모리),
+// 목록에서 고른 카메라는 resolvePublicCam 으로 그 조각에서 전체 정보를 찾는다.
+const tileCache = new Map<string, Promise<ExtraCamRow[]>>();
+function publicTile(key: string): Promise<ExtraCamRow[]> {
+  let p = tileCache.get(key);
+  if (!p) {
+    p = fetch(`${PUBLIC_DATA}cams/${key}.json`)
+      .then((r) => (r.ok ? r.json() as Promise<{ items?: ExtraCamRow[] }> : { items: [] }))
+      .then((b) => b.items || [])
+      .catch(() => { tileCache.delete(key); return []; });
+    tileCache.set(key, p);
+    // 조각이 너무 많이 쌓이면 오래된 것부터 버린다(다시 필요하면 새로 받음)
+    if (tileCache.size > 80) tileCache.delete(tileCache.keys().next().value as string);
+  }
+  return p;
+}
+/** 지도에 올릴 개수 — 한 조각(2°)에 교통 카메라 수천 대가 몰린 곳이 있어, 라이브는 다 싣고 나머지는 고르게 뽑는다 */
+const PER_TILE_ON_MAP = LOW_MEMORY_DEVICE ? 250 : 700;
+const MAX_TILES_PER_VIEW = 16;
+async function loadPublicTiles(w: number, s: number, e: number, n: number): Promise<void> {
+  const D = PUBLIC_TILE_DEG;
+  const lngs: number[] = [];
+  const east = w <= e ? e : e + 360; // 날짜변경선을 넘는 범위
+  for (let x = Math.floor(w / D) * D; x <= east; x += D) lngs.push(((x + 180) % 360 + 360) % 360 - 180);
+  const keys: { key: string; d: number }[] = [];
+  const cLat = (s + n) / 2, cLng = (w + east) / 2;
+  for (let y = Math.floor(s / D) * D; y <= n; y += D) for (const x of lngs) {
+    const key = tileKeyOf(y + D / 2, x + D / 2);
+    if (!extraDone.has(key)) keys.push({ key, d: (y + D / 2 - cLat) ** 2 + (x + D / 2 - cLng) ** 2 });
+  }
+  // 넓게 보고 있으면 화면 가운데 가까운 조각부터 몇 개만 — 가까이 가면 나머지도 받는다
+  const pick = keys.sort((a, b) => a.d - b.d).slice(0, MAX_TILES_PER_VIEW);
+  if (!pick.length) return;
+  for (const { key } of pick) extraDone.add(key);
+  const lists = await Promise.all(pick.map(({ key }) => publicTile(key)));
+  let added = 0;
+  for (const rows of lists) {
+    const live = rows.filter((c) => c.src === 'livecams' || c.hlsUrl || (c.embedUrl && c.src !== 'windy'));
+    const rest = rows.filter((c) => !live.includes(c));
+    const room = Math.max(0, PER_TILE_ON_MAP - live.length);
+    const step = rest.length / Math.max(room, 1);
+    const chosen = [...live, ...(rest.length <= room ? rest : Array.from({ length: room }, (_, i) => rest[Math.floor(i * step)]))];
+    for (const c of chosen) {
+      if (extraIds.has(c.id)) continue;
+      extraIds.add(c.id);
+      extraCams.push(toExtraCCTV(c));
+      added++;
+    }
+  }
+  if (added) { trimExtraCams(cLng, cLat); extraCams = [...extraCams]; notifyListeners(); }
+}
+/** 공개판 목록에서 고른 카메라의 전체 정보(재생 주소 포함)를 그 지역 조각에서 찾는다 */
+export async function resolvePublicCam(id: string, lat: number, lng: number): Promise<ExtraCamRow | null> {
+  const rows = await publicTile(tileKeyOf(lat, lng));
+  return rows.find((c) => c.id === id) ?? null;
+}
+/** 공개판 목록용 — 여러 조각에서 한꺼번에 찾기 */
+export async function resolvePublicCams(list: { id: string; lat: number; lng: number }[]): Promise<ExtraCamRow[]> {
+  const byTile = new Map<string, Set<string>>();
+  for (const c of list) { const k = tileKeyOf(c.lat, c.lng); if (!byTile.has(k)) byTile.set(k, new Set()); byTile.get(k)!.add(c.id); }
+  const out: ExtraCamRow[] = [];
+  await Promise.all([...byTile].map(async ([k, ids]) => { for (const r of await publicTile(k)) if (ids.has(r.id)) out.push(r); }));
+  return out;
+}
+
 // ── 국내 ITS CCTV (서버 feed 'krcctv', ITS_KEY 필요) — 국도 영상 주소의 토큰이 만료되므로 20분마다 새로 받는다 ──
 let itsCams: CCTVData[] = [];
 async function loadItsCams() {
+  if (PUBLIC) return; // 국도 영상은 서버가 키를 붙여 받아 중계한다 — 공개판엔 없음
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}api/feeds/krcctv`);
     if (!res.ok) return;
@@ -814,11 +884,11 @@ async function loadItsCams() {
   } catch { /* 키가 없거나 서버 오류면 국내 CCTV 없이 */ }
 }
 loadItsCams();
-setInterval(loadItsCams, 20 * 60_000);
+if (!PUBLIC) setInterval(loadItsCams, 20 * 60_000);
 
 (async () => {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/status`);
+    const res = await fetch(PUBLIC ? `${PUBLIC_DATA}status.json` : `${import.meta.env.BASE_URL}api/cctv/status`);
     if (!res.ok) return;
     const body = await res.json();
     ytStatus = body.cameras || {};

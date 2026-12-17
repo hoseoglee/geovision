@@ -1,5 +1,6 @@
 
 
+import { PUBLIC } from '@/publicMode';
 import { useEffect, useRef, useCallback, useState } from 'react';
 import * as Cesium from 'cesium';
 import { useAppStore } from '@/store/useAppStore';
@@ -3846,6 +3847,8 @@ export default function Globe() {
 
   // 엔진 자동 시작/정지
   useEffect(() => {
+    // 공개판(CCTV 만)은 지진·항공기 등 서버 피드가 없다 — 엔진을 켜면 그 피드를 전부 부른다
+    if (PUBLIC) return;
     const startEngine = useCorrelationStore.getState().startEngine;
     const stopEngine = useCorrelationStore.getState().stopEngine;
     startEngine();
