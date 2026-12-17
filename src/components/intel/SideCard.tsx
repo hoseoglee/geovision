@@ -76,7 +76,7 @@ export function SideCard({
       role="dialog"
       aria-label={title}
       className={`fixed z-40 top-16 flex flex-col rounded-2xl border border-white/15 bg-zinc-950/95 backdrop-blur-xl shadow-2xl
-        max-h-[calc(100vh-120px)] ${left === null ? 'left-3 right-3' : 'w-[380px]'}`}
+        ${left === null ? 'left-3 right-3 max-h-[70svh]' : 'w-[380px] max-h-[calc(100vh-120px)]'}`}
       style={left === null ? (maxH ? { maxHeight: maxH } : undefined) : { left }}
     >
       <div className="flex items-center px-4 pt-3 pb-1">
@@ -99,10 +99,10 @@ export function SideCard({
 
 /** 왼쪽 패널의 한 줄 메뉴 버튼 모양 (사건·명소 공통) */
 export function SideCardButton({
-  btnRef, open, onClick, controls, title, badge, line,
+  btnRef, open, onClick, controls, title, badge, line, openLabel = '목록 보기',
 }: {
   btnRef: RefObject<HTMLButtonElement>; open: boolean; onClick: () => void; controls: string;
-  title: string; badge?: ReactNode; line: ReactNode;
+  title: string; badge?: ReactNode; line: ReactNode; openLabel?: string;
 }) {
   return (
     <button
@@ -117,7 +117,7 @@ export function SideCardButton({
       <span className="flex items-center gap-2">
         <span className="text-[13px] font-semibold text-zinc-50">{title}</span>
         {badge && <span className="text-[11.5px]">{badge}</span>}
-        <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? '닫기' : '목록 보기'}</span>
+        <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? '닫기' : openLabel}</span>
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
           className={`text-zinc-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}><path d="m9 18 6-6-6-6" /></svg>
       </span>
@@ -131,8 +131,8 @@ export function SideCardButton({
  * 폰: 메뉴 서랍을 닫고 카드를 화면 위쪽에 띄운다.
  */
 export function MenuCardItem({
-  id, title, badge, line, children,
-}: { id: SideCardId; title: string; badge?: ReactNode; line: ReactNode; children: ReactNode }) {
+  id, title, badge, line, children, openLabel,
+}: { id: SideCardId; title: string; badge?: ReactNode; line: ReactNode; children: ReactNode; openLabel?: string }) {
   const [open, setOpen] = useSideCard(id);
   const btnRef = useRef<HTMLButtonElement>(null);
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
@@ -145,7 +145,7 @@ export function MenuCardItem({
   };
   return (
     <>
-      <SideCardButton btnRef={btnRef} open={open} onClick={onClick} controls={cardId} title={title} badge={badge} line={line} />
+      <SideCardButton btnRef={btnRef} open={open} onClick={onClick} controls={cardId} title={title} badge={badge} line={line} openLabel={openLabel} />
       {open && <SideCard id={cardId} title={title} anchorRef={btnRef} onClose={close}>{children}</SideCard>}
     </>
   );

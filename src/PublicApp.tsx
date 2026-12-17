@@ -90,7 +90,7 @@ export default function PublicApp() {
       {/* 폰: 왼쪽 메뉴가 서랍이라 사이트 이름이 안 보인다 → 위에 한 줄(카드는 top-16 부터라 그 위 빈 칸에 들어간다) */}
       {!mobileOpen && (
         <div className="md:hidden fixed top-3 left-3 z-30 px-3 py-1.5 rounded-lg bg-zinc-950/85 backdrop-blur-md border border-white/10 pointer-events-none">
-          <p className="text-[13px] font-semibold text-zinc-50 leading-tight">GeoVision CCTV</p>
+          <p className="text-[13px] font-semibold text-zinc-50 leading-tight">GeoVision</p>
           <p className="text-[11px] text-zinc-400 leading-tight">전 세계 공개 카메라 지도</p>
         </div>
       )}

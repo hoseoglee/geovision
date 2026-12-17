@@ -9,6 +9,18 @@ const LABEL: Record<string, string> = {
   signup: '가입', login: '로그인', logout: '로그아웃', login_failed: '로그인 실패', account_deleted: '계정 삭제',
   suggest_submitted: '추천 접수', suggest_rate_limited: '추천 한도 초과', suggest_reviewed: '추천 심사', suggest_added: '추천 반영', release: '배포',
 };
+// 상세 값을 사람이 읽는 말로 — 모르는 키는 그대로 둔다
+const KEY: Record<string, string> = { place: '장소', where: '위치', reason: '사유', landmark: '명소', cams: '카메라', names: '명소', note: '메모', provider: '로그인', error: '오류' };
+const VAL: Record<string, string> = { suggest: '장소 추천', schedule: '정기 갱신' };
+function detailText(d: Record<string, unknown>): string {
+  return Object.entries(d)
+    .filter(([k]) => k !== 'id' && k !== 'ok')
+    .map(([k, v]) => `${KEY[k] || k} ${typeof v === 'object' ? (Array.isArray(v) ? v.join(', ') : JSON.stringify(v)) : (VAL[String(v)] || v)}`)
+    .concat(d.ok === false ? ['실패'] : [])
+    .join(' · ');
+}
+// 도커 내부 주소(::ffff:172.x)는 hermes 안에서 들어온 것 — 사람에겐 의미 없는 값
+const ipText = (ip?: string) => (!ip || /^(::ffff:)?(172\.|127\.|10\.)/.test(ip) ? '' : ip);
 const TONE: Record<string, string> = { login_failed: 'text-rose-300', suggest_rate_limited: 'text-amber-300', account_deleted: 'text-amber-300', suggest_added: 'text-emerald-300', signup: 'text-sky-300' };
 
 export default function AuditLog() {
@@ -35,11 +47,11 @@ export default function AuditLog() {
             <li key={i} className="py-1.5">
               <div className="flex gap-2">
                 <span className={`shrink-0 w-[68px] ${TONE[r.type] || 'text-zinc-200'}`}>{LABEL[r.type] || r.type}</span>
-                <span className="flex-1 min-w-0 truncate text-zinc-200">{r.actor?.name || '—'}{r.actor?.provider ? <span className="text-zinc-500"> ({r.actor.provider})</span> : null}</span>
+                <span className="flex-1 min-w-0 truncate text-zinc-200">{r.actor?.name || '—'}{r.actor?.provider && !(r.actor.name || '').includes(r.actor.provider) ? <span className="text-zinc-500"> ({r.actor.provider})</span> : null}</span>
                 <span className="shrink-0 text-zinc-500">{new Date(r.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
               </div>
-              <div className="text-[11px] text-zinc-500 truncate">
-                {[r.actor?.email, r.ip, [r.city, r.country].filter(Boolean).join(' '), r.detail ? Object.entries(r.detail).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ') : ''].filter(Boolean).join(' · ')}
+              <div className="text-[11px] text-zinc-400 line-clamp-2 break-all">
+                {[r.detail ? detailText(r.detail) : '', r.actor?.email, ipText(r.ip), [r.city, r.country].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}
               </div>
             </li>
           ))}

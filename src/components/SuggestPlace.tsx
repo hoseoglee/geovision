@@ -104,7 +104,7 @@ export default function SuggestPlace() {
                       <span className={`shrink-0 text-[10.5px] px-1.5 py-0.5 rounded border ${cls}`}>{label}</span>
                     </div>
                     <div className="mt-0.5 text-[11px] text-zinc-500">
-                      {new Date(it.at).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}
+                      {new Date(it.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       {!PUBLIC && it.by?.name ? ` · ${it.by.name}${it.by.provider ? ` (${it.by.provider})` : ''}` : ''}
                       {it.result?.cams ? ` · 카메라 ${it.result.cams}대` : ''}
                     </div>
