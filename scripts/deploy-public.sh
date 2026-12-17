@@ -11,7 +11,7 @@ REPO="${GV_REPO:-$HOME/workspace/project_geovision}"
 STATE="${GV_STATE_DIR:-$HOME/.anima/state/geovision}"
 WORK="$HOME/.anima/state/geovision-public"
 SITE="$WORK/site"
-PROJECT_ID="${GV_VERCEL_PROJECT_ID:-prj_h7wnyO5bXKwLwcFySIZeq0yskj84}"   # Vercel 프로젝트 geovision-cctv (hoho's projects)
+PROJECT_ID="${GV_VERCEL_PROJECT_ID:-prj_h7wnyO5bXKwLwcFySIZeq0yskj84}"   # Vercel 프로젝트 geovision (hoho's projects) — https://geovision-app.vercel.app
 SECRET="$HOME/.anima/scripts/secret.sh"
 LIMIT_MB=90   # Vercel Hobby CLI 업로드 한도(약 100MB)에 닿기 전에 알린다
 log() { echo "[$(date '+%F %T')] $*"; }
@@ -31,22 +31,23 @@ if [ ! -f "$WORK/built_sha" ] || [ "$(cat "$WORK/built_sha")" != "$HEAD_SHA" ] |
   echo "$HEAD_SHA" > "$WORK/built_sha"
 fi
 
-# 2) 화면 파일 + 최신 데이터를 배포 폴더로
-mkdir -p "$SITE"
-rsync -a --delete --exclude data/ "$WORK/build/" "$SITE/"
-node scripts/export-public-cctv.mjs "$STATE" "$SITE"
-cat > "$SITE/vercel.json" <<'JSON'
-{
-  "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
-    { "source": "/cesium/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
-    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=600" }] }
-  ]
-}
-JSON
+# 2) 배포 폴더 구성 (2026-12-18 가입제)
+#    /            첫 화면(가입·로그인, 10개 언어)  ← public-site/landing
+#    /app/        지도 앱 (vite base /app/)         ← 빌드 결과
+#    /app/data/   카메라 데이터                      ← export-public-cctv.mjs
+#    /api/*, middleware.js  로그인·추천·감사 기록, /app 은 로그인한 사람만  ← public-site
+mkdir -p "$SITE/app"
+rsync -a --delete --exclude data/ "$WORK/build/" "$SITE/app/"
+rsync -a public-site/landing/ "$SITE/"
+rsync -a --delete public-site/api/ "$SITE/api/"
+rsync -a --delete public-site/lib/ "$SITE/lib/"
+cp public-site/middleware.js public-site/package.json public-site/vercel.json "$SITE/"
+# 옛 구조(루트에 지도 앱)의 남은 파일 정리
+rm -rf "$SITE/assets" "$SITE/cesium" "$SITE/data" "$SITE/manifest.json" 2>/dev/null || true
+node scripts/export-public-cctv.mjs "$STATE" "$SITE/app"
 
 SIZE_MB=$(du -sb "$SITE" | awk '{printf "%d", $1/1e6}')
-FILES=$(find "$SITE" -type f | wc -l)
+FILES=$(find "$SITE" -type f -not -path "*/node_modules/*" | wc -l)
 log "배포 폴더 ${SIZE_MB}MB · 파일 ${FILES}개"
 if [ "$SIZE_MB" -gt "$LIMIT_MB" ]; then
   bash "$HOME/.anima/scripts/tg-log-send.sh" text "⚠️ GeoVision 공개판 배포 폴더가 ${SIZE_MB}MB — Vercel 무료 한도(약 100MB)에 가까움. 데이터 조각 줄이기 필요" --source=geovision_public || true

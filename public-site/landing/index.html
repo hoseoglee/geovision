@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>GeoVision — World public cameras on one globe</title>
+<meta name="description" content="Over 130,000 public road, tourism and city webcams and YouTube live cams on a 3D globe. Tap a place and see it now." />
+<meta name="theme-color" content="#0b0b0d" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<meta property="og:title" content="GeoVision — World public cameras on one globe" />
+<meta property="og:description" content="130,000+ public cameras. Tap a place and see it now." />
+<meta property="og:image" content="/hero.jpg" />
+<style>
+  :root { --bg:#0b0b0d; --card:rgba(20,20,23,.86); --line:rgba(255,255,255,.12); --tx:#f4f4f5; --mute:#a1a1aa; --acc:#fcd34d; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--tx); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", Roboto, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+  a { color: inherit; }
+  .top { position:fixed; inset:0 0 auto 0; z-index:5; display:flex; align-items:center; gap:12px; padding:14px max(20px, env(safe-area-inset-left)); background:linear-gradient(#0b0b0dcc, transparent); }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:650; font-size:17px; letter-spacing:.01em; }
+  .brand img { width:26px; height:26px; }
+  .spacer { flex:1; }
+  .lang { display:flex; align-items:center; gap:6px; color:var(--mute); font-size:13px; }
+  .lang select { background:#18181b; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:13px; }
+  .hero { position:relative; min-height:100svh; display:grid; align-items:center; padding:96px max(20px, env(safe-area-inset-left)) 48px; overflow:hidden; }
+  .hero::before { content:""; position:absolute; inset:0; background:url(/hero.jpg) center/cover no-repeat; opacity:.55; transform:scale(1.03); }
+  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, #0b0b0d 0%, #0b0b0dd9 38%, #0b0b0d55 75%, #0b0b0d88 100%), linear-gradient(0deg, #0b0b0d 0%, transparent 35%); }
+  .wrap { position:relative; z-index:1; width:100%; max-width:1120px; margin:0 auto; display:grid; grid-template-columns: 1.15fr .85fr; gap:40px; align-items:center; }
+  h1 { font-size:clamp(30px, 4.6vw, 52px); line-height:1.15; margin:0 0 16px; letter-spacing:-.01em; }
+  .sub { font-size:clamp(15px, 1.6vw, 18px); line-height:1.6; color:#d4d4d8; margin:0; max-width:560px; }
+  .safe { margin-top:18px; font-size:13px; color:var(--mute); display:flex; gap:8px; align-items:flex-start; max-width:520px; line-height:1.5; }
+  .safe svg { flex:none; margin-top:2px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:26px; backdrop-filter: blur(14px); box-shadow:0 20px 60px #0008; }
+  .card h2 { margin:0 0 6px; font-size:21px; }
+  .card p.d { margin:0 0 18px; color:var(--mute); font-size:14px; line-height:1.55; }
+  .btns { display:grid; gap:10px; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:10px; height:48px; border-radius:12px; border:1px solid var(--line); background:#fff; color:#18181b; font-size:15px; font-weight:600; text-decoration:none; cursor:pointer; transition:transform .08s, filter .15s; }
+  .btn:hover { filter:brightness(.95); } .btn:active { transform:scale(.99); }
+  .btn:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  .btn.dark { background:#24292f; color:#fff; } .btn.kakao { background:#FEE500; color:#191600; } .btn.naver { background:#03C75A; color:#fff; }
+  .btn.facebook { background:#1877F2; color:#fff; } .btn.discord { background:#5865F2; color:#fff; }
+  .btn.primary { background:var(--acc); color:#1c1917; border-color:transparent; }
+  .btn[aria-busy=true] { opacity:.7; pointer-events:none; }
+  .note { margin:14px 0 0; font-size:12.5px; color:var(--mute); line-height:1.55; }
+  .note a { color:#e4e4e7; }
+  .err { display:none; margin:0 0 12px; padding:10px 12px; border-radius:10px; background:#7f1d1d55; border:1px solid #b91c1c88; font-size:13.5px; }
+  .me { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .me img { width:40px; height:40px; border-radius:50%; background:#27272a; }
+  .me .lo { margin-left:auto; font-size:13px; color:var(--mute); }
+  .feat { position:relative; z-index:1; max-width:1120px; margin:0 auto; padding:24px max(20px, env(safe-area-inset-left)) 40px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .f { border:1px solid var(--line); border-radius:16px; padding:20px; background:#131316; }
+  .f svg { color:var(--acc); }
+  .f h3 { margin:10px 0 6px; font-size:16px; } .f p { margin:0; color:var(--mute); font-size:14px; line-height:1.6; }
+  footer { border-top:1px solid var(--line); padding:22px max(20px, env(safe-area-inset-left)) calc(22px + env(safe-area-inset-bottom)); color:var(--mute); font-size:13px; display:flex; flex-wrap:wrap; gap:14px 20px; justify-content:center; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns:1fr; gap:26px; }
+    .hero { align-items:start; padding-top:84px; }
+    .hero::after { background:linear-gradient(0deg, #0b0b0d 0%, #0b0b0dee 45%, #0b0b0d99 100%); }
+    .feat { grid-template-columns:1fr; }
+    .lang span { display:none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/favicon.svg" alt="" />GeoVision</div>
+  <div class="spacer"></div>
+  <label class="lang">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3"/></svg>
+    <span data-t="lang"></span>
+    <select id="lang" aria-label="Language"></select>
+  </label>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1 data-t="title"></h1>
+        <p class="sub" data-t="sub"></p>
+        <p class="safe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span data-t="safe"></span></p>
+      </div>
+      <div class="card" id="card" aria-live="polite">
+        <div class="err" id="err" role="alert" data-t="loginErr"></div>
+        <div id="signed" hidden>
+          <div class="me"><img id="me-pic" alt="" referrerpolicy="no-referrer" /><strong id="me-name"></strong><a class="lo" href="/api/auth/logout" data-t="logout"></a></div>
+          <a class="btn primary" href="/app/" id="open" data-t="open"></a>
+        </div>
+        <div id="anon">
+          <h2 data-t="ctaT"></h2>
+          <p class="d" data-t="ctaD"></p>
+          <div class="btns" id="btns"><div class="note" data-t="loading"></div></div>
+          <p class="note"><span data-t="privacyNote"></span><br /><span id="agree"></span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feat">
+    <div class="f"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg><h3 data-t="f1t"></h3><p data-t="f1d"></p></div>
+    <div class="f"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><h3 data-t="f2t"></h3><p data-t="f2d"></p></div>
+    <div class="f"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg><h3 data-t="f3t"></h3><p data-t="f3d"></p></div>
+  </section>
+</main>
+
+<footer>
+  <a href="/privacy" id="l-privacy" data-t="privacy"></a>
+  <a href="/terms" id="l-terms" data-t="terms"></a>
+  <span data-t="credit"></span>
+</footer>
+
+<script src="/i18n.js"></script>
+<script>
+(function () {
+  const ICON = {
+    google: '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>',
+    github: '<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>',
+    kakao: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>',
+    naver: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.3 12.8 7.4 0H0v24h7.7V11.2L16.6 24H24V0h-7.7z"/></svg>',
+    facebook: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v2.9h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>',
+    discord: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 -.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1c-.7-.3-1.4-.6-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.8-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>',
+  };
+  const CLS = { google: '', github: 'dark', kakao: 'kakao', naver: 'naver', facebook: 'facebook', discord: 'discord' };
+  const qs = new URLSearchParams(location.search);
+  const next = /^\/app/.test(qs.get('next') || '') ? qs.get('next') : '/app/';
+  let lang = window.gvLang();
+  let state = { user: null, providers: null };
+
+  const sel = document.getElementById('lang');
+  for (const [c, n] of window.GV_LANGS) { const o = document.createElement('option'); o.value = c; o.textContent = n; sel.appendChild(o); }
+  sel.addEventListener('change', () => { lang = sel.value; try { localStorage.setItem('gv.lang', lang); } catch {} render(); });
+
+  function render() {
+    const t = (k, v) => window.gvT(lang, k, v);
+    document.documentElement.lang = lang;
+    sel.value = lang;
+    document.title = 'GeoVision — ' + t('title');
+    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+    for (const id of ['l-privacy', 'l-terms']) document.getElementById(id).href = (id === 'l-privacy' ? '/privacy' : '/terms') + '?lang=' + lang;
+    document.getElementById('agree').innerHTML = t('agree', {
+      terms: '<a href="/terms?lang=' + lang + '">' + t('terms') + '</a>',
+      privacy: '<a href="/privacy?lang=' + lang + '">' + t('privacy') + '</a>',
+    });
+    document.getElementById('err').style.display = qs.get('login_error') ? 'block' : 'none';
+    const u = state.user;
+    document.getElementById('signed').hidden = !u;
+    document.getElementById('anon').hidden = !!u;
+    if (u) {
+      document.getElementById('me-name').textContent = t('welcome', { n: u.name || '' });
+      const pic = document.getElementById('me-pic');
+      if (u.picture) pic.src = u.picture; else pic.removeAttribute('src');
+      document.getElementById('open').href = next;
+    }
+    const box = document.getElementById('btns');
+    if (!state.providers) return;
+    box.innerHTML = '';
+    if (!state.providers.length) { box.innerHTML = '<div class="note">' + t('noProv') + '</div>'; return; }
+    for (const p of state.providers) {
+      const a = document.createElement('a');
+      a.className = 'btn ' + (CLS[p.name] || 'dark');
+      a.href = '/api/auth/' + p.name + '/start?next=' + encodeURIComponent(next) + '&lang=' + encodeURIComponent(lang);
+      a.innerHTML = (ICON[p.name] || '') + '<span></span>';
+      a.querySelector('span').textContent = t('cont', { p: p.label });
+      a.addEventListener('click', () => a.setAttribute('aria-busy', 'true'));
+      box.appendChild(a);
+    }
+  }
+  render();
+  fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+    state = { user: d.user, providers: d.providers || [] };
+    // 이미 로그인한 사람이 지도에서 튕겨 온 경우(?next) 바로 다시 보낸다
+    if (d.user && qs.get('next')) { location.replace(next); return; }
+    render();
+  }).catch(() => { state.providers = []; render(); });
+})();
+</script>
+</body>
+</html>
