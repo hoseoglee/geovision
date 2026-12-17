@@ -66,7 +66,7 @@ export default function MobileEventSheet() {
         <button
           type="button"
           onClick={() => openSideCard('landmarks')}
-          aria-label="CCTV 열기 — 랜드마크·국가별 관광명소·전체 카메라 목록"
+          aria-label="CCTV 열기 — 랜드마크·나라별 관광명소·전체 카메라 목록"
           className="relative ml-1.5 my-1.5 px-2.5 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-300/40 bg-white/[0.06]
             text-amber-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >

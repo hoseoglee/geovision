@@ -26,6 +26,7 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 /** 바깥(폰 하단 막대·동시 보기 창)에서 카드 열기 */
 export function openSideCard(id: SideCardId) { setCurrent(id); }
 export function closeSideCard() { setCurrent(null); }
+export function getOpenSideCard() { return current; }
 /** 카드가 열리고 닫힐 때 — CCTV 창이 카드를 피해 자리를 옮기는 데 쓴다 */
 export const subscribeSideCard = subscribe;
 

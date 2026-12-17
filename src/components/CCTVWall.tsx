@@ -109,7 +109,7 @@ export default function CCTVWall() {
         title={pc ? '끌어서 옮길 수 있습니다' : undefined}
         className={`sticky top-0 z-10 bg-zinc-950 rounded-t-2xl flex items-center gap-2 px-3 py-2 border-b border-white/10 select-none ${pc ? 'cursor-move touch-none' : ''}`}
       >
-        <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? '동시 보기' : '보는 중'} <span className="text-zinc-400">{cams.length}대</span>{viewLoad(cams.length).label && <span className="ml-1.5 text-[11px] text-zinc-500" title="여러 대를 함께 보면 데이터 사용량을 줄이려고 화질을 낮춥니다">· {viewLoad(cams.length).label}</span>}</h2>
+        <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? '동시 보기' : '재생 중'} <span className="text-zinc-400">{cams.length}대</span>{viewLoad(cams.length).label && <span className="ml-1.5 text-[11px] text-zinc-500" title="여러 대를 함께 보면 데이터 사용량을 줄이려고 화질을 낮춥니다">· {viewLoad(cams.length).label}</span>}</h2>
         {cams.length >= 10 && <span className="shrink-0 text-[11px] text-amber-300/90">많이 켜면 느려질 수 있어요 (최대 {MULTI_MAX}대)</span>}
         <span className="text-[11px] text-zinc-500 truncate">{pc ? 'CCTV 목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절' : 'CCTV 목록에서 누르면 더해집니다'}</span>
         {pc && (box || pos) && <button type="button" onClick={() => { setBox(null); setPos(null); }} className="shrink-0 px-2 h-8 rounded-md text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">원래 자리·크기</button>}

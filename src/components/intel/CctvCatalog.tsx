@@ -266,7 +266,7 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
                     className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       ${inView ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-200 hover:bg-white/[0.06]'}`}>
                     <span className="flex-1 min-w-0 truncate text-[12.5px]">{shortName(c, city)}</span>
-                    <span className={`text-[11px] shrink-0 ${inView ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{inView ? '보는 중' : kindLabel(c)}</span>
+                    <span className={`text-[11px] shrink-0 ${inView ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{inView ? `재생 중 · ${kindLabel(c)}` : kindLabel(c)}</span>
                     <Play size={11} aria-hidden="true" className={`shrink-0 ${inView ? 'text-amber-300' : 'text-zinc-500'}`} />
                   </button>
                 </li>

@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Check, ChevronDown, MapPin, Play, Search } from 'lucide-react';
+import { Check, ChevronDown, Play, Search } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
@@ -9,6 +9,7 @@ import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
 import CctvCatalog, { useCatalogTotal } from './CctvCatalog';
+import { PUBLIC } from '@/publicMode';
 
 /**
  * '주요 명소' (2026-12-12) — 왼쪽 패널 한 줄 → 누르면 나라별 명소 목록 카드.
@@ -31,11 +32,11 @@ export function LandmarksLauncher() {
   const [tab, setTab] = useState<Tab>(() => { const v = localStorage.getItem('gv.cctvTab'); return v === 'scenic' || v === 'all' ? v : 'landmark'; });
   const pick = (t: Tab) => { setTab(t); localStorage.setItem('gv.cctvTab', t); };
   const total = useCatalogTotal();
-  const TABS: [Tab, string][] = [['landmark', '랜드마크'], ['scenic', '국가별 관광명소'], ['all', '전체 리스트']];
+  const TABS: [Tab, string][] = [['landmark', '랜드마크'], ['scenic', '나라별 관광명소'], ['all', '전체 목록']];
   return (
     <MenuCardItem
       id="landmarks"
-      title="CCTV"
+      title={PUBLIC ? '카메라 목록' : 'CCTV'}
       badge={<span className="text-amber-200">{total === null ? `명소 ${list.length}곳` : `${total.toLocaleString()}대`}</span>}
       line={<>랜드마크 {list.length}곳 · 나라별 관광명소 · 전체 목록 — 누르면 바로 재생</>}
     >
@@ -130,7 +131,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                   >
                     {currentName === l.name
                       ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
-                      : <MapPin size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
+                      : <Play size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
                     <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{l.name}</span>
                     <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? '재생 중' : `${l.n}대`}</span>
                   </button>
@@ -177,7 +178,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                           >
                             <span className="text-[11px] text-zinc-500 w-4 shrink-0 text-right">{k + 1}</span>
                             <span className="flex-1 min-w-0 truncate text-[12px]">{cleanName(c)}</span>
-                            <span className={`text-[10.5px] shrink-0 ${checked ? 'text-amber-300' : 'text-zinc-500'}`}>{checked ? '보는 중' : kindOf(c)}</span>
+                            <span className={`text-[10.5px] shrink-0 ${checked ? 'text-amber-300' : 'text-zinc-500'}`}>{checked ? `재생 중 · ${kindOf(c)}` : kindOf(c)}</span>
                           </button>
                         </li>
                       );

@@ -1,14 +1,72 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { Menu } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import * as Cesium from 'cesium';
+import { ChevronDown, Globe2, Menu } from 'lucide-react';
 import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import ErrorBoundary from './components/ErrorBoundary';
-import { openSideCard } from './components/intel/SideCard';
+import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
 import { useIntelStore } from './store/useIntelStore';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
+
+/** 지도 점 색 — Globe.tsx CCTV 점 색 규칙과 같다 */
+const DOTS: { color: string; label: string; star?: boolean }[] = [
+  { color: '#FFD23F', label: '명소', star: true },
+  { color: '#00FF00', label: '교통' },
+  { color: '#00FFFF', label: '항만·해안' },
+  { color: '#00FF88', label: '도시·관광·방송' },
+  { color: '#BB86FC', label: '웹캠(Windy 등)' },
+];
+const KINDS: [string, string][] = [
+  ['실시간', '지금 영상이 그대로 나옵니다'],
+  ['정지화면', '30초쯤마다 새 사진으로 바뀝니다'],
+  ['짧은 영상', '몇 분마다 바뀌는 몇 초짜리 영상을 반복합니다'],
+  ['타임랩스', 'Windy 웹캠 — 하루 사진을 빠르게 넘겨 봅니다'],
+];
+
+/** 지도 보는 법(범례) — PC 는 펼친 채, 폰은 접힌 채로 시작 */
+function Legend() {
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  return (
+    <div className="rounded-xl border border-white/15 bg-zinc-950/90 backdrop-blur-md text-zinc-200 shadow-lg w-[15.5rem] max-w-[calc(100vw-1.5rem)]">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="public-legend"
+        className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] font-medium focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded-xl">
+        <span className="flex-1 text-left">지도 보는 법</span>
+        <ChevronDown size={14} aria-hidden="true" className={`text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div id="public-legend" className="px-3 pb-3 space-y-2.5 text-[12px]">
+          <ul className="space-y-1">
+            {DOTS.map((d) => (
+              <li key={d.label} className="flex items-center gap-2">
+                {d.star
+                  ? <svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,2 20.2,11.6 30.5,12.4 22.6,19.2 25,29.3 16,23.9 7,29.3 9.4,19.2 1.5,12.4 11.8,11.6" fill={d.color} stroke="#111" strokeWidth="2" /></svg>
+                  : <span className="w-2.5 h-2.5 rounded-full border border-black/70" style={{ background: d.color }} aria-hidden="true" />}
+                <span className="text-zinc-300">{d.label}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="space-y-1 border-t border-white/10 pt-2">
+            {KINDS.map(([k, v]) => (
+              <div key={k} className="leading-snug"><dt className="inline text-zinc-100">{k}</dt><dd className="inline text-zinc-400"> — {v}</dd></div>
+            ))}
+          </dl>
+          <p className="text-[11.5px] text-zinc-400 leading-snug border-t border-white/10 pt-2">한 지역 가까이 확대하면 그 지역 카메라가 더 나타납니다. 점을 누르면 바로 재생합니다.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 전 세계 보기 — 지금 보는 경도는 그대로 두고 높이 올라간다 */
+function flyHome() {
+  const v = (window as unknown as { __cesiumViewer?: Cesium.Viewer }).__cesiumViewer;
+  if (!v || v.isDestroyed()) return;
+  const lng = Cesium.Math.toDegrees(v.camera.positionCartographic.longitude);
+  v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lng, 25, 20_000_000), duration: 1.6 });
+}
 
 /**
  * 공개판(Vercel) 화면 (2026-12-18) — 지구본 + CCTV 만.
@@ -17,18 +75,34 @@ const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 export default function PublicApp() {
   const mobileOpen = useIntelStore((s) => s.mobilePanelOpen);
   const setMobileOpen = useIntelStore((s) => s.setMobilePanelOpen);
-  // 처음 온 사람(PC)은 CCTV 목록 카드를 열어 둔다 — 무엇을 할 수 있는지 바로 보이게
+  const card = useSyncExternalStore(subscribeSideCard, getOpenSideCard);
+  // 처음 온 사람은 CCTV 목록 카드를 열어 둔다 — 무엇을 할 수 있는지 바로 보이게
   useEffect(() => {
-    try {
-      if (localStorage.getItem('gv.sideCard') === null && window.matchMedia('(min-width: 768px)').matches) openSideCard('landmarks');
-    } catch { /* 저장소 없음 */ }
+    try { if (localStorage.getItem('gv.sideCard') === null) openSideCard('landmarks'); } catch { /* 저장소 없음 */ }
   }, []);
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-black">
       <Globe />
       <ControlPanel />
-      {/* 폰: 왼쪽 메뉴는 서랍 — 여는 버튼 */}
+      {/* 폰: 왼쪽 메뉴가 서랍이라 사이트 이름이 안 보인다 → 위에 한 줄(카드는 top-16 부터라 그 위 빈 칸에 들어간다) */}
       {!mobileOpen && (
+        <div className="md:hidden fixed top-3 left-3 z-30 px-3 py-1.5 rounded-lg bg-zinc-950/85 backdrop-blur-md border border-white/10 pointer-events-none">
+          <p className="text-[13px] font-semibold text-zinc-50 leading-tight">GeoVision CCTV</p>
+          <p className="text-[11px] text-zinc-400 leading-tight">전 세계 공개 카메라 지도</p>
+        </div>
+      )}
+      <div className="fixed top-3 right-3 z-30 flex flex-col items-end gap-2">
+        <button type="button" onClick={flyHome}
+          className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-zinc-950/90 backdrop-blur-md border border-white/15 text-zinc-100 text-[12.5px] shadow-lg hover:bg-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
+          aria-label="전 세계 보기 — 지구본 전체로 돌아가기">
+          <Globe2 size={14} aria-hidden="true" />
+          전 세계 보기
+        </button>
+        {/* 폰에서 카드가 열려 있으면 범례가 카드를 덮으므로 숨긴다 */}
+        <div className={card ? 'max-md:hidden' : ''}><Legend /></div>
+      </div>
+      {/* 폰: 왼쪽 메뉴는 서랍 — 여는 버튼. 카드가 열려 있으면 카드 아래쪽을 가리므로 숨긴다(카드의 X 로 닫으면 다시 보임) */}
+      {!mobileOpen && !card && (
         <button
           type="button"
           onClick={() => setMobileOpen(true)}

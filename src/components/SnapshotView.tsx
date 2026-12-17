@@ -144,8 +144,8 @@ function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTV
           <button className="px-2 py-1 rounded border border-zinc-600 hover:bg-zinc-800" onClick={() => { setFailed(false); setTick((n) => n + 1); }}>다시 불러오기</button>
         </div>
       )}
-      <div className="pointer-events-none absolute top-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">
-        {cctv.provider || cctv.source} · {label}
+      <div className="pointer-events-none absolute top-2 left-2 text-[11px] px-2 py-0.5 rounded bg-black/70 text-zinc-100">
+        {label} · {cctv.provider || cctv.source}
       </div>
       {cctv.pageUrl && (
         <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
