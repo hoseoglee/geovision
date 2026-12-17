@@ -2663,7 +2663,7 @@ export default function Globe() {
             : cam.type === 'traffic' ? Cesium.Color.LIME
             : cam.type === 'port' ? Cesium.Color.CYAN
             : cam.type === 'webcam' ? Cesium.Color.fromCssColorString('#BB86FC')
-            : Cesium.Color.fromCssColorString('#00FF88');
+            : Cesium.Color.fromCssColorString('#FF7EB6');
 
           // 랜드마크 CCTV(2026-12-12 사용자 요청: "좀 더 다르게") — 원 대신 금색 별(검은·흰 테두리)로 일반 CCTV·사건 마커와 구분
           const pt = landmark
