@@ -13,8 +13,11 @@ log() { echo "[$(date '+%F %T')] $*"; }
 exec 9>/tmp/gv-release.lock
 flock -w 1800 9 || { log "다른 배포가 30분 넘게 진행 중 — 중단"; exit 1; }
 
-if [ "$(git rev-parse --abbrev-ref HEAD)" = main ]; then
+if [ "$(git rev-parse --abbrev-ref HEAD)" = main ] && [ -z "${GV_REEXEC:-}" ]; then
+  BEFORE=$(git rev-parse HEAD)
   git pull -q --ff-only origin main || log "git pull 실패 — 지금 코드로 진행"
+  # 받은 코드에 이 스크립트도 바뀌었으면 새 내용으로 처음부터 다시 실행(실행 중인 파일이 바뀌면 bash 가 엉뚱한 줄을 읽는다)
+  if [ "$(git rev-parse HEAD)" != "$BEFORE" ] && [ -z "${GV_REEXEC:-}" ]; then GV_REEXEC=1 exec bash "$0" "$@"; fi
 fi
 log "코드 $(git log --oneline -1)"
 

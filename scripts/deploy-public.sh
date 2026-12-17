@@ -21,8 +21,11 @@ cd "$REPO"
 
 # 1) 빌드 — 마지막으로 빌드한 커밋과 같으면 건너뛴다
 # main 의 최신 코드로 — 로컬 수정이 있거나 다른 브랜치면 건너뛰고 지금 코드로 배포한다
-if [ "$(git rev-parse --abbrev-ref HEAD)" = main ]; then
+if [ "$(git rev-parse --abbrev-ref HEAD)" = main ] && [ -z "${GV_REEXEC:-}" ]; then
+  BEFORE=$(git rev-parse HEAD)
   git pull -q --ff-only origin main 2>/dev/null || log "코드 갱신 건너뜀(git pull 실패) — 지금 코드로 진행"
+  # 받은 코드에 이 스크립트도 바뀌었으면 새 내용으로 처음부터 다시 실행(실행 중인 파일이 바뀌면 bash 가 엉뚱한 줄을 읽는다)
+  if [ "$(git rev-parse HEAD)" != "$BEFORE" ] && [ -z "${GV_REEXEC:-}" ]; then GV_REEXEC=1 exec bash "$0" "$@"; fi
 fi
 HEAD_SHA=$(git rev-parse HEAD)
 if [ ! -f "$WORK/built_sha" ] || [ "$(cat "$WORK/built_sha")" != "$HEAD_SHA" ] || [ ! -f "$WORK/build/index.html" ]; then
