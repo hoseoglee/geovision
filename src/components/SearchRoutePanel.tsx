@@ -18,7 +18,7 @@ import {
 } from '@/providers/CCTVProvider';
 import { camsAlongRoute, findRoute, geocode, samplePoints, type Place, type RouteResult } from '@/lib/geoRoute';
 import { getLang, t, useLang } from '@/i18n/publicI18n';
-import { camName, camNameOrig, useCamNames } from '@/i18n/camNames';
+import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 
 /** 장소 주변으로 보는 반경과 경로 양옆 폭(km) */
 const SEARCH_RADIUS_KM = 30;
@@ -343,7 +343,7 @@ export default function SearchRoutePanel() {
                   <span className="flex-1 min-w-0">
                     <span className="block text-[13px] text-zinc-100 truncate" title={camNameOrig(cam) ?? undefined}>{camName(cam)}</span>
                     <span className="block text-[11px] text-zinc-500 truncate">
-                      {on && <span className="text-sky-300 font-medium">{t('재생 중')} · </span>}{sub}{cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''}
+                      {on && <span className="text-sky-300 font-medium">{t('재생 중')} · </span>}{sub}{cam.city && cam.city !== cam.name ? ` · ${trName(cam.city)}` : ''}
                     </span>
                   </span>
                   <span className={`text-[12px] tabular-nums whitespace-nowrap ${on ? 'text-sky-200' : 'text-zinc-300'}`}>{right}</span>
