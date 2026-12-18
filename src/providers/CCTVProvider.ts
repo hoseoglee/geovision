@@ -965,6 +965,10 @@ export const CCTV_KINDS: { id: CctvKind; label: string; hint: string }[] = [
   { id: 'broadcast', label: '방송', hint: '유튜브 실시간 방송' },
   { id: 'webcam', label: '기타', hint: '그 밖의 공개 웹캠(기상 관측·공항·실내 등)' },
 ];
+/** 종류별 지도 점 색 — 지도·지도 위 토글·범례가 같은 색을 쓴다(2026-12-18 디자인 검토: 범례와 토글 이름·색이 달랐다) */
+export const CCTV_KIND_COLOR: Record<CctvKind, string> = {
+  landmark: '#FFD23F', traffic: '#00FF00', port: '#00FFFF', scenic: '#FF7EB6', broadcast: '#FF9F43', webcam: '#BB86FC',
+};
 // Windy 카테고리 중 '넓은 전경'으로 보는 것 — 기상(meteo)·공항·실내·수영장 등은 제외
 const SCENIC_CATEGORIES = new Set([
   'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'island',

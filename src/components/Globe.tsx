@@ -14,7 +14,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, releaseDynamicCams, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, CCTV_KIND_COLOR, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, releaseDynamicCams, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -2677,13 +2677,12 @@ export default function Globe() {
         const bbDataMap = cctvBillboardDataRef.current;
         bbDataMap.clear();
 
+        const kindColor = Object.fromEntries(Object.entries(CCTV_KIND_COLOR).map(([k, c]) => [k, Cesium.Color.fromCssColorString(c)])) as Record<string, Cesium.Color>;
         for (const cam of cctvs) {
-          const landmark = isLandmarkCam(cam);
-          const color = landmark ? Cesium.Color.GOLD
-            : cam.type === 'traffic' ? Cesium.Color.LIME
-            : cam.type === 'port' ? Cesium.Color.CYAN
-            : cam.type === 'webcam' ? Cesium.Color.fromCssColorString('#BB86FC')
-            : Cesium.Color.fromCssColorString('#FF7EB6');
+          // 점 색 = 종류(지도 위 토글·범례와 같은 색, 2026-12-18)
+          const kind = cctvKindOf(cam);
+          const landmark = kind === 'landmark';
+          const color = landmark ? Cesium.Color.GOLD : kindColor[kind];
 
           // 랜드마크 CCTV(2026-12-12 사용자 요청: "좀 더 다르게") — 원 대신 금색 별(검은·흰 테두리)로 일반 CCTV·사건 마커와 구분
           const pt = landmark
