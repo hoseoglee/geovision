@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
+import { markSeen, addedAt, isNew, NEW_SEC } from './firstSeen.mjs';
 
 // max 는 IPv6 경로가 없어 Node 가 v6 → v4 로 넘어가는데, 기본 대기 250ms 안에 먼 나라(노르웨이 등) 서버 연결이
 // 안 끝나면 v4 시도까지 끊어 ETIMEDOUT 이 난다(curl 은 됨). 넘어가는 대기를 늘린다 — 프로세스 전체에 적용되나 연결 성공에만 관여.
@@ -235,6 +236,7 @@ async function syncLive() {
     const list = (await liveFromFile()).filter((c) => ok(c.lat, c.lng));
     liveMtime = m;
     db = { ...db, cams: [...db.cams.filter((c) => c.src !== 'livecams'), ...list], sources: { ...db.sources, livecams: { count: list.length, at: Date.now() } } };
+    markSeen(list);
   } catch { /* 파일 없음 — 수집 전 */ }
 }
 
@@ -314,6 +316,7 @@ export async function refreshExtCams() {
   }
   if (sources.windy) sources.windy = { ...sources.windy, dupDropped: windyDup, count: (sources.windy.count || 0) - windyDup };
   db = { updatedAt: Date.now(), sources, cams: [...byId.values()] };
+  markSeen(db.cams);
   try {
     await fs.promises.writeFile(DB_FILE + '.tmp', JSON.stringify(db));
     await fs.promises.rename(DB_FILE + '.tmp', DB_FILE);
@@ -392,11 +395,20 @@ function catalog(q) {
   const text = (q.get('q') || '').trim().toLowerCase();
   let list = catalogBase();
   if (scope === 'scenic') list = list.filter(isScenic);
-  const pack = (arr) => arr.sort((a, b) => Number(hasVideo(b)) - Number(hasVideo(a)) || String(a.city).localeCompare(String(b.city)) || String(a.name).localeCompare(String(b.name)))
-    .map(({ cc: _c, checkedAt: _k, precision: _p, dupOf: _d, ...c }) => c);
+  // 새로 추가된 카메라(최근 3일)를 맨 위에, 최근 것부터. 그다음은 영상 되는 것 → 도시 → 이름 순
+  const now = Date.now() / 1000;
+  const pack = (arr, max = Infinity) => arr.map((c) => ({ c, t: addedAt(c.id), nw: isNew(c.id, now) }))
+    .sort((a, b) => Number(b.nw) - Number(a.nw) || (a.nw ? b.t - a.t : 0) || Number(hasVideo(b.c)) - Number(hasVideo(a.c)) || String(a.c.city).localeCompare(String(b.c.city)) || String(a.c.name).localeCompare(String(b.c.name)))
+    .slice(0, max)
+    .map(({ c: { cc: _c, checkedAt: _k, precision: _p, dupOf: _d, ...c }, t, nw }) => (nw ? { ...c, addedAt: t } : c));
+  // 새로 추가된 카메라만(전체 목록 맨 위 '새로 추가' 묶음)
+  if (q.get('new') === '1') {
+    const hit = list.filter((c) => (!cc || c.cc === cc) && isNew(c.id, now));
+    return { scope, total: hit.length, newSec: NEW_SEC, items: pack(hit, 500) };
+  }
   if (text) {
     const hit = list.filter((c) => (!cc || c.cc === cc) && `${c.name} ${c.city} ${c.country}`.toLowerCase().includes(text));
-    return { scope, q: text, total: hit.length, items: pack(hit.slice(0, 300)) };
+    return { scope, q: text, total: hit.length, items: pack(hit, 300) };
   }
   if (!cc) {
     const m = new Map();
@@ -404,7 +416,7 @@ function catalog(q) {
     return { scope, total: list.length, countries: [...m.values()].sort((a, b) => b.n - a.n) };
   }
   const inCc = list.filter((c) => c.cc === cc);
-  if (city) { const hit = inCc.filter((c) => c.city === city); return { scope, cc, city, total: hit.length, items: pack(hit.slice(0, 1500)) }; }
+  if (city) { const hit = inCc.filter((c) => c.city === city); return { scope, cc, city, total: hit.length, items: pack(hit, 1500) }; }
   if (inCc.length <= CAT_DIRECT) return { scope, cc, total: inCc.length, items: pack(inCc) };
   const m = new Map();
   for (const c of inCc) { const k = c.city || '(도시 정보 없음)'; const e = m.get(k) || { city: k, n: 0, video: 0, lat: c.lat, lng: c.lng }; e.n++; if (hasVideo(c)) e.video++; m.set(k, e); }
