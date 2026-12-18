@@ -14,6 +14,7 @@ import {
   type CCTVData,
 } from '@/providers/CCTVProvider';
 import { gap, t, useLang } from '@/i18n/publicI18n';
+import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 
 type Status =
   | { kind: 'locating' }
@@ -54,6 +55,7 @@ function geoErrorMessage(err: GeolocationPositionError | null) {
 /** 내 근처 CCTV — 내 위치를 찾아 가까운 카메라부터 보여 주고, 가장 가까운 영상을 바로 연다 (2026-12-12) */
 export default function NearbyCCTVPanel() {
   useLang();
+  useCamNames();
   const open = useAppStore((s) => s.nearbyCctvOpen);
   const setOpen = useAppStore((s) => s.setNearbyCctvOpen);
   const setCameraTarget = useAppStore((s) => s.setCameraTarget);
@@ -197,11 +199,11 @@ export default function NearbyCCTVPanel() {
                     >
                       <Video size={15} aria-hidden="true" className={on ? 'text-sky-300' : 'text-zinc-400'} />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-[13px] text-zinc-100 truncate">{cam.name}</span>
+                        <span className="block text-[13px] text-zinc-100 truncate" title={camNameOrig(cam) ?? undefined}>{camName(cam)}</span>
                         <span className="block text-[11px] text-zinc-500 truncate">
                           {on && <span className="text-sky-300 font-medium">{t('재생 중')} · </span>}
                           {status.kind === 'ready' && bearingSide(status.lat, status.lng, cam.lat, cam.lng)}
-                          {cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''} · {cam.provider != null ? t(cam.provider) : (SOURCE_LABEL[cam.source] ? t(SOURCE_LABEL[cam.source]) : cam.source)}
+                          {cam.city && cam.city !== cam.name ? ` · ${trName(cam.city)}` : ''} · {cam.provider != null ? t(cam.provider) : (SOURCE_LABEL[cam.source] ? t(SOURCE_LABEL[cam.source]) : cam.source)}
                         </span>
                       </span>
                       <span className={`text-[12px] tabular-nums whitespace-nowrap ${on ? 'text-sky-200' : 'text-zinc-300'}`}>{fmtKm(km)}</span>

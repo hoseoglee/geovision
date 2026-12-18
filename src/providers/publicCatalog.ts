@@ -2,10 +2,10 @@
 // 목록을 처음 열 때 색인(data/index.json, 이름·도시·나라·좌표만)을 한 번 받고,
 // 카메라 줄이 필요할 때만 그 카메라가 있는 지역 조각에서 재생 정보를 찾아 붙인다(server/extcams.mjs catalog() 와 같은 규칙).
 import { PUBLIC_DATA } from '@/publicMode';
-import { resolvePublicCams, type ExtraCamRow } from './CCTVProvider';
+import { isNewAt, resolvePublicCams, type ExtraCamRow } from './CCTVProvider';
 
-/** [id, 이름, 도시, 나라, 나라코드, 위도, 경도, 표시(1=관광 전경, 2=실시간 영상)] */
-type IndexRow = [string, string, string, string, string, number, number, number];
+/** [id, 이름, 도시, 나라, 나라코드, 위도, 경도, 표시(1=관광 전경, 2=실시간 영상), 들어온 시각(초, 최근 3일 안에 새로 추가된 것만)] */
+type IndexRow = [string, string, string, string, string, number, number, number, number?];
 const SCENIC = 1, VIDEO = 2;
 let indexP: Promise<IndexRow[]> | null = null;
 function loadIndex(): Promise<IndexRow[]> {
@@ -24,11 +24,14 @@ export type CatalogResp = { total: number; countries?: CountryRow[]; cities?: Ci
 
 const CAT_DIRECT = 400;
 const hasVideo = (r: IndexRow) => (r[7] & VIDEO) !== 0;
+/** 새로 추가된 카메라면 들어온 시각(초), 아니면 0 — 색인을 만든 뒤 시간이 지났을 수 있어 여기서 다시 따진다 */
+const addedOf = (r: IndexRow) => (r[8] && isNewAt(r[8]) ? r[8] : 0);
 async function itemsOf(rows: IndexRow[], max: number): Promise<ExtraCamRow[]> {
-  const sorted = [...rows].sort((a, b) => Number(hasVideo(b)) - Number(hasVideo(a)) || a[2].localeCompare(b[2]) || a[1].localeCompare(b[1])).slice(0, max);
+  // 새로 추가된 카메라를 맨 위에(최근 것부터), 그다음 영상 되는 것 → 도시 → 이름 (server/extcams.mjs catalog() 와 같은 순서)
+  const sorted = [...rows].sort((a, b) => addedOf(b) - addedOf(a) || Number(hasVideo(b)) - Number(hasVideo(a)) || a[2].localeCompare(b[2]) || a[1].localeCompare(b[1])).slice(0, max);
   const full = await resolvePublicCams(sorted.map((r) => ({ id: r[0], lat: r[5], lng: r[6] })));
   const byId = new Map(full.map((c) => [c.id, c]));
-  return sorted.map((r) => byId.get(r[0])).filter((c): c is ExtraCamRow => !!c);
+  return sorted.map((r) => { const c = byId.get(r[0]); const t = addedOf(r); return c && t ? { ...c, addedAt: t } : c; }).filter((c): c is ExtraCamRow => !!c);
 }
 
 export async function publicCatalog(q: URLSearchParams): Promise<CatalogResp | null> {
@@ -38,6 +41,10 @@ export async function publicCatalog(q: URLSearchParams): Promise<CatalogResp | n
   const cc = (q.get('cc') || '').toUpperCase();
   const city = q.get('city');
   const text = (q.get('q') || '').trim().toLowerCase();
+  if (q.get('new') === '1') {
+    const hit = list.filter((r) => (!cc || r[4] === cc) && addedOf(r) > 0);
+    return { total: hit.length, items: await itemsOf(hit, 500) };
+  }
   if (text) {
     const hit = list.filter((r) => (!cc || r[4] === cc) && `${r[1]} ${r[2]} ${r[3]}`.toLowerCase().includes(text));
     // 검색 결과는 여러 지역에 흩어져 있어 앞쪽 120대만 재생 정보를 받아 온다(나머지는 범위를 좁히면 보임)

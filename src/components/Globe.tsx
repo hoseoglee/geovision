@@ -14,7 +14,7 @@ import { fetchFlights, flightViewCenter } from '@/providers/FlightProvider';
 import { fetchEarthquakes } from '@/providers/EarthquakeProvider';
 import { fetchShips, getLastShips, SHIP_RENDER_CAP, type ShipBBox } from '@/providers/ShipProvider';
 import { getFeedMeta } from '@/providers/feedClient';
-import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, releaseDynamicCams, type CCTVData } from '@/providers/CCTVProvider';
+import { fetchCCTVs, isLandmarkCam, cctvKindOf, CCTV_KINDS, CCTV_KIND_COLOR, landmarkNameOf, setSelectedCCTV, bootstrapWindyCams, subscribeAllCCTVs, loadExtraCams, loadNearbyWindy, releaseDynamicCams, type CCTVData } from '@/providers/CCTVProvider';
 import { fetchMilAircraft } from '@/providers/AdsbProvider';
 import { fetchWeather, weatherCodeToIcon } from '@/providers/WeatherProvider';
 import { fetchTyphoons } from '@/providers/TyphoonProvider';
@@ -54,6 +54,10 @@ import { useNewsRadioGlobe, getRadioPick, nearestRadio } from '@/hooks/useNewsRa
 import { useRadioStore } from '@/store/useRadioStore';
 import { useIntelStore, ALT_BY_KIND } from '@/store/useIntelStore';
 import { t as tr, useLang } from '@/i18n/publicI18n';
+import { camName, trName, subscribeCamNames } from '@/i18n/camNames';
+
+/** 명소 카메라 금색 이름표 — 명소 이름(없으면 카메라 이름)을 화면 언어로 */
+const starLabelOf = (cam: CCTVData) => { const lm = landmarkNameOf(cam); return `★ ${lm ? trName(lm) : camName(cam)}`; };
 
 const FILTER_SHADERS: Record<string, string> = {
   crt: crtShader,
@@ -173,6 +177,20 @@ export default function Globe() {
   const cctvPrimitiveRef = useRef<Cesium.PointPrimitiveCollection | null>(null);
   const cctvListRef = useRef<unknown>(null);
   const cctvLabelCollRef = useRef<Cesium.LabelCollection | null>(null);
+  // 카메라 이름 사전(화면 언어)이 늦게 도착하면 이미 붙은 이름표 글자만 바꾼다(2026-12-18)
+  useEffect(() => subscribeCamNames(() => {
+    const coll = cctvLabelCollRef.current;
+    if (!coll || coll.isDestroyed()) return;
+    let changed = false;
+    for (let i = 0; i < coll.length; i++) {
+      const lbl = coll.get(i) as Cesium.Label & { gvCam?: CCTVData };
+      const cam = lbl.gvCam;
+      if (!cam) continue;
+      const text = landmarkNameOf(cam) != null && lbl.text.startsWith('★') ? starLabelOf(cam) : camName(cam);
+      if (lbl.text !== text) { lbl.text = text; changed = true; }
+    }
+    if (changed) viewerRef.current?.scene.requestRender();
+  }), []);
   const cctvStarCollRef = useRef<Cesium.BillboardCollection | null>(null);
   // CCTV LOD: FOV/썸네일 엔티티 (저고도에서만 동적 생성)
   const cctvFovEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -229,6 +247,7 @@ export default function Globe() {
   const regionFocus = useAppStore((s) => s.regionFocus);
   const mapFocus = useAppStore((s) => s.mapFocus);
   const showBorders = useAppStore((s) => s.showBorders);
+  const mapLang = useLang();
   // 지역만 보기 중이면 반경 밖은 그리지 않는다(항공기·선박·군용기)
   const regionFocusRef = useRef(regionFocus);
   regionFocusRef.current = regionFocus;
@@ -1171,7 +1190,7 @@ export default function Globe() {
         const base = import.meta.env.BASE_URL;
         const [borders, labels] = await Promise.all([
           fetch(`${base}geo/borders.json`).then((r) => r.json()) as Promise<number[][]>,
-          fetch(`${base}geo/country-labels.json`).then((r) => r.json()) as Promise<[string, number, number, number][]>,
+          fetch(mapLang === 'ko' ? `${base}geo/country-labels.json` : `${base}geo/countries/${mapLang}.json`).then((r) => r.json()) as Promise<[string, number, number, number][]>,
         ]);
         if (cancelled || viewer.isDestroyed()) return;
         const lineColor = Cesium.Color.WHITE.withAlpha(0.55);
@@ -1206,7 +1225,127 @@ export default function Globe() {
         if (viewer.scene.primitives.contains(names)) viewer.scene.primitives.remove(names);
       }
     };
-  }, [showBorders]);
+  }, [showBorders, mapLang]);
+
+  // 나라 아래 지명(시·도/주, 도시, 한국 시·군·구) — 줌인할수록 작은 지명까지 (public/geo/places/<언어>.json, scripts/build-place-labels.py)
+  // 1만 개를 한꺼번에 올리면 저사양 기기가 버거워서, 멀리서도 보이는 큰 지명만 늘 올리고 나머지는 화면 가운데 근처 10° 칸만 그때그때 올린다.
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !showBorders) return;
+    let cancelled = false;
+    // 카메라 점도 '항상 앞'(near plane)에 그려져 기본(LESS) 깊이 비교로는 지명이 점 밑에 깔린다.
+    // TRANSLUCENT 로 두면 점 다음 단계에서 LEQUAL 로 그려져 같은 앞면에서도 지명이 위에 온다.
+    const always = new Cesium.LabelCollection({ scene: viewer.scene, blendOption: Cesium.BlendOption.TRANSLUCENT });
+    const local = new Cesium.LabelCollection({ scene: viewer.scene, blendOption: Cesium.BlendOption.TRANSLUCENT });
+    viewer.scene.primitives.add(always);
+    viewer.scene.primitives.add(local);
+    type Row = [string, number, number, number, number];
+    const buckets = new Map<string, Row[]>();
+    const shown = new Map<string, Cesium.Label[]>();
+    // 카메라 점이 빽빽한 곳(한국 도로 CCTV 등)에서도 묻히지 않게 시·도는 크게 + 어두운 바탕, 시·군·구는 굵게
+    const PILL = Cesium.Color.fromCssColorString('#0b0b0e').withAlpha(0.62);
+    const STYLE: Record<number, { font: string; color: Cesium.Color; bg?: boolean }> = {
+      0: { font: '700 17px Pretendard, system-ui, sans-serif', color: Cesium.Color.fromCssColorString('#ffe08a'), bg: true },
+      1: { font: '600 15px Pretendard, system-ui, sans-serif', color: Cesium.Color.WHITE, bg: true },
+      2: { font: '600 15px Pretendard, system-ui, sans-serif', color: Cesium.Color.fromCssColorString('#bfe0ff'), bg: true },
+      3: { font: '600 13px Pretendard, system-ui, sans-serif', color: Cesium.Color.fromCssColorString('#bfe0ff').withAlpha(0.9) },
+    };
+    const addTo = (col: Cesium.LabelCollection, [name, lng, lat, maxDist, kind]: Row) => {
+      const st = STYLE[kind] ?? STYLE[1];
+      return col.add({
+        position: Cesium.Cartesian3.fromDegrees(lng, lat, 1500),
+        text: name,
+        font: st.font,
+        fillColor: st.color,
+        outlineColor: Cesium.Color.BLACK.withAlpha(0.9),
+        outlineWidth: 3,
+        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+        showBackground: !!st.bg,
+        backgroundColor: PILL,
+        backgroundPadding: new Cesium.Cartesian2(6, 3),
+        horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
+        verticalOrigin: Cesium.VerticalOrigin.CENTER,
+        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist),
+        // 산 지형에 글자가 묻히지 않게 — 보이는 거리 안에서는 지구 반대편이 될 일이 없다
+        disableDepthTestDistance: maxDist,
+      });
+    };
+    // 시·도/주 이름은 HTML 글자층으로 — 카메라 점(1.5만 개, 반투명 섞기)과 같은 단계에서 그리면 글자가 점에 섞여 묻힌다.
+    // 화면 안·지구 앞면·보이는 거리 안에 있는 것만 위치를 다시 잡는다(보통 수십 개).
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1';
+    viewer.container.appendChild(layer);
+    const html: { pos: Cesium.Cartesian3; max: number; el: HTMLDivElement; on: boolean }[] = [];
+    const addHtml = ([name, lng, lat, maxDist]: Row) => {
+      const el = document.createElement('div');
+      el.textContent = name;
+      el.style.cssText = 'position:absolute;left:0;top:0;display:none;white-space:nowrap;transform:translate(-50%,-50%);'
+        + 'font:700 15px Pretendard,system-ui,sans-serif;color:#ffe08a;background:rgba(11,11,14,.66);padding:2px 7px;border-radius:4px;'
+        + 'text-shadow:0 1px 2px #000;letter-spacing:-.2px';
+      layer.appendChild(el);
+      html.push({ pos: Cesium.Cartesian3.fromDegrees(lng, lat, 1500), max: maxDist, el, on: false });
+    };
+    const win = new Cesium.Cartesian2();
+    const lastView = new Cesium.Matrix4();
+    const placeHtml = () => {
+      if (cancelled || viewer.isDestroyed() || html.length === 0) return;
+      const cam = viewer.camera;
+      if (Cesium.Matrix4.equalsEpsilon(lastView, cam.viewMatrix, 1e-9)) return;
+      Cesium.Matrix4.clone(cam.viewMatrix, lastView);
+      const w = layer.clientWidth, h = layer.clientHeight;
+      for (const it of html) {
+        let show = Cesium.Cartesian3.distance(cam.positionWC, it.pos) < it.max 
+          // 지구 앞면만(구 근사: 카메라 쪽 반구) — 지평선 너머 지명이 비쳐 보이지 않게
+          && Cesium.Cartesian3.dot(it.pos, cam.positionWC) > Cesium.Cartesian3.magnitudeSquared(it.pos);
+        if (show) {
+          const p = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, it.pos, win);
+          show = !!p && p.x > -60 && p.y > -20 && p.x < w + 60 && p.y < h + 20;
+          if (show) it.el.style.transform = `translate(${p!.x.toFixed(1)}px,${p!.y.toFixed(1)}px) translate(-50%,-50%)`;
+        }
+        if (show !== it.on) { it.el.style.display = show ? 'block' : 'none'; it.on = show; }
+      }
+    };
+    const offHtml = viewer.scene.postRender.addEventListener(placeHtml);
+    const key = (lat: number, lng: number) => `${Math.floor(lat / 10)}_${Math.floor(((lng + 540) % 360 - 180) / 10)}`;
+    const refresh = () => {
+      if (cancelled || viewer.isDestroyed() || buckets.size === 0) return;
+      const c = viewer.camera.positionCartographic;
+      const want = new Set<string>();
+      if (c.height < 2.2e6) {
+        const lat = Cesium.Math.toDegrees(c.latitude), lng = Cesium.Math.toDegrees(c.longitude);
+        for (const dy of [-10, 0, 10]) for (const dx of [-10, 0, 10]) want.add(key(Math.max(-89.9, Math.min(89.9, lat + dy)), lng + dx));
+      }
+      let changed = false;
+      for (const [k, labels] of shown) if (!want.has(k)) { for (const l of labels) local.remove(l); shown.delete(k); changed = true; }
+      for (const k of want) if (!shown.has(k)) { shown.set(k, (buckets.get(k) ?? []).map((r) => addTo(local, r))); changed = true; }
+      if (changed) viewer.scene.requestRender();
+    };
+    (async () => {
+      try {
+        const rows = await fetch(`${import.meta.env.BASE_URL}geo/places/${mapLang}.json`).then((r) => r.json()) as Row[];
+        if (cancelled || viewer.isDestroyed()) return;
+        for (const r of rows) {
+          if (r[4] === 0) { addHtml(r); continue; }
+          if (r[3] >= 2.2e6) { addTo(always, r); continue; }
+          const k = key(r[2], r[1]);
+          const b = buckets.get(k); if (b) b.push(r); else buckets.set(k, [r]);
+        }
+        refresh();
+        viewer.scene.requestRender();
+      } catch (e) { console.warn('[place-labels]', e); }
+    })();
+    const off = viewer.camera.moveEnd.addEventListener(refresh);
+    return () => {
+      cancelled = true;
+      off();
+      offHtml();
+      layer.remove();
+      if (!viewer.isDestroyed()) {
+        viewer.scene.primitives.remove(always);
+        viewer.scene.primitives.remove(local);
+      }
+    };
+  }, [showBorders, mapLang]);
 
   // 지역만 보기: 반경을 원으로 보여 준다
   useEffect(() => {
@@ -2628,7 +2767,7 @@ export default function Globe() {
 
       const allCctvs = fetchCCTVs();
       // 랜드마크만 보기(2026-12-12) — 원본 목록과 보기 방식을 함께 키로 써서, 둘 중 하나가 바뀌면 다시 그린다
-      // 종류 선택(명소·방송·교통·웹캠)도 같은 방식 — 네 종류 다 켜져 있으면 거르지 않는다
+      // 종류 선택(명소·교통·항만·전경·동물·날씨기타)도 같은 방식 — 모든 종류 다 켜져 있으면 거르지 않는다
       const kindSet = new Set(cctvKinds);
       const byKind = kindSet.size >= CCTV_KINDS.length ? allCctvs : allCctvs.filter((c) => kindSet.has(cctvKindOf(c)));
       const cctvs = cctvLandmarkOnly ? byKind.filter(isLandmarkCam) : byKind;
@@ -2659,13 +2798,12 @@ export default function Globe() {
         const bbDataMap = cctvBillboardDataRef.current;
         bbDataMap.clear();
 
+        const kindColor = Object.fromEntries(Object.entries(CCTV_KIND_COLOR).map(([k, c]) => [k, Cesium.Color.fromCssColorString(c)])) as Record<string, Cesium.Color>;
         for (const cam of cctvs) {
-          const landmark = isLandmarkCam(cam);
-          const color = landmark ? Cesium.Color.GOLD
-            : cam.type === 'traffic' ? Cesium.Color.LIME
-            : cam.type === 'port' ? Cesium.Color.CYAN
-            : cam.type === 'webcam' ? Cesium.Color.fromCssColorString('#BB86FC')
-            : Cesium.Color.fromCssColorString('#FF7EB6');
+          // 점 색 = 종류(지도 위 토글·범례와 같은 색, 2026-12-18)
+          const kind = cctvKindOf(cam);
+          const landmark = kind === 'landmark';
+          const color = landmark ? Cesium.Color.GOLD : kindColor[kind];
 
           // 랜드마크 CCTV(2026-12-12 사용자 요청: "좀 더 다르게") — 원 대신 금색 별(검은·흰 테두리)로 일반 CCTV·사건 마커와 구분
           const pt = landmark
@@ -2696,9 +2834,9 @@ export default function Globe() {
           // 처음엔 랜드마크 이름만 만든다(금색, 2,000km 까지). 일반 카메라 이름은 아래 updateNearLabels 가
           // 500km 아래로 내려왔을 때 화면 안의 것만 붙인다 — 예전엔 수만 대 전부에 이름(글자마다 그림 1장)을 만들어
           // 아이패드 사파리가 메모리 초과로 페이지를 다시 열었다(2026-12-13).
-          if (landmark) cctvLabels.add({
+          if (landmark) (cctvLabels.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: `★ ${landmarkNameOf(cam) ?? cam.name}`,
+            text: starLabelOf(cam),
             font: '700 16px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.GOLD,
             outlineColor: Cesium.Color.BLACK,
@@ -2708,7 +2846,7 @@ export default function Globe() {
             scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.9),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 2e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          });
+          }) as any).gvCam = cam;
         }
 
         viewer.scene.primitives.add(cctvStars);
@@ -2752,9 +2890,9 @@ export default function Globe() {
         }
         for (const [id, cam] of byId) {
           if (near.has(id)) continue;
-          near.set(id, coll.add({
+          const lbl = coll.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: cam.name,
+            text: camName(cam),
             font: '600 14px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.WHITE,
             outlineColor: Cesium.Color.BLACK,
@@ -2764,7 +2902,9 @@ export default function Globe() {
             scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.9),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e5),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          }));
+          });
+          (lbl as any).gvCam = cam;
+          near.set(id, lbl);
           changed = true;
         }
         if (changed) v.scene.requestRender();

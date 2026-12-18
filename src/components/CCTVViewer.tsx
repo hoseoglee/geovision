@@ -4,20 +4,21 @@ import {
   getSelectedCCTV,
   subscribeSelectedCCTV,
   setSelectedCCTV,
-  toggleFavorite,
-  isFavorite,
   reportYtFailure,
   youtubeIdOf,
   windyPlayerUrl,
   type CCTVData,
+  withSound,
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
 import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
+import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
 import { closeSideCard, subscribeSideCard } from './intel/SideCard';
+import { getFavVer, isFav, subscribeFavs, toggleFav } from '@/providers/favorites';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
   traffic: '교통',
@@ -51,6 +52,7 @@ function clampPos(p: { x: number; y: number }, w: number) {
 /** CCTV Live Stream overlay — draggable floating panel */
 export default function CCTVViewer() {
   useLang();
+  useCamNames();
   const cctv = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
   // 폰: 한 대 창이 뜨면 열린 카드를 닫는다(카드·창·근처 목록이 한 화면에 겹쳐 쌓이던 문제, 2026-12-13)
   useEffect(() => { if (cctv && !window.matchMedia('(min-width: 768px)').matches) closeSideCard(); }, [cctv]);
@@ -64,7 +66,8 @@ export default function CCTVViewer() {
   });
   const [loadFailed, setLoadFailed] = useState(false);
   const [ytFailed, setYtFailed] = useState(false); // YouTube 재생 실패 → 'LIVE' 표시를 '재생 불가'로
-  const [fav, setFav] = useState(() => cctv ? isFavorite(cctv.id) : false);
+  useSyncExternalStore(subscribeFavs, getFavVer); // 다른 곳(즐겨찾기 카드·다른 기기)에서 바꿔도 별이 따라 바뀐다
+  const fav = cctv ? isFav(cctv.id) : false;
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   useEffect(() => {
@@ -87,7 +90,6 @@ export default function CCTVViewer() {
       if (card) setPos(clampPos({ x: Math.round(card.right + 12), y: Math.round(card.top) }, panelWidth()));
     }
   }, [cctv?.id]);
-  useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
   useEffect(() => subscribeSideCard(() => requestAnimationFrame(() => {
     if (isPhone()) return;
     const card = document.querySelector('[data-side-card]')?.getBoundingClientRect();
@@ -136,8 +138,10 @@ export default function CCTVViewer() {
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 shrink-0 rounded-full bg-red-500 animate-pulse" />
-          <span className="text-emerald-300 text-[12px] font-semibold truncate" title={cctv.name}>
-            {cctv.name}
+          <span className="min-w-0 flex flex-col leading-tight" title={cctv.name}>
+            <span className="text-emerald-300 text-[12px] font-semibold truncate">{camName(cctv)}</span>
+            {/* 번역해서 보여 줄 때는 원래 이름도 작게 — 번역이 어색해도 원문을 알 수 있게 */}
+            {camNameOrig(cctv) && <span className="text-zinc-400 text-[10px] truncate">{cctv.name}</span>}
           </span>
           <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
             {t(TYPE_LABELS[cctv.type])}
@@ -151,7 +155,7 @@ export default function CCTVViewer() {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => { if (cctv) setFav(toggleFavorite(cctv.id)); }}
+            onClick={() => { if (cctv) toggleFav(cctv); }}
             aria-pressed={fav}
             className={`w-9 h-9 -my-1.5 flex items-center justify-center rounded-md hover:bg-white/10 ${fav ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}
             title={fav ? t('즐겨찾기에서 빼기') : t('즐겨찾기에 넣기')}
@@ -185,7 +189,7 @@ export default function CCTVViewer() {
         <div className="bg-black border border-emerald-500/40 border-t-0 rounded-b overflow-hidden">
           {cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
-            <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${cctv.name}`} />
+            <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl) ? (
             // 공공 교통 카메라·EarthCam·Skyline — 정지화면(30초 갱신)/짧은 영상 조각 + 원본 링크
             <SnapshotView key={cctv.id} cctv={cctv} width={size.width} height={size.height} />
@@ -198,14 +202,14 @@ export default function CCTVViewer() {
               height={size.height}
               allow="autoplay"
               className="block"
-              title={`CCTV: ${cctv.name}`}
+              title={`CCTV: ${camName(cctv)}`}
             />
           ) : isWindy && cctv.thumbnailUrl && !imgError ? (
             // Windy snapshot image
             <div className="relative">
               <img
                 src={cctv.thumbnailUrl}
-                alt={cctv.name}
+                alt={camName(cctv)}
                 width={size.width}
                 height={size.height}
                 className="block object-cover"
@@ -234,7 +238,7 @@ export default function CCTVViewer() {
                 videoId={ytId}
                 width={size.width}
                 height={size.height}
-                title={`CCTV: ${cctv.name}`}
+                title={`CCTV: ${camName(cctv)}`}
                 onFail={(code) => { setYtFailed(true); reportYtFailure(cctv, ytId, code); }}
                 onRetry={() => setYtFailed(false)}
               />
@@ -247,13 +251,13 @@ export default function CCTVViewer() {
             <div className="relative">
               <iframe
                 key={cctv.id}
-                src={cctv.embedUrl}
+                src={withSound(cctv.embedUrl)}
                 width={size.width}
                 height={size.height}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                 allowFullScreen
                 className="block"
-                title={`CCTV: ${cctv.name}`}
+                title={`CCTV: ${camName(cctv)}`}
               />
               {cctv.source === 'youtube' && (
                 <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-400">
@@ -266,7 +270,7 @@ export default function CCTVViewer() {
           <div className="flex items-center justify-between px-3 py-1.5 bg-zinc-900/95">
             <div className="flex items-center gap-2">
               <span className="text-zinc-500 text-[9px]">
-                {cctv.city}, {cctv.country}
+                {trName(cctv.city)}, {cctv.country}
               </span>
               <span className="text-zinc-600 text-[9px]">
                 {cctv.lat.toFixed(3)}, {cctv.lng.toFixed(3)}

@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
 import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
+import NearbyCctvButton from './components/NearbyCctvButton';
+import SearchRouteButton from './components/SearchRouteButton';
+import CctvKindBar from './components/CctvKindBar';
 import ScanLine from './components/ScanLine';
 import Crosshair from './components/Crosshair';
 import AlertMonitor from './components/AlertMonitor';
@@ -38,6 +41,7 @@ const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
 import ErrorBoundary from './components/ErrorBoundary';
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
+const SearchRoutePanel = lazy(() => import('./components/SearchRoutePanel'));
 const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
 const NewsRadioCard = lazy(() => import('./components/NewsRadioCard'));
 const NewsTvPlayer = lazy(() => import('./components/NewsTvPlayer'));
@@ -102,6 +106,10 @@ export default function App() {
       <div className="fixed left-0 right-0 bottom-20 h-12 z-40 pointer-events-none hidden md:block" style={{ transform: 'translateZ(0)' }}>
         <SimulatedDataBanner />
       </div>
+      {/* CCTV 종류 토글(2026-12-18) — PC 는 지도 아래 가운데, 폰은 아래 막대(메뉴·CCTV) 바로 위 */}
+      <div className="fixed z-30 left-2 right-2 bottom-[6.25rem] flex justify-center md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)]">
+        <CctvKindBar className="max-w-full" />
+      </div>
       <AlertMonitor />
       {lab && <InfoWarfareMonitor />}
 
@@ -118,6 +126,9 @@ export default function App() {
         <EntityDetail />
         <div className="fixed bottom-10 right-4 z-30 hidden md:flex flex-col items-end gap-2">
           {lab && <CorrelationPanel />}
+          {/* 내 근처 CCTV — PC 는 왼쪽 메뉴 안에서 지도 위로 꺼냈다(폰은 아래 막대에 이미 있음) (2026-12-18) */}
+          <SearchRouteButton />
+          <NearbyCctvButton />
           <ViewModeToggle />
           {extras && <EventLog />}
         </div>
@@ -136,6 +147,7 @@ export default function App() {
         <CCTVViewer />
         <ErrorBoundary label="카메라 보기"><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
+        <SearchRoutePanel />
         <ExposureCheckPanel />
         <ErrorBoundary label="뉴스 라디오"><NewsRadioCard /></ErrorBoundary>
         <ErrorBoundary label="뉴스 보기"><NewsTvPlayer /></ErrorBoundary>

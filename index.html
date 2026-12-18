@@ -2,6 +2,18 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // 배포가 바뀌는 순간 받은 404 가 '1년 보관(immutable)'으로 브라우저에 남으면 화면이 빈 채로 뜬다(2026-12-18 실제 발생).
+      // 앱 파일(assets/) 받기가 실패하면 주소에 값을 붙여 캐시를 피해 한 번만 다시 받는다.
+      addEventListener('error', function (e) {
+        var el = e.target, url = el && (el.src || el.href);
+        if (!url || (url.indexOf('/assets/') < 0 && url.indexOf('/app/a/') < 0) || url.indexOf('?r=') >= 0) return;
+        try { if (sessionStorage.getItem('gv.retry:' + url)) return; sessionStorage.setItem('gv.retry:' + url, '1'); } catch (_) {}
+        var u = url + '?r=' + Date.now();
+        if (el.tagName === 'SCRIPT') import(u);
+        else if (el.tagName === 'LINK') { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; document.head.appendChild(l); }
+      }, true);
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">

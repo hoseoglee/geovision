@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPE } from 'react';
 import { t, useLang } from '@/i18n/publicI18n';
-import { Plus, X } from 'lucide-react';
+import { Plus, Star, X } from 'lucide-react';
 import { openSideCard, subscribeSideCard } from './intel/SideCard';
 import { MULTI_MAX, clearMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV } from '@/providers/CCTVProvider';
 import { cleanName } from './intel/common';
+import { camNameOrig, useCamNames } from '@/i18n/camNames';
 import CamPlayer from './CamPlayer';
 import { viewLoad } from '@/lib/viewLoad';
+import { getFavVer, isFav, subscribeFavs, toggleFav } from '@/providers/favorites';
 
 /** 여러 대 동시 보기 창(2026-12-12) — 명소 목록에서 체크한 카메라를 격자로 함께 재생 */
 export default function CCTVWall() {
   useLang();
+  useCamNames();
   const cams = useSyncExternalStore(subscribeMultiCCTVs, getMultiCCTVs);
+  useSyncExternalStore(subscribeFavs, getFavVer); // 별 상태
   const [vw, setVw] = useState(() => window.innerWidth);
   const [vh, setVh] = useState(() => window.innerHeight);
   // 왼쪽 패널·열린 카드의 오른쪽 끝 — 그 오른쪽 빈 화면을 다 쓴다
@@ -130,7 +134,18 @@ export default function CCTVWall() {
             </div>
             {/* 이름은 영상 아래 줄로 — 영상 위에 얹으면 유튜브 조작 버튼과 겹쳤다 */}
             <figcaption className="flex items-center gap-1 pl-2">
-              <span className="flex-1 min-w-0 truncate text-[11.5px] text-zinc-200">{cleanName(c)}</span>
+              <span className="flex-1 min-w-0 flex flex-col leading-tight py-0.5" title={c.name}>
+                <span className="truncate text-[11.5px] text-zinc-200">{cleanName(c)}</span>
+                {/* 화면 언어로 번역한 이름이면 원래 이름도 작게 — 번역이 어색해도 원문을 알 수 있게 */}
+                {camNameOrig(c) && <span className="truncate text-[10px] text-zinc-500">{c.name}</span>}
+              </span>
+              {/* 즐겨찾기 — 목록에서 고른 카메라는 대부분 이 창으로 보므로 여기에도 별을 둔다 (2026-12-18) */}
+              <button type="button" onClick={() => toggleFav(c)} aria-pressed={isFav(c.id)}
+                aria-label={isFav(c.id) ? t('{name} 즐겨찾기에서 빼기', { name: cleanName(c) }) : t('{name} 즐겨찾기에 넣기', { name: cleanName(c) })}
+                title={isFav(c.id) ? t('즐겨찾기에서 빼기') : t('즐겨찾기에 넣기')}
+                className={`w-9 h-9 flex items-center justify-center rounded hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${isFav(c.id) ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}>
+                <Star size={14} fill={isFav(c.id) ? 'currentColor' : 'none'} aria-hidden="true" />
+              </button>
               <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={t('{name} 빼기', { name: cleanName(c) })}
                 className="w-10 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                 <X size={14} aria-hidden="true" />

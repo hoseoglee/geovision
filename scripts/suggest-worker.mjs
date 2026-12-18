@@ -31,6 +31,8 @@ const TSV = path.join(REPO, 'scripts/landmarks/world-landmarks.tsv');
 const LLM_URL = process.env.HERMES_LLM_URL || 'http://localhost:3001/api/llm/complete';
 const PER_RUN = Number(process.env.GV_SUGGEST_PER_RUN || 5);
 const AUDIT_KEEP_DAYS = 365;
+const ACTIVITY_KEEP_DAYS = 180; // 공개판 이용 기록(본 카메라·검색) — 개인정보처리방침과 같아야 한다
+const ACT_PRUNE = path.join(STATE, 'activity_prune.json');
 const DRY = process.argv.includes('--dry');
 const log = (...a) => console.log(`[${new Date().toISOString().slice(0, 19)}]`, ...a);
 
@@ -100,6 +102,17 @@ async function syncAudit() {
   return n;
 }
 
+// ── 2-1) 이용 기록 정리 (2026-12-18) ── 하루 한 번만(목록 조회도 저장소 사용량이라). 180일 지난 묶음을 지운다.
+async function pruneActivity() {
+  const last = readJson(ACT_PRUNE, { at: 0 }).at || 0;
+  if (Date.now() - last < 86400_000) return 0;
+  const cut = new Date(Date.now() - ACTIVITY_KEEP_DAYS * 86400_000).toISOString().slice(0, 10);
+  const stale = (await listAll('activity/')).map((b) => b.pathname).filter((p) => (p.split('/')[2] || '9') < cut);
+  if (stale.length && !DRY) for (let i = 0; i < stale.length; i += 500) await del(stale.slice(i, i + 500)).catch(() => {});
+  if (!DRY) writeJson(ACT_PRUNE, { at: Date.now(), removed: stale.length });
+  return stale.length;
+}
+
 // ── 3) 심사 ──────────────────────────────────────────────────────
 const SYSTEM = `너는 공개 카메라 지도 서비스의 '장소 추천' 심사자다. 사용자가 "여기 실시간 카메라를 보고 싶다"고 추천한 곳을 판단한다.
 받아들이는 곳: 많은 사람이 찾는 명소·관광지·랜드마크·해변·산·광장·번화가·항구·도시 전경처럼 이미 공개 웹캠이 있을 법한 공공장소.
@@ -119,7 +132,7 @@ function prompt(s) {
  "geo_query": "지도 검색어 (예: Haeundae Beach, Busan, South Korea)",
  "cc": "ISO 3166-1 alpha-2 국가 코드",
  "country_ko": "한국어 나라 이름 (예: 한국, 일본, 미국)",
- "keywords": ["제목에서 이 장소를 알아볼 낱말 3~6개 — 소문자 영어와 현지어 섞어서"]}`;
+ "keywords": ["제목에서 이 장소를 알아볼 낱말 3~6개 — 소문자 영어와 현지어(현지 문자 그대로) 섞어서, 짧은 지명도 하나(예: 속초해수욕장이면 '속초')"]}`;
 }
 async function review(s) {
   // hermes 가 바쁘거나 재시작 중이면 연결이 끊긴다(2026-12-18 첫 실행 'fetch failed') → 30초 간격 3번
@@ -152,9 +165,14 @@ function landmarks() {
   });
 }
 const tsvSafe = (s) => String(s ?? '').replace(/[\t\r\n]/g, ' ').trim();
+// 지도에 실제로 나오는 대수로 센다 — 제외 목록(exclude.tsv)에 든 카메라는 지도에서 빠지므로 빼고 센다
+// (2026-12-18 블레드 호수: 제외된 도로 카메라 3대를 세어 '이미 지도에 있음'으로 안내, 화면은 0대)
 function camsFor(key) {
   const st = readJson(path.join(STATE, 'landmark_fill.json'), { landmarks: {} }).landmarks[key];
-  return st ? st.linked.filter((x) => x.alive).length + st.added.length : 0;
+  if (!st) return 0;
+  const exf = path.join(REPO, 'scripts/landmarks/exclude.tsv');
+  const ex = new Set(fs.existsSync(exf) ? fs.readFileSync(exf, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t')[0]) : []);
+  return st.linked.filter((x) => x.alive && !ex.has(String(x.id))).length + st.added.filter((a) => !ex.has(String(a.vid ?? a.wid))).length;
 }
 
 async function processOne(s) {
@@ -181,7 +199,27 @@ async function processOne(s) {
   if (!pos) { await save('rejected', { reason: '지도에서 위치를 찾지 못했습니다. 나라·도시를 함께 적어 다시 추천해 주세요.' }); return { s, status: 'rejected' }; }
 
   const dup = landmarks().find((l) => l.ko === v.name_ko || km(l.lat, l.lng, pos.lat, pos.lng) < 1.0);
-  if (dup) { await save('exists', { reason: `이미 지도에 '${dup.ko}'(으)로 있습니다. 카메라 목록 → 랜드마크에서 보실 수 있습니다.`, landmark: dup.ko }); return { s, status: 'exists' }; }
+  if (dup) {
+    // 명소 이름만 있고 카메라가 0대면 '이미 있음'이 아니다(2026-12-18 — 전주 한옥마을·감천문화마을) → 카메라를 다시 찾는다
+    const dkey = `${dup.cc}:${dup.ko}`;
+    let dn = camsFor(dkey);
+    if (!dn && !DRY) {
+      const run = spawnSync('python3', ['scripts/landmarks/fill-landmark-cctvs.py', dkey], { cwd: REPO, encoding: 'utf8', timeout: 15 * 60_000 });
+      log('기존 명소 카메라 다시 찾기', dkey, (run.stdout || '').trim().split('\n').slice(-1).join(''));
+      dn = camsFor(dkey);
+      if (dn) {
+        await save('added', { reason: `'${dup.ko}'에 카메라 ${dn}대를 찾아 지도에 더했습니다. 잠시 뒤 랜드마크 목록에 나타납니다.`, landmark: dup.ko, cams: dn });
+        auditLocal('suggest_added', { id: s.id, place: s.place, landmark: dup.ko, cams: dn, by: s.by?.name });
+        return { s, status: 'added', name: dup.ko, n: dn };
+      }
+    }
+    if (!dn) {
+      await save('no_camera', { reason: '지금은 이곳을 비추는 공개 카메라를 찾지 못했습니다. 새 카메라가 생기면 다시 찾아보겠습니다.', landmark: dup.ko });
+      return { s, status: 'no_camera' };
+    }
+    await save('exists', { reason: `이미 지도에 '${dup.ko}'(으)로 있습니다. 카메라 목록 → 랜드마크에서 보실 수 있습니다.`, landmark: dup.ko, cams: dn });
+    return { s, status: 'exists' };
+  }
 
   const kw = [...new Set((v.keywords || []).map((k) => String(k).toLowerCase().trim()).filter(Boolean))].slice(0, 8);
   const cc = tsvSafe(v.cc).toUpperCase().slice(0, 2);
@@ -211,12 +249,23 @@ function calendar(title, summary, key) {
   if (r.status !== 0) log('캘린더 기록 실패', (r.stderr || r.stdout || '').slice(-200));
 }
 
+// '카메라 못 찾음'은 안내대로 다시 찾는다 — 1주마다, 최대 8번(약 2달). 그 사이 새 생중계가 생기면 붙는다(2026-12-18)
+const RECHECK_DAYS = 7, RECHECK_MAX = 8;
+function recheckDue(s) {
+  if (s.status !== 'no_camera' || (s.rechecks || 0) >= RECHECK_MAX) return false;
+  if (Date.now() - new Date(s.doneAt || s.at).getTime() < RECHECK_DAYS * 86400_000) return false;
+  s.rechecks = (s.rechecks || 0) + 1;
+  return true;
+}
+
 async function main() {
   fs.mkdirSync(SDIR, { recursive: true });
   const got = await syncPublicSuggestions().catch((e) => { log('추천 옮기기 실패', e.message); return 0; });
   const au = await syncAudit().catch((e) => { log('감사 기록 옮기기 실패', e.message); return 0; });
+  const ap = await pruneActivity().catch((e) => { log('이용 기록 정리 실패', e.message); return 0; });
+  if (ap) log(`이용 기록 ${ap}묶음 정리(${ACTIVITY_KEEP_DAYS}일 지남)`);
   const pending = fs.readdirSync(SDIR).filter((f) => f.endsWith('.json')).sort()
-    .map((f) => readJson(path.join(SDIR, f), null)).filter((s) => s && ['pending', 'error'].includes(s.status)).slice(0, PER_RUN);
+    .map((f) => readJson(path.join(SDIR, f), null)).filter((s) => s && (['pending', 'error'].includes(s.status) || recheckDue(s))).slice(0, PER_RUN);
   log(`새 공개판 추천 ${got}건 · 감사 기록 ${au}건 옮김 · 처리할 추천 ${pending.length}건`);
   if (!pending.length) return;
 

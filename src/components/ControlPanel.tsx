@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Lock, ChevronLeft, ChevronRight, History, LocateFixed, Star, Video, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, Lock, ChevronLeft, ChevronRight, History, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -20,11 +20,14 @@ import { MeasurementControls } from './MeasurementPanel';
 import { PUBLIC } from '@/publicMode';
 import PublicAbout from './PublicAbout';
 import PublicAccount from './PublicAccount';
+import { useMe } from '@/lib/me';
+const AdminPanel = lazy(() => import('./AdminPanel'));
 import SuggestPlace from './SuggestPlace';
 import AuditLog from './AuditLog';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
+import { FavoritesLauncher } from './intel/FavoritesCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
 import { NewsRadioMenu } from './NewsRadioPanel';
@@ -84,10 +87,7 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
   const onlyCctvKind = useAppStore((s) => s.onlyCctvKind);
   // 폰엔 마우스 올림이 없어 title 설명이 안 보인다 → 마지막으로 누른 종류의 설명을 칩 아래 한 줄로
   const [lastKind, setLastKind] = useState<string | null>(null);
-  const setNearbyOpenRaw = useAppStore((s) => s.setNearbyCctvOpen);
-  const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
-  // 폰에서는 레이어 메뉴가 화면을 덮으므로 닫고 근처 CCTV 창을 띄운다
-  const setNearbyOpen = (v: boolean) => { setMobilePanelOpen(false); setNearbyOpenRaw(v); };
+  // 내 근처 CCTV 찾기는 2026-12-18 메뉴 밖(지도 위 버튼, NearbyCctvButton)으로 옮겼다
   return (
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="sr-only">{t('지도에 표시')}</h3>
@@ -139,24 +139,11 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
             {t('랜드마크만')}
           </span>
         </button>
-        {/* 내 근처 CCTV(2026-12-12) — 위치를 찾아 가까운 카메라 목록 + 가장 가까운 영상 열기 */}
-        <button
-          type="button"
-          onClick={() => setNearbyOpen(true)}
-          title={t('내 위치에서 가까운 CCTV 찾기')}
-          className="col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-            bg-white/[0.04] text-sky-200 border-sky-300/40 hover:bg-white/10"
-        >
-          <span className="inline-flex items-center gap-1">
-            <LocateFixed size={12} aria-hidden="true" />
-            {t('내 근처 CCTV 찾기')}
-          </span>
-        </button>
       </div>
-      {/* CCTV 종류 고르기(2026-12-12) — 명소·방송·교통·전경·웹캠을 따로 켜고 끈다. 근처 목록에도 같이 적용 */}
+      {/* CCTV 종류 고르기(2026-12-12) — 명소·교통·항만·전경·동물·날씨기타을 따로 켜고 끈다. 근처 목록에도 같이 적용 */}
       <div className="mt-1.5" role="group" aria-labelledby="cctv-kinds-title">
         <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">{t('CCTV 종류')} <span className="text-zinc-500">· {cctvOn ? t('보고 싶은 것만 켜 두세요') : t('CCTV 가 꺼져 있습니다 — 누르면 그 종류만 켜집니다')}</span></p>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           {CCTV_KINDS.map((k) => {
             const on = cctvOn && cctvKinds.includes(k.id);
             return (
@@ -366,7 +353,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
-        <Switch label="국경선·나라 이름" on={showBorders} onToggle={toggleBorders} />
+        <Switch label="국경선·지명(나라·시도·시군구)" on={showBorders} onToggle={toggleBorders} />
         <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
         <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
       </Fold>
@@ -400,7 +387,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
-        <Switch label="국경선·나라 이름" on={showBorders} onToggle={toggleBorders} />
+        <Switch label="국경선·지명(나라·시도·시군구)" on={showBorders} onToggle={toggleBorders} />
         <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
         <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
       </Fold>
@@ -436,6 +423,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
 
 export default function ControlPanel() {
   useLang();
+  const isAdmin = PUBLIC && !!useMe().me?.admin;
   const [collapsed, setCollapsed] = useState(false);
   const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
   const historyOpen = useIntelStore((s) => s.historyOpen);
@@ -488,15 +476,24 @@ export default function ControlPanel() {
           {PUBLIC ? (
             <>
               <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
-              <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만 · 내 근처 찾기')}>
+              <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
+              <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만')}>
                 <CoreLayers cctvOnly />
               </MenuCardItem>
+              {/* 세계 뉴스 TV·라디오(2026-12-18 사용자 요청) — hermes 와 같은 메뉴, 서버 중계 없이 바로 재생되는 방송만 */}
+              <ErrorBoundary label={t('뉴스·라디오')}><NewsRadioMenu /></ErrorBoundary>
               <MenuCardItem id="suggest" title={t('장소 추천')} openLabel={t('열기')} line={t('보고 싶은 곳을 알려 주면 카메라를 찾아 더합니다')}>
                 <SuggestPlace />
               </MenuCardItem>
               <MenuCardItem id="about" title={t('이 사이트에 대해')} openLabel={t('열기')} line={t('카메라 출처 · 이용 안내 · 언어')}>
                 <PublicAbout />
               </MenuCardItem>
+              {/* 관리자 계정으로 로그인했을 때만(2026-12-18) — 사용자 관리·이용 기록·추천 */}
+              {isAdmin && (
+                <MenuCardItem id="admin" title="관리자" openLabel="열기" line="사용자 관리 · 본 카메라·검색·추천 기록">
+                  <Suspense fallback={<p className="text-[12px] text-zinc-500">불러오는 중…</p>}><ErrorBoundary label="관리자"><AdminPanel /></ErrorBoundary></Suspense>
+                </MenuCardItem>
+              )}
               <MenuCardItem id="account" title={t('내 계정')} openLabel={t('열기')} line={t('로그아웃 · 계정 지우기')}>
                 <PublicAccount />
               </MenuCardItem>
@@ -506,6 +503,7 @@ export default function ControlPanel() {
           <div className="hidden md:block"><TopEventsLauncher /></div>
           {/* CCTV(랜드마크·국가별 관광명소·전체 리스트) — 사건 아래. 폰 서랍에서도 보인다 */}
           <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
+          <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}

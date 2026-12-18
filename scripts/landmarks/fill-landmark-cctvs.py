@@ -39,7 +39,9 @@ STATUS = STATE_DIR / "cctv_status.json"
 WANT = 2  # 명소당 살아 있는 카메라 목표 수
 CAM_WORD = re.compile(
     r"live ?cam|webcam|web cam|\bcam\b|\bcams\b|camera|cctv|livestream|live stream|24/7|ライブカメラ|カメラ|"
-    r"实时|直播|即時|監視器|라이브|ao vivo|en vivo|en direct|in diretta|canlı|kamera|webkamera|веб",
+    r"实时|直播|即時|監視器|라이브|실시간|생중계|ao vivo|en vivo|en direct|in diretta|canlı|kamera|webkamera|веб|"
+    # 2026-12-18: 현지어 '실시간' 낱말 — '실시간 속초바다'가 카메라 낱말이 없다고 걸러져 속초해수욕장이 '못 찾음'이 됐다
+    r"v živo|na żywo|na živo|élő|ζωντανά|canli|trực tiếp|สด|langsung|بث مباشر|прямой эфир|онлайн",
     re.I,
 )
 BAD_WORD = re.compile(
@@ -49,7 +51,9 @@ BAD_WORD = re.compile(
     # 2026-12-12: 명소 이름만 빌린 엉뚱한 방송(나이아가라 '집 앞 거리', 몬트리올 '시계', 퀘벡 '카페 음악')
     r"'s house|’s house|front yard|backyard|back yard|porch|driveway|scanner|police|fire wire|dispatch|"
     r"current time|jazz|piano|ambience|ambiance|study|sleep|relaxing|cozy|christmas music|"
-    r"world cam tour|webcam tour|cams? around the world|random cams",
+    r"world cam tour|webcam tour|cams? around the world|random cams|"
+    # 2026-12-18: '실시간'을 카메라 낱말로 넣으면서 개인 방송인의 세로 생방송(#쇼츠라이브 #야방)이 속초에 붙었다
+    r"쇼츠|shorts|세로라이브|세로 라이브|야방|비제이|\bbj\b|먹방|소통방송|#소통|노숙|vlog|브이로그",
     re.I,
 )
 
@@ -78,6 +82,17 @@ def load_landmarks() -> list[dict]:
         out.append({"cc": cc, "country": country, "ko": ko, "q": q, "lat": float(lat), "lng": float(lng),
                     "kw": [k.strip() for k in kw.split("|") if k.strip()], "key": f"{cc}:{ko}"})
     return out
+
+
+# 명소가 아닌 시설 카메라 — 이름에 명소 낱말이 들어가도 그 명소를 비추지 않는다
+# (2026-12-18 '베르사유 궁전'에 6km 떨어진 'Aérodrome de Paris-Saclay-Versailles' 비행장 카메라가 붙어 '이미 지도에 있음'으로 잘못 안내)
+NOT_LANDMARK = re.compile(r"airport|aéroport|aeroport|aerodrome|aérodrome|aero ?club|aéro ?club|airfield|flugplatz|flughafen|heliport|공항|비행장|空港", re.I)
+# 공항 자체가 볼거리인 명소(마호 비치 = 활주로 옆 해변)는 예외
+AIRPORT_LANDMARKS = {"SX:마호 비치"}
+
+
+def not_lm(lm: dict, title: str) -> bool:
+    return lm["key"] not in AIRPORT_LANDMARKS and bool(NOT_LANDMARK.search(title))
 
 
 def kw_hit(text: str, kws: list[str]) -> str | None:
@@ -112,8 +127,55 @@ def load_existing() -> list[dict]:
     return cams
 
 
-def yt_search(q: str) -> list[tuple[str, str, str]]:
-    url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": q, "sp": "EgJAAQ==", "hl": "en"})
+# 나라별 현지어 검색 꼬리말과 언어 — 영어 이름만으로 찾으면 현지인이 현지어 제목으로 올린 생중계를 놓친다(2026-12-18)
+LOCAL = {
+    "KR": ("실시간 라이브", "ko"), "JP": ("ライブカメラ", "ja"), "CN": ("直播", "zh-CN"), "TW": ("即時影像", "zh-TW"),
+    "HK": ("直播", "zh-TW"), "MO": ("直播", "zh-TW"), "FR": ("webcam en direct", "fr"), "BE": ("webcam en direct", "fr"),
+    "MC": ("webcam en direct", "fr"), "IT": ("webcam in diretta", "it"), "SM": ("webcam in diretta", "it"),
+    "VA": ("webcam in diretta", "it"), "ES": ("webcam en directo", "es"), "MX": ("cámara en vivo", "es"),
+    "AR": ("cámara en vivo", "es"), "CL": ("cámara en vivo", "es"), "CO": ("cámara en vivo", "es"), "PE": ("cámara en vivo", "es"),
+    "EC": ("cámara en vivo", "es"), "UY": ("cámara en vivo", "es"), "BO": ("cámara en vivo", "es"), "VE": ("cámara en vivo", "es"),
+    "CU": ("cámara en vivo", "es"), "CR": ("cámara en vivo", "es"), "PA": ("cámara en vivo", "es"), "GT": ("cámara en vivo", "es"),
+    "DO": ("cámara en vivo", "es"), "PR": ("cámara en vivo", "es"), "PT": ("webcam ao vivo", "pt"), "BR": ("câmera ao vivo", "pt"),
+    "DE": ("webcam live", "de"), "AT": ("webcam live", "de"), "CH": ("webcam live", "de"), "NL": ("webcam live", "nl"),
+    "PL": ("kamera na żywo", "pl"), "CZ": ("webkamera živě", "cs"), "SK": ("webkamera naživo", "sk"), "SI": ("kamera v živo", "sl"),
+    "HR": ("kamera uživo", "hr"), "RS": ("kamera uživo", "sr"), "BA": ("kamera uživo", "bs"), "ME": ("kamera uživo", "sr"),
+    "HU": ("webkamera élő", "hu"), "RO": ("camera live", "ro"), "BG": ("уеб камера на живо", "bg"), "GR": ("κάμερα ζωντανά", "el"),
+    "TR": ("canlı kamera", "tr"), "RU": ("веб камера онлайн", "ru"), "UA": ("веб камера онлайн", "uk"), "SE": ("webbkamera live", "sv"),
+    "NO": ("webkamera live", "no"), "DK": ("webcam live", "da"), "FI": ("webkamera live", "fi"), "IS": ("vefmyndavél", "is"),
+    "VN": ("trực tiếp camera", "vi"), "TH": ("ไลฟ์สด กล้อง", "th"), "ID": ("live cam langsung", "id"), "MY": ("live cam", "ms"),
+    "AE": ("بث مباشر كاميرا", "ar"), "SA": ("بث مباشر كاميرا", "ar"), "EG": ("بث مباشر كاميرا", "ar"), "MA": ("بث مباشر كاميرا", "ar"),
+    "JO": ("بث مباشر كاميرا", "ar"), "IL": ("מצלמה בשידור חי", "he"), "IR": ("دوربین زنده", "fa"),
+}
+
+
+def local_queries(lm: dict) -> list[tuple[str, str, str]]:
+    """명소의 현지어 이름(keywords 중 영어 검색어와 다른 것)으로 만든 검색어 — (검색어, hl, gl)."""
+    word, hl = LOCAL.get(lm["cc"], ("", ""))
+    if not word:
+        return []
+    ql = lm["q"].lower()
+    out, seen = [], set()
+    # 비라틴 문자 이름 먼저, 그다음 영어 검색어에 없는 라틴 이름(château de versailles 등)
+    kws = sorted(lm["kw"], key=lambda k: bool(re.search(r"[a-z]", k)))
+    for k in kws:
+        nk = k.replace(" ", "")
+        # 한국어 낱말은 한국에서만(일본 '후지'로 일본 유튜브를 찾지 않게)
+        if len(k) < 2 or k in ql or nk in seen or (lm["cc"] != "KR" and re.search(r"[가-힣]", k)):
+            continue
+        seen.add(nk)
+        out.append((f"{k} {word}", hl, lm["cc"]))
+        if len(out) >= 2:
+            break
+    # 현지어 이름이 따로 없으면(블레드 호수 = 'bled' 뿐) 영어 이름 + 현지어 꼬리말로 현지 검색
+    return out or [(f"{lm['q']} {word}", hl, lm["cc"])]
+
+
+def yt_search(q: str, hl: str = "en", gl: str = "") -> list[tuple[str, str, str]]:
+    params = {"search_query": q, "sp": "EgJAAQ==", "hl": hl}
+    if gl:
+        params["gl"] = gl
+    url = "https://www.youtube.com/results?" + urllib.parse.urlencode(params)
     h = cr.get(url)
     m = re.search(r"var ytInitialData = (\{.*?\});</script>", h)
     if not m:
@@ -173,6 +235,8 @@ def main() -> int:
         linked = []
         for c in existing:
             d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
+            if not_lm(lm, c["title"]):
+                continue
             hit = kw_hit(c["title"], lm["kw"])
             if (hit and d <= 40) or d <= 0.6:
                 linked.append({"id": c["id"], "alive": c["alive"], "km": round(d, 2), "hit": hit})
@@ -184,11 +248,14 @@ def main() -> int:
                 res = yt_search(f"{lm['q']} live cam")
                 if not any(kw_hit(f"{t} {c}", lm["kw"]) for _, t, c in res):
                     res += yt_search(f"{lm['q']} webcam")
+                # 현지어 이름으로도 찾는다 — 현지 방송은 현지어 제목이 많다
+                for lq, hl, gl in local_queries(lm):
+                    res += [r for r in yt_search(lq, hl, gl) if r[0] not in {x[0] for x in res}]
                 for vid, title, ch in res:
                     if len(added) + alive_n >= WANT + 1:
                         break
                     full = f"{title} {ch}"
-                    if vid in used_vids or not kw_hit(full, lm["kw"]) or not CAM_WORD.search(full) or BAD_WORD.search(title):
+                    if vid in used_vids or not kw_hit(full, lm["kw"]) or not CAM_WORD.search(full) or BAD_WORD.search(title) or not_lm(lm, title):
                         continue
                     p = cr.probe(vid)
                     if p["status"] != "OK" or not p["embed"] or not p["isLive"]:
@@ -209,13 +276,16 @@ def main() -> int:
                 wid = f"windy-{w['webcamId']}"
                 loc = w["location"]
                 d = km(lm["lat"], lm["lng"], loc["latitude"], loc["longitude"])
-                if wid in used_vids or not (kw_hit(w["title"], lm["kw"]) or d <= 0.8):
+                if wid in used_vids or not_lm(lm, w["title"]) or not (kw_hit(w["title"], lm["kw"]) or d <= 0.8):
                     continue
                 used_vids.add(wid)
                 added.append({"src": "windy", "wid": w["webcamId"], "title": w["title"][:90], "lat": loc["latitude"],
                               "lng": loc["longitude"], "city": loc.get("city", ""), "km": round(d, 2),
                               "thumb": ((w.get("images") or {}).get("current") or {}).get("preview", "")})
-        st["landmarks"][lm["key"]] = {"done": True, "linked": linked, "added": added, "at": int(time.time())}
+        # addedAt = 이 명소가 지도에 처음 들어온 시각 — 다시 찾아도 그대로 둔다(목록 맨 위 '새로 추가'용, 2026-12-18)
+        old = st["landmarks"].get(lm["key"]) or {}
+        st["landmarks"][lm["key"]] = {"done": True, "linked": linked, "added": added, "at": int(time.time()),
+                                      "addedAt": old.get("addedAt") or old.get("at") or int(time.time())}
         print(f"[{i + 1}/{len(lms)}] {lm['country']} {lm['ko']}: 기존 {alive_n}/{len(linked)} + 새 {len(added)}", flush=True)
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
@@ -243,7 +313,7 @@ def write_ts(lms: list[dict], st: dict) -> None:
             continue
         rec = {**rec, "added": [a for a in rec["added"] if str(a.get("vid") or a.get("wid")) not in ex],
                "linked": [x for x in rec["linked"] if x["id"] not in ex]}
-        names.append(f"  {{ cc: {js(lm['cc'])}, country: {js(lm['country'])}, name: {js(lm['ko'])}, lat: {lm['lat']}, lng: {lm['lng']}, cams: {len([x for x in rec['linked'] if x['alive']]) + len(rec['added'])} }},")
+        names.append(f"  {{ cc: {js(lm['cc'])}, country: {js(lm['country'])}, name: {js(lm['ko'])}, lat: {lm['lat']}, lng: {lm['lng']}, cams: {len([x for x in rec['linked'] if x['alive']]) + len(rec['added'])}, at: {rec.get('addedAt') or rec.get('at') or 0} }},")
         for x in rec["linked"]:
             link_lines.append(f"  {js(x['id'])}: {js(lm['ko'])},")
         for j, a in enumerate(rec["added"]):
@@ -259,6 +329,8 @@ def write_ts(lms: list[dict], st: dict) -> None:
                     f"    embedUrl: {js('https://www.youtube.com/embed/' + a['vid'] + '?autoplay=1&mute=1')},\n"
                     "    type: 'landmark',\n    source: 'youtube',\n  },")
             else:
+                # Windy 카메라는 city 가 도시 이름(London 등)이라 명소와 따로 이어 준다(2026-12-18 — 빅벤 등 342대가 명소에서 빠져 있었음)
+                link_lines.append(f"  {js('lm-windy-' + str(a['wid']))}: {js(lm['ko'])},")
                 cam_lines.append(
                     "  {\n"
                     f"    id: {js('lm-windy-' + str(a['wid']))},\n"
@@ -282,7 +354,8 @@ def write_ts(lms: list[dict], st: dict) -> None:
         "/** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */\n"
         "export const LANDMARK_OF: Record<string, string> = {\n" + "\n".join(uniq_links) + "\n};\n\n"
         "/** 나라별 대표 랜드마크 목록과 살아 있는 카메라 수 */\n"
-        "export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number }[] = [\n"
+        "/** at = 지도에 처음 들어온 시각(초) */\n"
+        "export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number; at: number }[] = [\n"
         + "\n".join(names) + "\n];\n",
         encoding="utf-8",
     )

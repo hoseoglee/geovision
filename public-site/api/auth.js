@@ -2,6 +2,7 @@
 // (vercel.json 이 /api/auth/:provider/:action 을 이 함수의 ?provider=&action= 으로 넘긴다)
 import { PROVIDERS, creds, enabledProviders } from '../lib/providers.js';
 import { sign, verify, cookie, readCookie, SESSION_COOKIE, SESSION_DAYS, userFrom } from '../lib/session.js';
+import { isBlocked } from '../lib/admin.js';
 import { audit, getJson as blobGet, putJson, json, rid, reqInfo } from '../lib/store.js';
 
 const STATE_COOKIE = 'gv_oauth';
@@ -78,6 +79,7 @@ export async function GET(req) {
     if (!prof?.id) return fail('no_profile');
 
     const sub = `${name}:${prof.id}`;
+    if (await isBlocked({ sub, provider: name, email: prof.email })) return fail('blocked');
     const now = new Date().toISOString();
     const upath = `users/${name}_${prof.id}.json`;
     const old = await blobGet(upath);
@@ -85,6 +87,8 @@ export async function GET(req) {
       sub, provider: name, name: (prof.name || '').slice(0, 80), email: (prof.email || '').slice(0, 120), picture: prof.picture || '',
       firstSeen: old?.firstSeen || now, lastSeen: now, logins: (old?.logins || 0) + 1, lang: st.lang || old?.lang || '',
       firstInfo: old?.firstInfo || reqInfo(req),
+      // 로그인 기록 (2026-12-18 사용자 요청 "로그인 횟수 말고 로그인 기록") — 최근 100건, 최신이 앞
+      loginHistory: [{ at: now, type: old ? 'login' : 'signup', ...reqInfo(req) }, ...(old?.loginHistory || [])].slice(0, 100),
     };
     await putJson(upath, user);
     await audit(req, old ? 'login' : 'signup', user, { provider: name });

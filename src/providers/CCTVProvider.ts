@@ -4,6 +4,7 @@
 
 import { PUBLIC, PUBLIC_DATA, PUBLIC_TILE_DEG, tileKeyOf } from '@/publicMode';
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
+import { ensureCamNames } from '@/i18n/camNames';
 import { LOW_MEMORY_DEVICE } from '../utils/device';
 import { LANDMARK_CCTVS, LANDMARK_OF } from '../data/landmarkCCTVs';
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
@@ -43,6 +44,8 @@ export interface CCTVData {
   sniffOk?: boolean;
   /** 전 세계 라이브 카메라(livecams)의 장면 종류(city_music·beach·harbor·traffic·wildlife …) — '전경/교통/기타' 분류에 쓴다 */
   liveKind?: string;
+  /** 목록에 처음 들어온 시각(초) — 최근 3일 안에 새로 추가된 카메라만 붙는다(2026-12-18) */
+  addedAt?: number;
   heading?: number; // 카메라 방향 (0=North, 90=East, 180=South, 270=West)
   tilt?: number; // 카메라 틸트 (음수=하향, 양수=상향)
 }
@@ -501,6 +504,7 @@ export async function fetchWindyCamsByArea(
     const newCams = cams.filter((c) => !existingIds.has(c.id));
     if (newCams.length > 0) {
       windyCams = [...windyCams, ...newCams];
+      ensureCamNames(newCams);
       // Don't notify during bootstrap — bootstrap will notify once at the end
     }
 
@@ -721,6 +725,12 @@ export function youtubeIdOf(url: string | undefined): string | null {
   return m ? m[1] : null;
 }
 
+/** 임베드 주소에서 음소거 요청(mute=1·muted=1·&mute)을 뺀다 — 영상은 소리 있게 시작(2026-12-18 사용자 요청) */
+export function withSound(url: string | undefined): string | undefined {
+  if (!url) return url;
+  return url.replace(/([?&])(mute|muted)(=(1|true))?(?=&|$)&?/gi, '$1').replace(/[?&]$/, '');
+}
+
 function rebuildSnapshot() {
   // 같은 Windy 웹캠이 브라우저 지역 조회와 서버 DB 양쪽에서 오면 하나만
   _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams.filter((c) => !extraIds.has(c.id)), ...itsCams, ...extraCams];
@@ -738,7 +748,13 @@ let extraCams: CCTVData[] = [];
 const extraIds = new Set<string>();
 const extraDone = new Set<string>();
 /** 서버 외부 카메라 DB 한 줄 → 지도·재생기가 쓰는 카메라 정보 (/api/cctv/extra·/api/cctv/catalog 공통) */
-export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; thumbnailUrl?: string; provider?: string; src: string; kind?: string; sniffOk?: boolean };
+export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; thumbnailUrl?: string; provider?: string; src: string; kind?: string; sniffOk?: boolean; addedAt?: number };
+/** 새로 추가된 카메라로 보는 기간 — server/firstSeen.mjs NEW_SEC 와 같아야 한다 */
+export const NEW_CAM_SEC = 3 * 86400;
+/** 들어온 시각(초)이 최근 3일 안인지 */
+export const isNewAt = (t?: number) => !!t && Date.now() / 1000 - t < NEW_CAM_SEC;
+/** 목록에서 '새로 추가'로 표시할 카메라인지 */
+export const isNewCam = (c: { addedAt?: number }) => isNewAt(c.addedAt);
 export function toExtraCCTV(c: ExtraCamRow): CCTVData {
   const img = c.imageUrl?.startsWith('@sg:') ? `${import.meta.env.BASE_URL}api/cctv/img?sg=${c.imageUrl.slice(4)}`
     : c.imageUrl?.startsWith('@asia:') ? `${import.meta.env.BASE_URL}api/cctv/img?asia=${encodeURIComponent(c.imageUrl.slice(6))}` : c.imageUrl;
@@ -747,9 +763,10 @@ export function toExtraCCTV(c: ExtraCamRow): CCTVData {
     imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
     ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
     ...(c.sniffOk ? { sniffOk: true } : {}),
+    ...(c.addedAt ? { addedAt: c.addedAt } : {}),
     ...(c.src === 'livecams' ? { liveKind: c.kind || 'other' } : {}),
     // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
-    // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 종류 '방송'(실시간)으로 걸러 볼 수 있다
+    // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 장면(kind)으로 전경·교통·항만·동물·날씨·기타에 나뉜다
     // windy = 서버가 전 세계 Windy 웹캠을 통째로 받아 둔 것(2026-12-13) — 브라우저가 지역별로 50개씩 받던 것과 같은 재생(공식 타임랩스 플레이어)
     ...(c.src === 'windy' ? { type: 'webcam' as const, source: 'windy' as const, thumbnailUrl: c.thumbnailUrl } : c.src === 'livecams'
       ? { type: c.kind === 'traffic' ? 'traffic' as const : 'city' as const, source: 'youtube' as const }
@@ -800,6 +817,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
     const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/extra?bbox=${w},${s},${e},${n}&limit=1500`);
     if (!res.ok) { extraDone.delete(key); return; }
     const body = await res.json() as { items?: ExtraCamRow[] };
+    ensureCamNames(body.items || []);
     let added = 0;
     for (const c of body.items || []) {
       if (extraIds.has(c.id)) continue;
@@ -847,6 +865,7 @@ async function loadPublicTiles(w: number, s: number, e: number, n: number): Prom
   if (!pick.length) return;
   for (const { key } of pick) extraDone.add(key);
   const lists = await Promise.all(pick.map(({ key }) => publicTile(key)));
+  ensureCamNames(lists.flat());
   let added = 0;
   for (const rows of lists) {
     const live = rows.filter((c) => c.src === 'livecams' || c.hlsUrl || (c.embedUrl && c.src !== 'windy'));
@@ -944,7 +963,8 @@ const LANDMARK_NAME_RE = new RegExp([
 
 // 나라별 대표 랜드마크 목록(world-landmarks.tsv)과 대조해 찾은 카메라 → 명소 한글 이름
 const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF };
-for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) _landmarkNameOf[c.id] = c.city;
+// LANDMARK_OF 에 명소가 적힌 카메라는 그 명소로(Windy 명소 카메라의 city 는 도시 이름이라 덮으면 명소와 끊긴다)
+for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) if (!(c.id in _landmarkNameOf)) _landmarkNameOf[c.id] = c.city;
 
 // 도로 이름에 명소 낱말이 섞인 교통 카메라(홍콩 'Castle Peak Road' 등)가 금색 별로 뜨던 문제(2026-12-12 사용자 지적)
 const ROAD_NAME_RE = /\b(rd|road|highway|hwy|interchange|expressway|motorway|tunnel|street|st|ave|avenue|bound|ramp|junction|i-\d+|sr \d+|us-?\d+)\b/i;
@@ -960,29 +980,53 @@ export function isLandmarkCam(cam: CCTVData): boolean {
 }
 
 /** CCTV 종류 (2026-12-12 레이어 선택) — 지도·근처 목록에서 종류별로 켜고 끈다.
- *  명소가 우선: 명소를 비추는 교통·방송 카메라는 '명소'로 본다. */
-export type CctvKind = 'landmark' | 'broadcast' | 'traffic' | 'scenic' | 'webcam';
+ *  명소가 우선: 명소를 비추는 교통 카메라는 '명소'로 본다. */
+export type CctvKind = 'landmark' | 'traffic' | 'port' | 'scenic' | 'animal' | 'webcam';
+// 순서 = 화면의 토글 순서. '항만' 은 2026-12-18 사용자 요청(도로교통·항만·관광명소 필터)으로 전경에서 갈라냈다
 export const CCTV_KINDS: { id: CctvKind; label: string; hint: string }[] = [
-  { id: 'landmark', label: '명소', hint: '랜드마크를 비추는 카메라' },
-  { id: 'broadcast', label: '방송', hint: '유튜브 실시간 방송' },
-  { id: 'traffic', label: '교통', hint: '도로·교통 기관이 공개한 카메라' },
+  { id: 'landmark', label: '관광명소', hint: '랜드마크를 비추는 카메라' },
+  { id: 'traffic', label: '도로교통', hint: '도로·교통 기관이 공개한 카메라' },
+  { id: 'port', label: '항만', hint: '항구·항만·마리나를 비추는 카메라' },
   { id: 'scenic', label: '전경', hint: '도시·풍경·바다·강·산을 넓게 비추는 공개 웹캠' },
-  { id: 'webcam', label: '기타', hint: '그 밖의 공개 웹캠(기상 관측·공항·실내 등)' },
+  // '방송'(유튜브 여부 = 전송 방식) 은 2026-12-18 사용자 결정으로 없앴다 — 모든 종류를 '무엇을 비추는지'로만 나눈다.
+  // 그때 '기타' 에 섞여 있던 동물 카메라를 따로 떼고, 남은 '기타' 는 알아보기 쉬운 이름으로 바꿨다
+  { id: 'animal', label: '동물', hint: '야생동물·새 둥지·동물원·수족관을 비추는 카메라' },
+  { id: 'webcam', label: '날씨·기타', hint: '기상 관측·공항·공사 현장·실내 등 그 밖의 카메라' },
 ];
+/** 종류별 지도 점 색 — 지도·지도 위 토글·범례가 같은 색을 쓴다(2026-12-18 디자인 검토: 범례와 토글 이름·색이 달랐다) */
+export const CCTV_KIND_COLOR: Record<CctvKind, string> = {
+  landmark: '#FFD23F', traffic: '#00FF00', port: '#00FFFF', scenic: '#FF7EB6', animal: '#FF9F43', webcam: '#BB86FC',
+};
 // Windy 카테고리 중 '넓은 전경'으로 보는 것 — 기상(meteo)·공항·실내·수영장 등은 제외
 const SCENIC_CATEGORIES = new Set([
-  'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'harbor', 'island',
+  'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'island',
   'square', 'village', 'building', 'park', 'forest', 'bay',
 ]);
-// 라이브 카메라 장면 → 종류. EarthCam 의 유튜브 웹캠처럼 도시·바다·산 전경은 '전경', 도로는 '교통', 동물·날씨·공항 등은 '기타'
-const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'harbor', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano']);
+// 라이브 카메라 장면 → 종류. EarthCam 의 유튜브 웹캠처럼 도시·바다·산 전경은 '전경', 도로는 '교통', 동물은 '동물', 날씨·공항 등은 '날씨·기타'
+const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano']);
+// 항만: 데이터에 항구 표시(type port·Windy harbor·라이브 harbor)가 있거나 이름이 항구·마리나. 香港(홍콩)의 '港' 은 제외
+const PORT_NAME_RE = /\b(harbou?r|marina|seaport|port of)\b|hafen|항구|항만|(?<!香)港/i;
+// 동물: 라이브 장면 wildlife·nest, Windy 동물 카테고리, 이름에 동물·둥지·동물원·수족관 낱말
+const LIVE_ANIMAL = new Set(['wildlife', 'nest']);
+const ANIMAL_NAME_RE = /\b(wildlife|animals?|zoo|aquarium|safari|nest(ing)?|eagles?|ospreys?|owls?|falcons?|storks?|herons?|penguins?|bears?|elephants?|giraffes?|pandas?|birds?|bird ?feeder)\b|야생|동물|둥지|수족관|動物|水族館/i;
+function isAnimalCam(cam: CCTVData): boolean {
+  return (!!cam.liveKind && LIVE_ANIMAL.has(cam.liveKind)) || !!cam.categories?.some((c) => c === 'animals' || c === 'zoo') || ANIMAL_NAME_RE.test(cam.name);
+}
+function isPortCam(cam: CCTVData): boolean {
+  return cam.type === 'port' || cam.liveKind === 'harbor' || !!cam.categories?.includes('harbor') || PORT_NAME_RE.test(cam.name);
+}
 export function cctvKindOf(cam: CCTVData): CctvKind {
   if (isLandmarkCam(cam)) return 'landmark';
-  if (cam.liveKind) return cam.liveKind === 'traffic' || cam.liveKind === 'railway' ? 'traffic' : LIVE_SCENIC.has(cam.liveKind) ? 'scenic' : 'webcam';
+  // 도로 카메라 이름의 'Harbor Blvd' 같은 것은 항만이 아니다 → 교통 판정 뒤에 본다
+  const road = cam.liveKind ? cam.liveKind === 'traffic' || cam.liveKind === 'railway'
+    : cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || !!cam.categories?.includes('traffic');
+  if (road) return 'traffic';
+  if (isPortCam(cam)) return 'port';
+  if (isAnimalCam(cam)) return 'animal';
+  if (cam.liveKind) return LIVE_SCENIC.has(cam.liveKind) ? 'scenic' : 'webcam';
   if (cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || cam.categories?.includes('traffic')) return 'traffic';
   // SkylineWebcams·EarthCam(색인된 유튜브 웹캠 포함)은 관광지 전경 중심, Windy 는 카테고리로 판정
   if (cam.source === 'skyline' || cam.source === 'earthcam') return 'scenic';
-  if (cam.embedUrl?.includes('youtube')) return 'broadcast';
   if (cam.type === 'city' || cam.categories?.some((c) => SCENIC_CATEGORIES.has(c))) return 'scenic';
   return 'webcam';
 }
@@ -997,30 +1041,7 @@ export function getCCTVCount(): number {
   return _allCCTVsSnapshot.length;
 }
 
-// ── CCTV 즐겨찾기 (localStorage) ────────────────────────
-const FAV_KEY = 'geovision-cctv-favorites';
-
-export function getFavorites(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
-  } catch { return []; }
-}
-
-export function toggleFavorite(id: string): boolean {
-  const favs = getFavorites();
-  const idx = favs.indexOf(id);
-  if (idx >= 0) {
-    favs.splice(idx, 1);
-  } else {
-    favs.push(id);
-  }
-  localStorage.setItem(FAV_KEY, JSON.stringify(favs));
-  return idx < 0; // true = added, false = removed
-}
-
-export function isFavorite(id: string): boolean {
-  return getFavorites().includes(id);
-}
+// CCTV 즐겨찾기는 providers/favorites.ts (계정별 서버 저장, 2026-12-18)
 
 /** 명소 이름(WORLD_LANDMARKS.name) → 그 명소를 비추는 카메라 (2026-12-12 '주요 명소' 카드).
  *  바로 재생되는 것(유튜브·국내 실시간) → Windy → 정지화면 → 공식 페이지 연결 순. 재생 불가로 빠진 것은 제외. */
@@ -1040,8 +1061,7 @@ export function scenicCities(): ScenicCity[] {
     const city = c.city?.trim();
     if (!city || !c.country) continue;
     const k = cctvKindOf(c);
-    // 유튜브 방송은 도시를 비추는 것(type city)만 전경으로 친다
-    if (!(k === 'scenic' || (k === 'broadcast' && c.type === 'city'))) continue;
+    if (k !== 'scenic') continue;
     const key = `${c.country}|${city.toLowerCase()}`;
     // 외부 카메라는 나라를 'South Korea' 같은 이름으로 줄 때가 있다 — 2글자 코드만 대문자로, 이름은 그대로
     const g = m.get(key) ?? { cc: /^[a-z]{2}$/i.test(c.country) ? c.country.toUpperCase() : c.country, city, lat: c.lat, lng: c.lng, cams: [] };

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMe } from '@/lib/me';
 import { t, useLang } from '@/i18n/publicI18n';
 import { LanguageSelect } from './PublicAbout';
 
@@ -8,12 +9,9 @@ const PROVIDER: Record<string, string> = { google: 'Google', github: 'GitHub', k
 
 export default function PublicAccount() {
   const lang = useLang();
-  const [me, setMe] = useState<Me | null>(null);
+  const me: Me | null = useMe().me;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => setMe(d.user)).catch(() => setMe(null));
-  }, []);
 
   async function remove() {
     setBusy(true);

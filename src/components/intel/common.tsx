@@ -9,6 +9,7 @@ import { getAllCCTVs, subscribeAllCCTVs, setSelectedCCTV, type CCTVData } from '
 import { flyTo, type EventKind, type Severity, type IntelEvent } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { t } from '@/i18n/publicI18n';
+import { camName } from '@/i18n/camNames';
 
 export const KIND_META: Record<EventKind, { icon: LucideIcon; label: string }> = {
   quake: { icon: Activity, label: '지진' },
@@ -162,7 +163,10 @@ export function useNearbyCctvs(lat: number | undefined, lng: number | undefined,
 
 /** 카메라 이름의 이모지·장식 기호를 걷어내고, 비면 도시 이름으로 */
 export function cleanName(c: CCTVData) {
-  const n = c.name.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s+/g, ' ').trim();
+  const n = camName(c).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '')
+    // 이름 뒤 주소 꼬리(［杉並区大宮2-26］)·관리 번호(st250523)는 빼고 장소 이름만(2026-12-18)
+    .replace(/［[^］]*\d[^］]*］/g, '').replace(/\s+st\d{6}\b/gi, '')
+    .replace(/\s+/g, ' ').trim();
   return n || c.city || t('생중계');
 }
 
@@ -184,7 +188,7 @@ export function NearbyCctvButtons({ lat, lng, onShown }: { lat?: number; lng?: n
             onShown?.('카메라 위치를 지도에 표시했습니다');
           }}
           onKeyDown={(e) => e.stopPropagation()}
-          aria-label={`근처 생중계 보기: ${c.name}, ${Math.round(c.km)}킬로미터`}
+          aria-label={`근처 생중계 보기: ${cleanName(c)}, ${Math.round(c.km)}킬로미터`}
           className="w-full flex items-center gap-2 px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 border border-white/10
             text-[11px] text-zinc-200 text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >

@@ -81,7 +81,11 @@ for (const c of cams) {
 }
 
 const hasVideo = (r) => !!(r.hlsUrl || (r.embedUrl && r.src !== 'windy'));
-const isScenic = (r) => SCENIC_SRC.has(r.src) || (r.src === 'livecams' && !['traffic', 'railway'].includes(r.kind));
+// 관광명소 = 경치·명소 장면만(2026-12-18 사용자 지적: '명소라면서 주소가 나옴' — 태양광 발전소 감시·하천 감시국·공사·날씨·공항 카메라가 섞여 있었다).
+// 화면 쪽 LIVE_SCENIC(src/providers/CCTVProvider.ts)+항구와 같은 장면 목록, 이름이 감시·발전소면 빼고
+const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano', 'harbor']);
+const NOT_SIGHT_RE = /監視局|監視カメラ|태양광|발전소|solar (farm|plant|park)/i;
+const isScenic = (r) => SCENIC_SRC.has(r.src) || (r.src === 'livecams' && LIVE_SCENIC.has(r.kind) && !NOT_SIGHT_RE.test(r.name || ''));
 const tileOf = (r) => `${Math.floor(r.lat / TILE)}_${Math.floor(r.lng / TILE)}`;
 
 const dataDir = path.join(OUT, 'data');
@@ -97,8 +101,19 @@ for (const [k, list] of tiles) {
   fs.writeFileSync(path.join(camsDir, `${k}.json`), JSON.stringify({ items: list }));
 }
 
-const index = rows.map((r) => [r.id, r.name || '', r.city || '', r.country || '', ccOf(r.country), Math.round(r.lat * 1e3) / 1e3, Math.round(r.lng * 1e3) / 1e3,
-  (isScenic(r) ? 1 : 0) | (hasVideo(r) ? 2 : 0)]);
+// 새로 추가된 카메라(최근 3일, server/firstSeen.mjs 와 같은 기준)만 9번째 칸에 들어온 시각(초) — 목록 맨 위 '새로 추가'용.
+// 전부 적으면 색인이 1MB 넘게 커져서 최근 것만. 기록에 아직 없는 카메라 = 서버가 아직 못 본 새것 → 지금 시각
+const NEW_SEC = 3 * 86400;
+const firstSeen = read('cam_first_seen.json', { ids: null }).ids;
+const nowSec = Math.floor(Date.now() / 1000);
+const addedOf = (id) => { if (!firstSeen) return 0; const t = id in firstSeen ? firstSeen[id] : nowSec; return t && nowSec - t < NEW_SEC ? t : 0; };
+const index = rows.map((r) => {
+  const row = [r.id, r.name || '', r.city || '', r.country || '', ccOf(r.country), Math.round(r.lat * 1e3) / 1e3, Math.round(r.lng * 1e3) / 1e3,
+    (isScenic(r) ? 1 : 0) | (hasVideo(r) ? 2 : 0)];
+  const t = addedOf(r.id); if (t) row.push(t);
+  return row;
+});
+stats.newCams = index.filter((r) => r.length > 8).length;
 // 색인 좌표를 반올림하면 조각 경계에서 다른 조각을 가리킬 수 있다 → 반올림한 좌표가 같은 조각인지 확인하고, 아니면 원래 좌표를 쓴다
 for (let i = 0; i < index.length; i++) {
   const r = rows[i], ix = index[i];
@@ -119,6 +134,15 @@ for (const [id, e] of Object.entries(st.cameras || {})) {
   status[id] = [e.ok && !dead ? 1 : 0, e.useId, e.live ? 1 : 0];
 }
 fs.writeFileSync(path.join(dataDir, 'status.json'), JSON.stringify({ updatedAt: st.updatedAt || 0, summary: { ...(st.summary || {}), reportedHidden: hidden }, cameras: status }));
+
+// 뉴스·라디오 (2026-12-18) — 서버 중계(px=1: http 주소·CORS 막힌 HLS·UA/리퍼러 필요)가 없어도 브라우저가 바로 여는 것만
+const radioDb = read('radio.json', { stations: [] });
+const radio = (radioDb.stations || []).filter((s) => !s.px);
+fs.writeFileSync(path.join(dataDir, 'radio.json'), JSON.stringify({ updatedAt: radioDb.updatedAt || 0, source: radioDb.source || 'radio-browser.info', stations: radio }));
+const tvDb = read('news_tv.json', { channels: [] });
+const tv = [...(tvDb.yt || []), ...(tvDb.channels || [])].filter((c) => !c.px).map(({ ua, ref, ...rest }) => rest);
+fs.writeFileSync(path.join(dataDir, 'newstv.json'), JSON.stringify({ updatedAt: tvDb.updatedAt || 0, source: tvDb.source || 'iptv-org', channels: tv }));
+stats.radio = radio.length; stats.newsTv = tv.length;
 
 const bySrc = {};
 for (const r of rows) bySrc[r.src] = (bySrc[r.src] || 0) + 1;

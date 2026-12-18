@@ -29,14 +29,19 @@ interface AppState {
   activeOverlays: string[];
   /** CCTV 중 랜드마크를 비추는 카메라만 지도에 표시 (2026-12-12) */
   cctvLandmarkOnly: boolean;
-  /** 지도에 보일 CCTV 종류 (명소·방송·교통·웹캠) — 2026-12-12 레이어 선택, 브라우저에 저장 */
+  /** 지도에 보일 CCTV 종류 (명소·교통·항만·전경·동물·날씨기타) — 2026-12-12 레이어 선택, 브라우저에 저장 */
   cctvKinds: string[];
   toggleCctvKind: (kind: string) => void;
   /** CCTV 가 꺼진 상태에서 종류 칩을 누르면: CCTV 켜기 + 그 종류 하나만 */
   onlyCctvKind: (kind: string) => void;
+  /** 모든 종류 켜기(+CCTV 켜기) — 지도 위 종류 토글의 '전체' (2026-12-18) */
+  allCctvKinds: () => void;
   /** 내 근처 CCTV 창 열림 (2026-12-12) */
   nearbyCctvOpen: boolean;
   setNearbyCctvOpen: (open: boolean) => void;
+  /** 장소 검색·길찾기 창 — 같은 자리(화면 아래)라 내 근처 창과 하나만 연다 (2026-12-18) */
+  searchRouteOpen: boolean;
+  setSearchRouteOpen: (open: boolean) => void;
   /** 노출된 내 카메라 점검 창 (2026-12-12) */
   exposureOpen: boolean;
   setExposureOpen: (open: boolean) => void;
@@ -64,7 +69,7 @@ interface AppState {
   setRegionFocus: (f: { lat: number; lng: number; radiusKm: number; label?: string } | null) => void;
   /** 지도에 짚어 줄 한 지점(근처 사건·근처 생중계를 눌렀을 때) — 고리 + 이름표 */
   mapFocus: { id: string; lat: number; lng: number; label: string } | null;
-  /** 국경선·나라 이름(한국어) 표시 — 기본 켬 */
+  /** 국경선·나라 이름·지명(시도·도시·시군구) 표시 — 기본 켬 */
   showBorders: boolean;
   toggleBorders: () => void;
   setMapFocus: (f: { id: string; lat: number; lng: number; label: string } | null) => void;
@@ -122,7 +127,7 @@ const savePresetsToStorage = (presets: Record<string, Record<string, number>>) =
 };
 
 const CCTV_KINDS_KEY = 'geovision-cctv-kinds';
-const ALL_CCTV_KINDS = ['landmark', 'broadcast', 'traffic', 'scenic', 'webcam'];
+const ALL_CCTV_KINDS = ['landmark', 'traffic', 'port', 'scenic', 'animal', 'webcam'];
 function loadCctvKinds(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(CCTV_KINDS_KEY) || 'null');
@@ -130,6 +135,11 @@ function loadCctvKinds(): string[] {
       const ok = v.filter((k) => ALL_CCTV_KINDS.includes(k));
       // '전경' 추가 전(4종)에 웹캠을 켜 둔 사람은 전경도 켠다 — 전경은 예전 웹캠에서 갈라져 나온 것
       if (ok.includes('webcam') && !v.includes('scenic')) ok.push('scenic');
+      // '항만' 추가 전(2026-12-18)에 전경을 켜 둔 사람은 항만도 켠다 — 항만은 전경에서 갈라져 나온 것
+      if (ok.includes('scenic') && !v.includes('port')) ok.push('port');
+      // '방송' 폐지·'동물' 분리(2026-12-18): 방송 카메라는 전경·날씨·기타로 옮겨 갔고 동물은 기타에서 갈라져 나왔다
+      if (v.includes('broadcast') && !ok.includes('scenic')) ok.push('scenic');
+      if ((ok.includes('webcam') || v.includes('broadcast')) && !v.includes('animal') && !ok.includes('animal')) ok.push('animal');
       if (ok.length) return ok;
     }
   } catch { /* ignore */ }
@@ -162,8 +172,18 @@ export const useAppStore = create<AppState>((set) => ({
         ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
       };
     }),
+  allCctvKinds: () =>
+    set((state) => {
+      try { localStorage.setItem(CCTV_KINDS_KEY, JSON.stringify(ALL_CCTV_KINDS)); } catch { /* ignore */ }
+      return {
+        cctvKinds: [...ALL_CCTV_KINDS],
+        ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
+      };
+    }),
   nearbyCctvOpen: false,
-  setNearbyCctvOpen: (open) => set({ nearbyCctvOpen: open }),
+  setNearbyCctvOpen: (open) => set(open ? { nearbyCctvOpen: true, searchRouteOpen: false } : { nearbyCctvOpen: false }),
+  searchRouteOpen: false,
+  setSearchRouteOpen: (open) => set(open ? { searchRouteOpen: true, nearbyCctvOpen: false } : { searchRouteOpen: false }),
   exposureOpen: false,
   setExposureOpen: (open) => set({ exposureOpen: open }),
   activeFilters: [],
