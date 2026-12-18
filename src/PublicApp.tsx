@@ -11,11 +11,15 @@ import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/i
 import { CCTV_KINDS, CCTV_KIND_COLOR, getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
 import { t, useLang } from './i18n/publicI18n';
+import { useRadioStore } from './store/useRadioStore';
+import { useNewsTvStore } from './store/useNewsTvStore';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 const SearchRoutePanel = lazy(() => import('./components/SearchRoutePanel'));
+const NewsRadioCard = lazy(() => import('./components/NewsRadioCard'));
+const NewsTvPlayer = lazy(() => import('./components/NewsTvPlayer'));
 
 /** 지도 점 색 — Globe.tsx CCTV 점 색 규칙과 같다 */
 const DOTS: { color: string; label: string; star?: boolean }[] = CCTV_KINDS.map((k) => ({ color: CCTV_KIND_COLOR[k.id], label: k.label, star: k.id === 'landmark' }));
@@ -70,8 +74,8 @@ function flyHome() {
 }
 
 /**
- * 공개판(Vercel) 화면 (2026-12-18) — 지구본 + CCTV 만.
- * 사건·항공기·뉴스 등 서버(max)가 있어야 하는 기능은 싣지 않는다.
+ * 공개판(Vercel) 화면 (2026-12-18) — 지구본 + CCTV + 세계 뉴스·라디오.
+ * 사건·항공기·AI 분석 등 서버(max)가 있어야 하는 기능은 싣지 않는다. 뉴스·라디오는 정적 목록(data/newstv.json·radio.json).
  */
 export default function PublicApp() {
   const lang = useLang();
@@ -82,6 +86,10 @@ export default function PublicApp() {
   const card = useSyncExternalStore(subscribeSideCard, getOpenSideCard);
   // 재생 창이 떠 있으면 범례는 창 뒤에 깔린다(1440 폭 등) → 숨긴다. 창을 닫으면 다시 보임
   const playing = useSyncExternalStore(subscribeMultiCCTVs, getMultiCCTVs).length > 0;
+  // 뉴스·라디오 재생 창이 떠 있으면 폰에서는 그 창이 아래 종류 막대 자리를 덮는다 → 막대를 숨긴다
+  const radioOn = !!useRadioStore((s) => s.current);
+  const tvOn = !!useNewsTvStore((s) => s.current);
+  const mediaOn = radioOn || tvOn;
   // 처음 온 사람은 CCTV 목록 카드를 열어 둔다 — 무엇을 할 수 있는지 바로 보이게
   useEffect(() => {
     try { if (localStorage.getItem('gv.sideCard') === null) openSideCard('landmarks'); } catch { /* 저장소 없음 */ }
@@ -126,8 +134,8 @@ export default function PublicApp() {
       )}
       {/* CCTV 종류 토글(2026-12-18) — PC 는 지도 아래 가운데, 폰은 아래 버튼 줄 바로 위(가로로 밀어 봄). 서랍이 열리면 숨긴다 */}
       {!mobileOpen && (
-        <div className="fixed z-30 left-3 right-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)] flex justify-center
-          md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)]">
+        <div className={`fixed z-30 left-3 right-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)] flex justify-center
+          md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)] ${mediaOn ? 'max-md:hidden' : ''}`}>
           <CctvKindBar className="max-w-full" />
         </div>
       )}
@@ -145,6 +153,8 @@ export default function PublicApp() {
         <ErrorBoundary label={t('카메라 보기')}><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
         <SearchRoutePanel />
+        <ErrorBoundary label={t('뉴스·라디오')}><NewsRadioCard /></ErrorBoundary>
+        <ErrorBoundary label={t('뉴스·라디오')}><NewsTvPlayer /></ErrorBoundary>
       </Suspense>
     </main>
   );

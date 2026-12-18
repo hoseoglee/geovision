@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { PUBLIC, PUBLIC_DATA } from '@/publicMode';
+import { regionName } from '@/i18n/publicI18n';
 
 /** 뉴스 라디오 방송국 — server/radio.mjs 가 만드는 짧은 키 그대로 */
 export interface RadioStation {
@@ -42,8 +44,9 @@ export const radioPlayUrl = (s: RadioStation) =>
   s.px ? `${import.meta.env.BASE_URL}api/radio/stream?id=${encodeURIComponent(s.id)}` : s.u;
 
 let regionKo: Intl.DisplayNames | null = null;
-/** 나라 이름을 한국어로 — 코드가 이상하면 원래 영문 이름 */
+/** 나라 이름을 한국어로(공개판은 고른 화면 언어로) — 코드가 이상하면 원래 영문 이름 */
 export function countryKo(s: Pick<RadioStation, 'cc' | 'cn'>): string {
+  if (PUBLIC) return regionName(s.cc) || s.cn || s.cc || '—';
   try {
     regionKo ??= new Intl.DisplayNames(['ko'], { type: 'region' });
     return (s.cc && regionKo.of(s.cc)) || s.cn || '나라 정보 없음';
@@ -61,10 +64,11 @@ export const useRadioStore = create<RadioState>((set, get) => ({
     if (get().loaded === 'loading' || get().loaded === 'ok') return;
     set({ loaded: 'loading' });
     try {
-      const r = await fetch(`${import.meta.env.BASE_URL}api/radio/stations`);
+      // 공개판(2026-12-18): 서버가 없어 max 가 내보낸 정적 목록(바로 재생되는 방송만)을 읽는다
+      const r = await fetch(PUBLIC ? `${PUBLIC_DATA}radio.json` : `${import.meta.env.BASE_URL}api/radio/stations`);
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json() as { updatedAt: number; stations: RadioStation[] };
-      set({ stations: j.stations || [], updatedAt: j.updatedAt || 0, loaded: 'ok' });
+      set({ stations: (j.stations || []).filter((x) => !PUBLIC || !x.px), updatedAt: j.updatedAt || 0, loaded: 'ok' });
     } catch { set({ loaded: 'error' }); }
   },
   select: (s) => set({ current: s, status: s ? 'loading' : 'idle', minimized: false }),
