@@ -5774,6 +5774,28 @@ export const LANDMARK_CCTVS: CCTVData[] = [
     type: 'landmark',
     source: 'windy',
   },
+  {
+    id: 'lm-kr-sokcho-beach-fehpiqUmdl0',
+    name: '실시간 속초바다',
+    city: '속초해수욕장',
+    country: 'KR',
+    lat: 38.189395,
+    lng: 128.604943,
+    embedUrl: 'https://www.youtube.com/embed/fehpiqUmdl0?autoplay=1&mute=1',
+    type: 'landmark',
+    source: 'youtube',
+  },
+  {
+    id: 'lm-kr-sokcho-beach-68PajqkhL0w',
+    name: '속초 겨울은 추워야한다 #원주 #쇼츠라이브 #세로라이브  #라이브 #부천 #속초 #신입 #남대문 #비제이 #전주 #다이어트 #소통 #노숙 #야방 #실시간 #여행 ',
+    city: '속초해수욕장',
+    country: 'KR',
+    lat: 38.186793,
+    lng: 128.604965,
+    embedUrl: 'https://www.youtube.com/embed/68PajqkhL0w?autoplay=1&mute=1',
+    type: 'landmark',
+    source: 'youtube',
+  },
 ];
 
 /** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */
@@ -7041,4 +7063,5 @@ export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: 
   { cc: 'KR', country: '한국', name: '남이섬', lat: 37.791, lng: 127.525, cams: 0, at: 1797088638 },
   { cc: 'US', country: '미국', name: '아스펜 마운틴', lat: 39.1645, lng: -106.8201, cams: 3, at: 1797526836 },
   { cc: 'KR', country: '한국', name: '포항 호미곶', lat: 36.0557, lng: 129.5534, cams: 2, at: 1797583832 },
+  { cc: 'KR', country: '한국', name: '속초해수욕장', lat: 38.1881, lng: 128.6057, cams: 2, at: 1797526794 },
 ];
