@@ -81,7 +81,11 @@ for (const c of cams) {
 }
 
 const hasVideo = (r) => !!(r.hlsUrl || (r.embedUrl && r.src !== 'windy'));
-const isScenic = (r) => SCENIC_SRC.has(r.src) || (r.src === 'livecams' && !['traffic', 'railway'].includes(r.kind));
+// 관광명소 = 경치·명소 장면만(2026-12-18 사용자 지적: '명소라면서 주소가 나옴' — 태양광 발전소 감시·하천 감시국·공사·날씨·공항 카메라가 섞여 있었다).
+// 화면 쪽 LIVE_SCENIC(src/providers/CCTVProvider.ts)+항구와 같은 장면 목록, 이름이 감시·발전소면 빼고
+const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano', 'harbor']);
+const NOT_SIGHT_RE = /監視局|監視カメラ|태양광|발전소|solar (farm|plant|park)/i;
+const isScenic = (r) => SCENIC_SRC.has(r.src) || (r.src === 'livecams' && LIVE_SCENIC.has(r.kind) && !NOT_SIGHT_RE.test(r.name || ''));
 const tileOf = (r) => `${Math.floor(r.lat / TILE)}_${Math.floor(r.lng / TILE)}`;
 
 const dataDir = path.join(OUT, 'data');

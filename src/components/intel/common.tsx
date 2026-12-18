@@ -163,7 +163,10 @@ export function useNearbyCctvs(lat: number | undefined, lng: number | undefined,
 
 /** 카메라 이름의 이모지·장식 기호를 걷어내고, 비면 도시 이름으로 */
 export function cleanName(c: CCTVData) {
-  const n = camName(c).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s+/g, ' ').trim();
+  const n = camName(c).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '')
+    // 이름 뒤 주소 꼬리(［杉並区大宮2-26］)·관리 번호(st250523)는 빼고 장소 이름만(2026-12-18)
+    .replace(/［[^］]*\d[^］]*］/g, '').replace(/\s+st\d{6}\b/gi, '')
+    .replace(/\s+/g, ' ').trim();
   return n || c.city || t('생중계');
 }
 

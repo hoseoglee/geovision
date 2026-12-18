@@ -367,7 +367,11 @@ export function ccOf(country) {
   return CC_BY_NAME.get(c.toLowerCase()) || c || '??';
 }
 const SCENIC_SRC = new Set(['skyline', 'earthcam', 'earthcamdir', 'windy']);
-const isScenic = (c) => SCENIC_SRC.has(c.src) || (c.src === 'livecams' && !['traffic', 'railway'].includes(c.kind));
+// 관광명소 = 경치·명소 장면만(2026-12-18 사용자 지적: '명소라면서 주소가 나옴' — 태양광 발전소 감시·하천 감시국·공사·날씨·공항 카메라가 섞여 있었다).
+// 화면 쪽 LIVE_SCENIC(src/providers/CCTVProvider.ts)+항구와 같은 장면 목록, 이름이 감시·발전소면 빼고
+const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano', 'harbor']);
+const NOT_SIGHT_RE = /監視局|監視カメラ|태양광|발전소|solar (farm|plant|park)/i;
+const isScenic = (c) => SCENIC_SRC.has(c.src) || (c.src === 'livecams' && LIVE_SCENIC.has(c.kind) && !NOT_SIGHT_RE.test(c.name || ''));
 // sniffOk = 실제 브라우저(scripts/cam-sniff.mjs 야간 일괄)가 원본 페이지에서 영상을 찾은 카메라 — '실시간' 표시를 추정이 아닌 확인으로
 const hasVideo = (c) => !!(c.hlsUrl || (c.embedUrl && c.src !== 'windy') || /youtu/.test(c.pageUrl || '') || c.src === 'skyline' || c.src === 'earthcam' || c.sniffOk);
 const SNIFF_FILE = path.join(STATE_DIR, 'cam_sniff.json');
