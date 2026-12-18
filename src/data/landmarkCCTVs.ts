@@ -5845,6 +5845,29 @@ export const LANDMARK_CCTVS: CCTVData[] = [
     type: 'landmark',
     source: 'windy',
   },
+  {
+    id: 'lm-kr-homigot-pohang-r06QHbh05qM',
+    name: '포항실시간 호미곶광장라이브 Live Cam I "Homigot Sunrise Square", Pohang,Korea I 포항호미곶해맞이광장 포항일출 포항바다 포항',
+    city: '포항 호미곶',
+    country: 'KR',
+    lat: 36.056995,
+    lng: 129.552643,
+    embedUrl: 'https://www.youtube.com/embed/r06QHbh05qM?autoplay=1&mute=1',
+    type: 'landmark',
+    source: 'youtube',
+  },
+  {
+    id: 'lm-windy-1650762638',
+    name: 'Homigot-myeon › East: Goraemaeul-gil',
+    city: 'Homigot-myeon',
+    country: 'KR',
+    lat: 36.03542,
+    lng: 129.57755,
+    embedUrl: 'https://webcams.windy.com/webcams/public/embed/player/1650762638/day',
+    thumbnailUrl: 'https://imgproxy.windy.com/_/preview/plain/current/1650762638/original.jpg?v=2',
+    type: 'landmark',
+    source: 'windy',
+  },
 ];
 
 /** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */
@@ -6826,4 +6849,5 @@ export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: 
   { cc: 'KR', country: '한국', name: '동대문디자인플라자', lat: 37.5665, lng: 127.0092, cams: 2, at: 1797088632 },
   { cc: 'KR', country: '한국', name: '남이섬', lat: 37.791, lng: 127.525, cams: 0, at: 1797088638 },
   { cc: 'US', country: '미국', name: '아스펜 마운틴', lat: 39.1645, lng: -106.8201, cams: 3, at: 1797526836 },
+  { cc: 'KR', country: '한국', name: '포항 호미곶', lat: 36.0557, lng: 129.5534, cams: 2, at: 1797583832 },
 ];
