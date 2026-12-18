@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Volume2 } from 'lucide-react';
 import { t, useLang } from '@/i18n/publicI18n';
 
 /**
@@ -7,7 +8,7 @@ import { t, useLang } from '@/i18n/publicI18n';
  * YouTube 오류 화면이 그대로 떴다. 실패하면 → 최신 정지 화면 + 'YouTube에서 보기' 로 바꾸고 서버에 신고한다.
  */
 
-type YTPlayer = { destroy(): void; mute(): void; playVideo(): void; setPlaybackQuality?(q: string): void };
+type YTPlayer = { destroy(): void; mute(): void; unMute(): void; playVideo(): void; getPlayerState?(): number; setPlaybackQuality?(q: string): void };
 type YTNamespace = { Player: new (el: HTMLElement, opts: unknown) => YTPlayer };
 declare global {
   interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void }
@@ -43,8 +44,10 @@ const REASON: Record<number, string> = {
 
 const START_TIMEOUT_MS = 25_000;
 
-export default function YouTubeLive({ videoId, width, height, title, onFail, onRetry, renderScale = 1, qualityHint }: {
+export default function YouTubeLive({ videoId, width, height, title, onFail, onRetry, renderScale = 1, qualityHint, sound = true }: {
   videoId: string; width: number; height: number; title: string;
+  /** 소리 있게 시작(기본). 동시 보기 칸은 false — 여러 대 소리가 겹치지 않게 */
+  sound?: boolean;
   /** 1 보다 작으면 플레이어를 그만큼 작게 만들고 화면에서만 키운다(동시 보기 트래픽 절약) */
   renderScale?: number;
   /** YouTube 에 건네는 화질 희망값(무시될 수 있음) */
@@ -63,9 +66,13 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
   const retryRef = useRef<HTMLButtonElement>(null);
   const loadingRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
+  // 브라우저가 소리 있는 자동 재생을 막아 소리 없이 튼 상태 → [소리 켜기] 표시
+  const [mutedFallback, setMutedFallback] = useState(false);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
 
   useEffect(() => { setFailCode(null); setThumbOk(true); }, [videoId]);
-  useEffect(() => { setPlaying(false); }, [videoId, attempt]);
+  useEffect(() => { setPlaying(false); setMutedFallback(false); }, [videoId, attempt]);
   // 다시 시도 직후: 누른 버튼이 사라지므로 '다시 연결하는 중' 표시로 키보드 초점을 옮긴다
   useEffect(() => { if (attempt > 0) loadingRef.current?.focus({ preventScroll: true }); }, [attempt]);
 
@@ -80,6 +87,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
     const host = hostRef.current; if (!host) return;
     let player: YTPlayer | null = null;
     let done = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
     const fail = (code: number) => {
       if (done) return; done = true;
       clearTimeout(timer);
@@ -93,9 +101,19 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
       if (done) return;
       player = new YT.Player(el, {
         width: sizeRef.current.width, height: sizeRef.current.height, videoId,
-        playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0 },
+        playerVars: { autoplay: 1, mute: soundRef.current ? 0 : 1, playsinline: 1, rel: 0 },
         events: {
-          onReady: (e: { target: YTPlayer }) => { e.target.mute(); if (hintRef.current) try { e.target.setPlaybackQuality?.(hintRef.current); } catch { /* 지원 안 함 */ } e.target.playVideo(); },
+          onReady: (e: { target: YTPlayer }) => {
+            const p = e.target;
+            if (hintRef.current) try { p.setPlaybackQuality?.(hintRef.current); } catch { /* 지원 안 함 */ }
+            if (!soundRef.current) { p.mute(); p.playVideo(); return; }
+            // 소리 있게 먼저 시도(2026-12-18 사용자 요청) — 브라우저가 막아 2.5초 안에 재생이 안 되면 소리 없이 틀고 [소리 켜기]
+            p.unMute(); p.playVideo();
+            fallbackTimer = setTimeout(() => {
+              let st = -1; try { st = p.getPlayerState?.() ?? -1; } catch { /* 이미 제거됨 */ }
+              if (st !== 1 && st !== 3) { try { p.mute(); p.playVideo(); setMutedFallback(true); } catch { /* 이미 제거됨 */ } }
+            }, 2500);
+          },
           // 1=재생 중, 3=버퍼링 — 둘 다 '살아 있음'으로 보고 시간 초과 감시를 끈다
           onStateChange: (e: { data: number }) => { if (e.data === 1 || e.data === 3) { done = true; clearTimeout(timer); setPlaying(true); } },
           onError: (e: { data: number }) => fail(e.data),
@@ -103,7 +121,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
       });
       playerRef.current = player;
     }).catch(() => fail(-2));
-    return () => { playerRef.current = null; done = true; clearTimeout(timer); try { player?.destroy(); } catch { /* 이미 제거됨 */ } host.replaceChildren(); };
+    return () => { playerRef.current = null; done = true; clearTimeout(timer); clearTimeout(fallbackTimer); try { player?.destroy(); } catch { /* 이미 제거됨 */ } host.replaceChildren(); };
     // onFail 은 매 렌더 새 함수라 의존성에서 뺀다 (재생성 → 플레이어 재시작 방지)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId, attempt]);
@@ -124,6 +142,12 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
       <div style={{ width, height, overflow: 'hidden' }} hidden={failCode !== null}>
         <div ref={hostRef} style={{ width: sw, height: sh, transform: renderScale < 1 ? `scale(${width / sw}, ${height / sh})` : undefined, transformOrigin: '0 0' }} title={title} />
       </div>
+      {mutedFallback && failCode === null && (
+        <button type="button" onClick={() => { try { playerRef.current?.unMute(); } catch { /* 준비 전 */ } setMutedFallback(false); }}
+          className="absolute top-2 right-2 h-9 px-3 flex items-center gap-1.5 rounded-lg bg-black/70 text-[12px] text-zinc-100 hover:bg-black/85 font-sans focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+          <Volume2 size={14} aria-hidden="true" />{t('소리 켜기')}
+        </button>
+      )}
       {attempt > 0 && failCode === null && !playing && (
         <div ref={loadingRef} tabIndex={-1} role="status" className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 text-[11px] text-zinc-300 font-sans outline-none pointer-events-none">
           <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>

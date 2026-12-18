@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 
 const STREAMS = [
-  { id: 'nasatv', label: 'NASA TV', src: 'https://video.ibm.com/embed/9408562?autoplay&mute' },
+  { id: 'nasatv', label: 'NASA TV', src: 'https://video.ibm.com/embed/9408562?autoplay' },
   { id: 'iss-tracker', label: 'ISS Tracker', src: 'https://isstracker.spaceflight.esa.int/' },
 ];
 
