@@ -89,10 +89,11 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
 
   // 새로 추가된 카메라(최근 3일) — 나라 목록 맨 위에 따로 묶어 보여 준다(2026-12-18 사용자 요청)
   const [fresh, setFresh] = useState<CCTVData[]>([]);
+  const [freshTotal, setFreshTotal] = useState(0);
   const [freshLimit, setFreshLimit] = useState(NEW_SHOW);
   useEffect(() => {
     let alive = true;
-    api(`scope=${scope}&new=1`).then((r) => { if (alive && r?.items) setFresh(r.items.map(toExtraCCTV).filter(isNewCam).sort(byNewThenVideo)); });
+    api(`scope=${scope}&new=1`).then((r) => { if (alive && r?.items) { setFresh(r.items.map(toExtraCCTV).filter(isNewCam).sort(byNewThenVideo)); setFreshTotal(r.total); } });
     return () => { alive = false; };
   }, [scope]);
 
@@ -161,7 +162,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
     <section className="mb-3 p-2 rounded-lg border border-sky-300/25 bg-sky-300/[0.05]" aria-label={t('새로 추가된 카메라')}>
       <h3 className="flex flex-wrap items-baseline gap-x-1.5 mb-1 text-[12px] font-medium text-sky-200">
         <span className="inline-flex items-center gap-1.5"><Sparkles size={13} aria-hidden="true" />{t('새로 추가된 카메라')}</span>
-        <span className="font-normal text-[11px] text-zinc-400">{t('최근 3일 · {n}대 · 최근 것부터', { n: freshHere.length.toLocaleString() })}</span>
+        <span className="font-normal text-[11px] text-zinc-400">{t('최근 3일 · {n}대 · 최근 것부터', { n: (cc ? freshHere.length : Math.max(freshTotal, freshHere.length)).toLocaleString() })}</span>
       </h3>
       <CamList items={freshHere} limit={freshLimit} onMore={() => setFreshLimit((n) => n + 20)} loading={false} query="" flat />
     </section>
@@ -281,9 +282,10 @@ function CamList({ items, limit, onMore, loading, query, flat }: { items: CCTVDa
   }
   return (
     <div>
-      <p className="mb-1.5 text-[11px] text-zinc-500" aria-live="polite">
+      {/* 새로 추가 묶음(flat)은 위 제목에 대수가 있어 안내 줄을 빼고, 같이 보기 한도 알림만 */}
+      {(!flat || fullMsg) && <p className="mb-1.5 text-[11px] text-zinc-500" aria-live="polite">
         {fullMsg ? t('같이 보기는 {n}대까지입니다 — 하나를 빼고 고르세요', { n: MULTI_MAX }) : t('{n}대 · 이름 = 바로 보기 · 네모 = 여러 대 같이 보기', { n: items.length.toLocaleString() })}
-      </p>
+      </p>}
       {groups.map(([city, cams]) => (
         <section key={city} className="mb-2" aria-label={city === NEW_GROUP ? t('새로 추가된 카메라') : city}>
           {city === NEW_GROUP
