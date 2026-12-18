@@ -80,6 +80,17 @@ def load_landmarks() -> list[dict]:
     return out
 
 
+# 명소가 아닌 시설 카메라 — 이름에 명소 낱말이 들어가도 그 명소를 비추지 않는다
+# (2026-12-18 '베르사유 궁전'에 6km 떨어진 'Aérodrome de Paris-Saclay-Versailles' 비행장 카메라가 붙어 '이미 지도에 있음'으로 잘못 안내)
+NOT_LANDMARK = re.compile(r"airport|aéroport|aeroport|aerodrome|aérodrome|aero ?club|aéro ?club|airfield|flugplatz|flughafen|heliport|공항|비행장|空港", re.I)
+# 공항 자체가 볼거리인 명소(마호 비치 = 활주로 옆 해변)는 예외
+AIRPORT_LANDMARKS = {"SX:마호 비치"}
+
+
+def not_lm(lm: dict, title: str) -> bool:
+    return lm["key"] not in AIRPORT_LANDMARKS and bool(NOT_LANDMARK.search(title))
+
+
 def kw_hit(text: str, kws: list[str]) -> str | None:
     t = text.lower()
     for k in kws:
@@ -173,6 +184,8 @@ def main() -> int:
         linked = []
         for c in existing:
             d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
+            if not_lm(lm, c["title"]):
+                continue
             hit = kw_hit(c["title"], lm["kw"])
             if (hit and d <= 40) or d <= 0.6:
                 linked.append({"id": c["id"], "alive": c["alive"], "km": round(d, 2), "hit": hit})
@@ -188,7 +201,7 @@ def main() -> int:
                     if len(added) + alive_n >= WANT + 1:
                         break
                     full = f"{title} {ch}"
-                    if vid in used_vids or not kw_hit(full, lm["kw"]) or not CAM_WORD.search(full) or BAD_WORD.search(title):
+                    if vid in used_vids or not kw_hit(full, lm["kw"]) or not CAM_WORD.search(full) or BAD_WORD.search(title) or not_lm(lm, title):
                         continue
                     p = cr.probe(vid)
                     if p["status"] != "OK" or not p["embed"] or not p["isLive"]:
@@ -209,7 +222,7 @@ def main() -> int:
                 wid = f"windy-{w['webcamId']}"
                 loc = w["location"]
                 d = km(lm["lat"], lm["lng"], loc["latitude"], loc["longitude"])
-                if wid in used_vids or not (kw_hit(w["title"], lm["kw"]) or d <= 0.8):
+                if wid in used_vids or not_lm(lm, w["title"]) or not (kw_hit(w["title"], lm["kw"]) or d <= 0.8):
                     continue
                 used_vids.add(wid)
                 added.append({"src": "windy", "wid": w["webcamId"], "title": w["title"][:90], "lat": loc["latitude"],
