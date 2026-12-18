@@ -222,12 +222,14 @@ def windy_near(key: str, lat: float, lng: float, radius: int = 6) -> list[dict]:
     if not key:
         return []
     url = f"https://api.windy.com/webcams/api/v3/webcams?nearby={lat},{lng},{radius}&limit=30&include=location,player,images"
-    try:
-        r = urllib.request.urlopen(urllib.request.Request(url, headers={"x-windy-api-key": key}), timeout=30)
-        return [w for w in json.loads(r.read()).get("webcams", []) if w.get("status") == "active"]
-    except Exception as e:  # noqa: BLE001
-        print(f"  windy 실패: {e}", file=sys.stderr)
-        return []
+    for attempt in range(3):  # max 의 이름 풀이가 가끔 잠깐 실패한다(2026-12-19 BGC 가 그래서 0대)
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers={"x-windy-api-key": key}), timeout=30)
+            return [w for w in json.loads(r.read()).get("webcams", []) if w.get("status") == "active"]
+        except Exception as e:  # noqa: BLE001
+            print(f"  windy 실패({attempt + 1}/3): {e}", file=sys.stderr)
+            time.sleep(5 * (attempt + 1))
+    return []
 
 
 def slug(s: str) -> str:
@@ -337,7 +339,7 @@ def main() -> int:
 NEAR_KM = 15
 
 
-def near_fallback(lm: dict, existing: list[dict], used_vids: set, live_cams: list[dict], wkey: str | None, linked_ids: set) -> list[dict]:
+def near_fallback(lm: dict, existing: list[dict], used_vids: set, live_cams: list[dict], wkey: str | None, linked_ids: set, keep: int = 3) -> list[dict]:
     """직접 비추는 카메라가 0대인 명소 — 15km 안에서 가장 가까운 카메라 3대를 '주변 카메라'로 묶는다(2026-12-19 폼페이·BGC 가
     목록에서 아예 안 보였다). 추천 처리기의 '카메라 찾음' 판정에는 세지 않도록 linked/added 와 따로 둔다."""
     cand: list[tuple[float, dict]] = []
@@ -363,10 +365,14 @@ def near_fallback(lm: dict, existing: list[dict], used_vids: set, live_cams: lis
             cand.append((d, {"src": "windy", "wid": w["webcamId"], "title": w["title"][:90], "lat": loc["latitude"],
                              "lng": loc["longitude"], "city": loc.get("city", ""), "km": round(d, 2),
                              "thumb": ((w.get("images") or {}).get("current") or {}).get("preview", "")}))
-    out = [c for _, c in sorted(cand, key=lambda x: x[0])[:3]]
+    out = [c for _, c in sorted(cand, key=lambda x: x[0])[:keep]]
     for c in out:
-        used_vids.add(c["id"] if c["src"] == "link" else c.get("vid") or f"windy-{c['wid']}")
+        used_vids.add(cam_key(c))
     return out
+
+
+def cam_key(c: dict) -> str:
+    return c["id"] if c["src"] == "link" else c.get("vid") or f"windy-{c['wid']}"
 
 
 def run_near_only(lms: list[dict], st: dict, existing: list[dict], live_cams: list[dict], wkey: str | None) -> None:
@@ -375,7 +381,9 @@ def run_near_only(lms: list[dict], st: dict, existing: list[dict], live_cams: li
     for r in st["landmarks"].values():
         used.update(x["id"] for x in r.get("linked", []))
         used.update(str(a.get("vid") or f"windy-{a.get('wid')}") for a in r.get("added", []))
-    n = 0
+    # 한 카메라는 한 명소에만 묶인다(LANDMARK_OF 가 1:1) — 먼저 처리한 명소가 가져가면 명동대성당 캠이 N서울타워로 갔다.
+    # 그래서 후보를 다 모은 뒤 '가까운 짝'부터 나눠 준다.
+    pairs, targets = [], []
     for lm in lms:
         rec = st["landmarks"].get(lm["key"])
         if not rec:
@@ -383,7 +391,19 @@ def run_near_only(lms: list[dict], st: dict, existing: list[dict], live_cams: li
         if sum(1 for x in rec["linked"] if x["alive"]) + len(rec["added"]):
             rec.pop("near", None)
             continue
-        rec["near"] = near_fallback(lm, existing, used, live_cams, wkey, {x["id"] for x in rec["linked"]})
+        targets.append((lm, rec))
+        rec["near"] = []
+        cand = near_fallback(lm, existing, set(used), live_cams, wkey, {x["id"] for x in rec["linked"]}, keep=20)
+        pairs += [(c["km"], lm["key"], c) for c in cand]
+    taken = set()
+    for _, key, c in sorted(pairs, key=lambda x: x[0]):
+        rec = st["landmarks"][key]
+        if cam_key(c) in taken or len(rec["near"]) >= 3:
+            continue
+        taken.add(cam_key(c))
+        rec["near"].append(c)
+    n = 0
+    for lm, rec in targets:
         n += bool(rec["near"])
         print(f"{lm['country']} {lm['ko']}: 주변 {len(rec['near'])}대 " + ", ".join(f"{c['title'][:28]}({c['km']}km)" for c in rec["near"]), flush=True)
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
