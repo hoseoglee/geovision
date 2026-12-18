@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Lock, ChevronLeft, ChevronRight, History, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
@@ -20,6 +20,8 @@ import { MeasurementControls } from './MeasurementPanel';
 import { PUBLIC } from '@/publicMode';
 import PublicAbout from './PublicAbout';
 import PublicAccount from './PublicAccount';
+import { useMe } from '@/lib/me';
+const AdminPanel = lazy(() => import('./AdminPanel'));
 import SuggestPlace from './SuggestPlace';
 import AuditLog from './AuditLog';
 import AnalyticsDashboard from './AnalyticsDashboard';
@@ -421,6 +423,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
 
 export default function ControlPanel() {
   useLang();
+  const isAdmin = PUBLIC && !!useMe().me?.admin;
   const [collapsed, setCollapsed] = useState(false);
   const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
   const historyOpen = useIntelStore((s) => s.historyOpen);
@@ -485,6 +488,12 @@ export default function ControlPanel() {
               <MenuCardItem id="about" title={t('이 사이트에 대해')} openLabel={t('열기')} line={t('카메라 출처 · 이용 안내 · 언어')}>
                 <PublicAbout />
               </MenuCardItem>
+              {/* 관리자 계정으로 로그인했을 때만(2026-12-18) — 사용자 관리·이용 기록·추천 */}
+              {isAdmin && (
+                <MenuCardItem id="admin" title="관리자" openLabel="열기" line="사용자 관리 · 본 카메라·검색·추천 기록">
+                  <Suspense fallback={<p className="text-[12px] text-zinc-500">불러오는 중…</p>}><ErrorBoundary label="관리자"><AdminPanel /></ErrorBoundary></Suspense>
+                </MenuCardItem>
+              )}
               <MenuCardItem id="account" title={t('내 계정')} openLabel={t('열기')} line={t('로그아웃 · 계정 지우기')}>
                 <PublicAccount />
               </MenuCardItem>

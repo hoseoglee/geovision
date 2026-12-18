@@ -19,6 +19,7 @@ import {
 import { camsAlongRoute, findRoute, geocode, samplePoints, type Place, type RouteResult } from '@/lib/geoRoute';
 import { getLang, t, useLang } from '@/i18n/publicI18n';
 import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
+import { trackSearch, trackRoute } from '@/lib/activity';
 
 /** 장소 주변으로 보는 반경과 경로 양옆 폭(km) */
 const SEARCH_RADIUS_KM = 30;
@@ -175,6 +176,7 @@ export default function SearchRoutePanel() {
     setBusy('search'); setError(''); setCandidates([]); setPlace(null);
     try {
       const found = await geocode(q, getLang());
+      trackSearch(q, 'place', found.length);
       if (!found.length) { setError(t('"{q}"을(를) 찾지 못했습니다. 다른 이름이나 주소로 찾아 주세요.', { q: q.trim() })); return; }
       setCandidates(found);
       choosePlace(found[0]);
@@ -204,6 +206,7 @@ export default function SearchRoutePanel() {
       const b = await resolve(to, t('내 위치'));
       const r = await findRoute(a, b).catch(() => { throw new Error(t('두 곳 사이 길을 찾지 못했습니다. 바다 건너이거나 길 정보가 없는 곳일 수 있습니다.')); });
       setRoute({ ...r, a, b });
+      trackRoute(from, to, r.km);
       showAllCctv();
       const pts = samplePoints(r.coords, r.km);
       flyToBox(pts.length ? pts : [a, b]);

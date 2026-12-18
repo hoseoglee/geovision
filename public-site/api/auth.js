@@ -2,6 +2,7 @@
 // (vercel.json 이 /api/auth/:provider/:action 을 이 함수의 ?provider=&action= 으로 넘긴다)
 import { PROVIDERS, creds, enabledProviders } from '../lib/providers.js';
 import { sign, verify, cookie, readCookie, SESSION_COOKIE, SESSION_DAYS, userFrom } from '../lib/session.js';
+import { isBlocked } from '../lib/admin.js';
 import { audit, getJson as blobGet, putJson, json, rid, reqInfo } from '../lib/store.js';
 
 const STATE_COOKIE = 'gv_oauth';
@@ -78,6 +79,7 @@ export async function GET(req) {
     if (!prof?.id) return fail('no_profile');
 
     const sub = `${name}:${prof.id}`;
+    if (await isBlocked({ sub, provider: name, email: prof.email })) return fail('blocked');
     const now = new Date().toISOString();
     const upath = `users/${name}_${prof.id}.json`;
     const old = await blobGet(upath);

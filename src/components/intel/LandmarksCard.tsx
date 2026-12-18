@@ -13,6 +13,7 @@ import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
 import { trName, useCamNames } from '@/i18n/camNames';
 import { countryKo } from '@/utils/country';
+import { useTrackTyping } from '@/lib/activity';
 
 /**
  * '주요 명소' (2026-12-12) — 왼쪽 패널 한 줄 → 누르면 나라별 명소 목록 카드.
@@ -74,6 +75,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
   // 공개판: 나라 이름은 고른 언어로(코드가 있을 때) — 데이터의 country 는 한국어
   const countryOf = (l: Lm) => (PUBLIC && lang !== 'ko' && /^[A-Z]{2}$/.test(l.cc) ? countryKo(l.cc) : l.country);
   const [q, setQ] = useState('');
+  useTrackTyping(q, 'landmarks');
   // 카드를 다시 열어도 지금 재생 중인 명소가 보이게(기억)
   const [currentName, setCurrentName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
   const setMapFocus = useAppStore((s) => s.setMapFocus);

@@ -7,6 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useRadioStore, countryKo, type RadioStation } from '@/store/useRadioStore';
 import { useNewsTvStore, type NewsTvChannel } from '@/store/useNewsTvStore';
 import { RADIO_LAYER } from '@/hooks/useNewsRadioGlobe';
+import { useTrackTyping } from '@/lib/activity';
 
 /**
  * 왼쪽 메뉴 [뉴스·라디오] (2026-12-13 사용자 요청) — 누르면 오른쪽 카드에서 위쪽 [뉴스]/[라디오] 를 고르고,
@@ -67,6 +68,7 @@ function NewsRadioPanel() {
   const [tab, setTabRaw] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'radio' ? 'radio' : 'news'));
   const setTab = (t: Tab) => { setTabRaw(t); setQ(''); try { localStorage.setItem(TAB_KEY, t); } catch { /* 저장 못 해도 동작 */ } };
   const [q, setQ] = useState('');
+  useTrackTyping(q, 'news_radio');
 
   const radio = useRadioStore();
   const tv = useNewsTvStore();
