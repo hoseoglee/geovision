@@ -28,13 +28,13 @@ const api = (q: string) => PUBLIC
   : fetch(`${import.meta.env.BASE_URL}api/cctv/catalog?${q}`).then((r) => (r.ok ? r.json() as Promise<Resp> : null)).catch(() => null);
 const SHOW = 200;
 
-/** 브라우저 쪽 카메라 중 이 탭에 들어갈 것 — 관광명소는 명소·전경·도시를 비추는 방송 */
+/** 브라우저 쪽 카메라 중 이 탭에 들어갈 것 — 관광명소는 명소·전경·항만 */
 function localFor(scope: CatalogScope, all: CCTVData[]): CCTVData[] {
   return all.filter((c) => {
     if (isExtraCamId(c.id)) return false; // 서버 목록에 이미 있다
     if (scope === 'all') return true;
     const k = cctvKindOf(c);
-    return k === 'landmark' || k === 'scenic' || k === 'port' || (k === 'broadcast' && c.type === 'city');
+    return k === 'landmark' || k === 'scenic' || k === 'port';
   });
 }
 // 원본 사이트 영상도 서버가 중계해 이 화면에서 바로 재생되므로 '실시간'으로 같이 센다(재생 창 표시와 같은 말)
