@@ -62,6 +62,13 @@ export const DICT: Record<string, Row> = {
   '{k} CCTV 끄기 — {h}': ['Turn off {k} cameras — {h}', '{k}カメラをオフ — {h}', '关闭{k}摄像头 — {h}', '關閉{k}攝影機 — {h}', 'Desactivar cámaras de {k}: {h}', 'Désactiver les caméras {k} : {h}', '{k}-Kameras ausschalten — {h}', 'Desligar câmeras de {k} — {h}', 'Tắt camera {k} — {h}'],
   '{k} CCTV 켜기 — {h}': ['Turn on {k} cameras — {h}', '{k}カメラをオン — {h}', '开启{k}摄像头 — {h}', '開啟{k}攝影機 — {h}', 'Activar cámaras de {k}: {h}', 'Activer les caméras {k} : {h}', '{k}-Kameras einschalten — {h}', 'Ligar câmeras de {k} — {h}', 'Bật camera {k} — {h}'],
   // CCTV_KINDS (providers/CCTVProvider.ts) — '명소'·'교통' 은 위에
+  '관광명소': ['Landmarks', '観光名所', '旅游景点', '觀光景點', 'Lugares turísticos', 'Sites touristiques', 'Sehenswürdigkeiten', 'Pontos turísticos', 'Điểm du lịch'],
+  '도로교통': ['Road traffic', '道路交通', '道路交通', '道路交通', 'Tráfico vial', 'Circulation routière', 'Straßenverkehr', 'Trânsito', 'Giao thông đường bộ'],
+  '항만': ['Ports', '港湾', '港口', '港口', 'Puertos', 'Ports', 'Häfen', 'Portos', 'Cảng'],
+  '항구·항만·마리나를 비추는 카메라': ['Cameras showing harbors, ports and marinas', '港・港湾・マリーナを映すカメラ', '拍摄港口、码头和游艇港的摄像头', '拍攝港口、碼頭與遊艇港的攝影機', 'Cámaras que muestran puertos y marinas', 'Caméras filmant ports et marinas', 'Kameras mit Blick auf Häfen und Marinas', 'Câmeras voltadas para portos e marinas', 'Camera quay bến cảng, cảng biển và bến du thuyền'],
+  'CCTV 종류 필터': ['Camera type filter', 'カメラの種類フィルター', '摄像头类型筛选', '攝影機類型篩選', 'Filtro por tipo de cámara', 'Filtre par type de caméra', 'Kameraarten-Filter', 'Filtro por tipo de câmera', 'Lọc theo loại camera'],
+  '모든 종류의 CCTV 보기': ['Show cameras of every type', 'すべての種類のカメラを表示', '显示所有类型的摄像头', '顯示所有類型的攝影機', 'Mostrar cámaras de todos los tipos', 'Afficher tous les types de caméras', 'Kameras aller Arten anzeigen', 'Mostrar câmeras de todos os tipos', 'Hiển thị camera mọi loại'],
+  '전체': ['All', 'すべて', '全部', '全部', 'Todas', 'Toutes', 'Alle', 'Todas', 'Tất cả'],
   '방송': ['Streams', '配信', '直播', '直播', 'Emisiones', 'Diffusions', 'Streams', 'Transmissões', 'Phát trực tiếp'],
   '전경': ['Scenery', '景色', '风景', '風景', 'Paisajes', 'Panoramas', 'Panorama', 'Paisagens', 'Phong cảnh'],
   '기타': ['Other', 'その他', '其他', '其他', 'Otros', 'Autres', 'Sonstige', 'Outros', 'Khác'],
