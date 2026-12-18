@@ -172,12 +172,14 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                 </div>
                 {openName === l.name && (
                   <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={t('{name} 카메라', { name: trName(l.name) })}>
-                    {l.far && <li className="px-1 pb-0.5 text-[11px] text-sky-200/90">{t('이 명소를 바로 비추는 카메라가 없어, 가까운 카메라 {n}대를 보여 드립니다', { n: l.n })}</li>}
-                    <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? t('동시 보기는 {n}대까지입니다 — 하나를 빼고 고르세요', { n: MULTI_MAX }) : window.matchMedia('(min-width: 768px)').matches ? t('누르면 체크되어 오른쪽 창에 더해지고, 다시 누르면 빠집니다') : t('누르면 체크되어 아래 창에 더해지고, 다시 누르면 빠집니다')}</li>
+                    {l.far && <li className="px-1 pb-0.5 text-[11px] text-sky-200/90 [text-wrap:pretty]">{t('바로 비추는 카메라가 없어 근처 카메라 {n}대를 보여 드립니다', { n: l.n })}</li>}
+                    {/* 근처 명소는 안내가 두 줄이 되어 무거웠다 — 체크 상자 안내는 동시 보기가 꽉 찼을 때만 */}
+                    {(!l.far || fullMsg) && <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? t('동시 보기는 {n}대까지입니다 — 하나를 빼고 고르세요', { n: MULTI_MAX }) : window.matchMedia('(min-width: 768px)').matches ? t('누르면 체크되어 오른쪽 창에 더해지고, 다시 누르면 빠집니다') : t('누르면 체크되어 아래 창에 더해지고, 다시 누르면 빠집니다')}</li>}
                     {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
                       const dk = distanceKm(l.lat, l.lng, c.lat, c.lng);
-                      const kind = dk > FAR_KM ? `${kindOf(c)} · ${dk < 10 ? dk.toFixed(1) : Math.round(dk)}km` : kindOf(c);
+                      const far = dk > FAR_KM ? `${dk < 10 ? dk.toFixed(1) : Math.round(dk)}km` : '';
+                      const kind = far ? `${kindOf(c)} · ${far}` : kindOf(c);
                       const checked = multi.some((x) => x.id === c.id);
                       return (
                         <li key={c.id} className="flex items-center gap-1">
@@ -204,7 +206,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                           >
                             <span className="text-[11px] text-zinc-500 w-4 shrink-0 text-right">{k + 1}</span>
                             <span className="flex-1 min-w-0 truncate text-[12px]">{cleanName(c)}</span>
-                            <span className={`text-[10.5px] shrink-0 ${checked ? 'text-amber-300' : 'text-zinc-500'}`}>{checked ? `${t('재생 중')} · ${kind}` : kind}</span>
+                            <span className={`text-[10.5px] shrink-0 ${checked ? 'text-amber-300' : 'text-zinc-500'}`}>{checked ? `${t('재생 중')} · ${far || kindOf(c)}` : kind}</span>
                           </button>
                         </li>
                       );
