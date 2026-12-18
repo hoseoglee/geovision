@@ -221,6 +221,8 @@ def main() -> int:
     lms = load_landmarks()
     existing = load_existing()
     used_vids = {c["id"] for c in existing}
+    lc_file = STATE_DIR / "live_cams.json"
+    live_cams = [c for c in (json.loads(lc_file.read_text()).get("cams", []) if lc_file.exists() else []) if c.get("lat") is not None]
     st = json.loads(STATE.read_text()) if STATE.exists() else {"landmarks": {}}
     wkey = windy_key()
     only = set(sys.argv[1:])
@@ -242,8 +244,22 @@ def main() -> int:
                 linked.append({"id": c["id"], "alive": c["alive"], "km": round(d, 2), "hit": hit})
         alive_n = sum(1 for x in linked if x["alive"])
         added: list[dict] = []
-        # 2) 부족하면 새로 찾기
+        # 2) 부족하면 새로 찾기 — 먼저 라이브캠 수집기(livecams.py)가 이미 찾아 둔 방송 중 카메라(지도 데이터라 명소 목록엔 안 묶여 있었다, 2026-12-18 코르코바두)
         if alive_n < WANT:
+            near_live = []
+            for c in live_cams:
+                if not c.get("vid") or c["vid"] in used_vids or not_lm(lm, c.get("name", "")):
+                    continue
+                d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
+                if d <= 1.5 or (d <= 40 and kw_hit(c.get("name", ""), lm["kw"])):
+                    near_live.append((d, c))
+            for d, c in sorted(near_live, key=lambda x: x[0]):
+                if len(added) + alive_n >= WANT + 1:
+                    break
+                used_vids.add(c["vid"])
+                added.append({"src": "youtube", "vid": c["vid"], "title": c.get("name", "")[:90], "channel": c.get("channel", ""),
+                              "channelId": c.get("channelId", ""), "lat": c["lat"], "lng": c["lng"], "km": round(d, 2), "from": "livecams"})
+        if alive_n + len(added) < WANT:
             try:
                 res = yt_search(f"{lm['q']} live cam")
                 if not any(kw_hit(f"{t} {c}", lm["kw"]) for _, t, c in res):
