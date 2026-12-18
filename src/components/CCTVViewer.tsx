@@ -4,8 +4,6 @@ import {
   getSelectedCCTV,
   subscribeSelectedCCTV,
   setSelectedCCTV,
-  toggleFavorite,
-  isFavorite,
   reportYtFailure,
   youtubeIdOf,
   type CCTVData,
@@ -18,6 +16,7 @@ import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
 import { closeSideCard, subscribeSideCard } from './intel/SideCard';
+import { getFavVer, isFav, subscribeFavs, toggleFav } from '@/providers/favorites';
 
 const TYPE_LABELS: Record<CCTVData['type'], string> = {
   traffic: '교통',
@@ -65,7 +64,8 @@ export default function CCTVViewer() {
   });
   const [loadFailed, setLoadFailed] = useState(false);
   const [ytFailed, setYtFailed] = useState(false); // YouTube 재생 실패 → 'LIVE' 표시를 '재생 불가'로
-  const [fav, setFav] = useState(() => cctv ? isFavorite(cctv.id) : false);
+  useSyncExternalStore(subscribeFavs, getFavVer); // 다른 곳(즐겨찾기 카드·다른 기기)에서 바꿔도 별이 따라 바뀐다
+  const fav = cctv ? isFav(cctv.id) : false;
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   useEffect(() => {
@@ -88,7 +88,6 @@ export default function CCTVViewer() {
       if (card) setPos(clampPos({ x: Math.round(card.right + 12), y: Math.round(card.top) }, panelWidth()));
     }
   }, [cctv?.id]);
-  useEffect(() => { if (cctv) setFav(isFavorite(cctv.id)); }, [cctv?.id]);
   useEffect(() => subscribeSideCard(() => requestAnimationFrame(() => {
     if (isPhone()) return;
     const card = document.querySelector('[data-side-card]')?.getBoundingClientRect();
@@ -154,7 +153,7 @@ export default function CCTVViewer() {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => { if (cctv) setFav(toggleFavorite(cctv.id)); }}
+            onClick={() => { if (cctv) toggleFav(cctv); }}
             aria-pressed={fav}
             className={`w-9 h-9 -my-1.5 flex items-center justify-center rounded-md hover:bg-white/10 ${fav ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}
             title={fav ? t('즐겨찾기에서 빼기') : t('즐겨찾기에 넣기')}

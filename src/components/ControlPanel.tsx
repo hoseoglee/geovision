@@ -25,6 +25,7 @@ import AuditLog from './AuditLog';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
+import { FavoritesLauncher } from './intel/FavoritesCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
 import { NewsRadioMenu } from './NewsRadioPanel';
@@ -140,7 +141,7 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
       {/* CCTV 종류 고르기(2026-12-12) — 명소·방송·교통·전경·웹캠을 따로 켜고 끈다. 근처 목록에도 같이 적용 */}
       <div className="mt-1.5" role="group" aria-labelledby="cctv-kinds-title">
         <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">{t('CCTV 종류')} <span className="text-zinc-500">· {cctvOn ? t('보고 싶은 것만 켜 두세요') : t('CCTV 가 꺼져 있습니다 — 누르면 그 종류만 켜집니다')}</span></p>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           {CCTV_KINDS.map((k) => {
             const on = cctvOn && cctvKinds.includes(k.id);
             return (
@@ -472,6 +473,7 @@ export default function ControlPanel() {
           {PUBLIC ? (
             <>
               <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
+              <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
               <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만')}>
                 <CoreLayers cctvOnly />
               </MenuCardItem>
@@ -490,6 +492,7 @@ export default function ControlPanel() {
           <div className="hidden md:block"><TopEventsLauncher /></div>
           {/* CCTV(랜드마크·국가별 관광명소·전체 리스트) — 사건 아래. 폰 서랍에서도 보인다 */}
           <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
+          <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}

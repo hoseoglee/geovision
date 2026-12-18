@@ -3,6 +3,7 @@ import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import NearbyCctvButton from './components/NearbyCctvButton';
 import SearchRouteButton from './components/SearchRouteButton';
+import CctvKindBar from './components/CctvKindBar';
 import ScanLine from './components/ScanLine';
 import Crosshair from './components/Crosshair';
 import AlertMonitor from './components/AlertMonitor';
@@ -104,6 +105,10 @@ export default function App() {
       {/* 시뮬레이션 안내 배너는 질문창과 겹치지 않게 화면 아래쪽 가운데로 옮긴다 (transform 래퍼 = fixed 기준 상자) */}
       <div className="fixed left-0 right-0 bottom-20 h-12 z-40 pointer-events-none hidden md:block" style={{ transform: 'translateZ(0)' }}>
         <SimulatedDataBanner />
+      </div>
+      {/* CCTV 종류 토글(2026-12-18) — PC 는 지도 아래 가운데, 폰은 아래 막대(메뉴·CCTV) 바로 위 */}
+      <div className="fixed z-30 left-2 right-2 bottom-[6.25rem] flex justify-center md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)]">
+        <CctvKindBar className="max-w-full" />
       </div>
       <AlertMonitor />
       {lab && <InfoWarfareMonitor />}

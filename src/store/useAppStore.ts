@@ -34,6 +34,8 @@ interface AppState {
   toggleCctvKind: (kind: string) => void;
   /** CCTV 가 꺼진 상태에서 종류 칩을 누르면: CCTV 켜기 + 그 종류 하나만 */
   onlyCctvKind: (kind: string) => void;
+  /** 모든 종류 켜기(+CCTV 켜기) — 지도 위 종류 토글의 '전체' (2026-12-18) */
+  allCctvKinds: () => void;
   /** 내 근처 CCTV 창 열림 (2026-12-12) */
   nearbyCctvOpen: boolean;
   setNearbyCctvOpen: (open: boolean) => void;
@@ -125,7 +127,7 @@ const savePresetsToStorage = (presets: Record<string, Record<string, number>>) =
 };
 
 const CCTV_KINDS_KEY = 'geovision-cctv-kinds';
-const ALL_CCTV_KINDS = ['landmark', 'broadcast', 'traffic', 'scenic', 'webcam'];
+const ALL_CCTV_KINDS = ['landmark', 'traffic', 'port', 'scenic', 'broadcast', 'webcam'];
 function loadCctvKinds(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(CCTV_KINDS_KEY) || 'null');
@@ -133,6 +135,8 @@ function loadCctvKinds(): string[] {
       const ok = v.filter((k) => ALL_CCTV_KINDS.includes(k));
       // '전경' 추가 전(4종)에 웹캠을 켜 둔 사람은 전경도 켠다 — 전경은 예전 웹캠에서 갈라져 나온 것
       if (ok.includes('webcam') && !v.includes('scenic')) ok.push('scenic');
+      // '항만' 추가 전(2026-12-18)에 전경을 켜 둔 사람은 항만도 켠다 — 항만은 전경에서 갈라져 나온 것
+      if (ok.includes('scenic') && !v.includes('port')) ok.push('port');
       if (ok.length) return ok;
     }
   } catch { /* ignore */ }
@@ -162,6 +166,14 @@ export const useAppStore = create<AppState>((set) => ({
       try { localStorage.setItem(CCTV_KINDS_KEY, JSON.stringify([kind])); } catch { /* ignore */ }
       return {
         cctvKinds: [kind],
+        ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
+      };
+    }),
+  allCctvKinds: () =>
+    set((state) => {
+      try { localStorage.setItem(CCTV_KINDS_KEY, JSON.stringify(ALL_CCTV_KINDS)); } catch { /* ignore */ }
+      return {
+        cctvKinds: [...ALL_CCTV_KINDS],
         ...(!state.activeOverlays.includes('cctv') ? { activeOverlays: [...state.activeOverlays, 'cctv'] } : {}),
       };
     }),

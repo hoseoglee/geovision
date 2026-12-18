@@ -955,23 +955,35 @@ export function isLandmarkCam(cam: CCTVData): boolean {
 
 /** CCTV 종류 (2026-12-12 레이어 선택) — 지도·근처 목록에서 종류별로 켜고 끈다.
  *  명소가 우선: 명소를 비추는 교통·방송 카메라는 '명소'로 본다. */
-export type CctvKind = 'landmark' | 'broadcast' | 'traffic' | 'scenic' | 'webcam';
+export type CctvKind = 'landmark' | 'traffic' | 'port' | 'scenic' | 'broadcast' | 'webcam';
+// 순서 = 화면의 토글 순서. '항만' 은 2026-12-18 사용자 요청(도로교통·항만·관광명소 필터)으로 전경에서 갈라냈다
 export const CCTV_KINDS: { id: CctvKind; label: string; hint: string }[] = [
-  { id: 'landmark', label: '명소', hint: '랜드마크를 비추는 카메라' },
-  { id: 'broadcast', label: '방송', hint: '유튜브 실시간 방송' },
-  { id: 'traffic', label: '교통', hint: '도로·교통 기관이 공개한 카메라' },
+  { id: 'landmark', label: '관광명소', hint: '랜드마크를 비추는 카메라' },
+  { id: 'traffic', label: '도로교통', hint: '도로·교통 기관이 공개한 카메라' },
+  { id: 'port', label: '항만', hint: '항구·항만·마리나를 비추는 카메라' },
   { id: 'scenic', label: '전경', hint: '도시·풍경·바다·강·산을 넓게 비추는 공개 웹캠' },
+  { id: 'broadcast', label: '방송', hint: '유튜브 실시간 방송' },
   { id: 'webcam', label: '기타', hint: '그 밖의 공개 웹캠(기상 관측·공항·실내 등)' },
 ];
 // Windy 카테고리 중 '넓은 전경'으로 보는 것 — 기상(meteo)·공항·실내·수영장 등은 제외
 const SCENIC_CATEGORIES = new Set([
-  'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'harbor', 'island',
+  'city', 'landscape', 'coast', 'beach', 'mountain', 'lake', 'river', 'island',
   'square', 'village', 'building', 'park', 'forest', 'bay',
 ]);
 // 라이브 카메라 장면 → 종류. EarthCam 의 유튜브 웹캠처럼 도시·바다·산 전경은 '전경', 도로는 '교통', 동물·날씨·공항 등은 '기타'
-const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'harbor', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano']);
+const LIVE_SCENIC = new Set(['city_music', 'city', 'street', 'beach', 'ski', 'mountain', 'river', 'lake', 'landmark', 'volcano']);
+// 항만: 데이터에 항구 표시(type port·Windy harbor·라이브 harbor)가 있거나 이름이 항구·마리나. 香港(홍콩)의 '港' 은 제외
+const PORT_NAME_RE = /\b(harbou?r|marina|seaport|port of)\b|hafen|항구|항만|(?<!香)港/i;
+function isPortCam(cam: CCTVData): boolean {
+  return cam.type === 'port' || cam.liveKind === 'harbor' || !!cam.categories?.includes('harbor') || PORT_NAME_RE.test(cam.name);
+}
 export function cctvKindOf(cam: CCTVData): CctvKind {
   if (isLandmarkCam(cam)) return 'landmark';
+  // 도로 카메라 이름의 'Harbor Blvd' 같은 것은 항만이 아니다 → 교통 판정 뒤에 본다
+  const road = cam.liveKind ? cam.liveKind === 'traffic' || cam.liveKind === 'railway'
+    : cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || !!cam.categories?.includes('traffic');
+  if (road) return 'traffic';
+  if (isPortCam(cam)) return 'port';
   if (cam.liveKind) return cam.liveKind === 'traffic' || cam.liveKind === 'railway' ? 'traffic' : LIVE_SCENIC.has(cam.liveKind) ? 'scenic' : 'webcam';
   if (cam.source === 'its' || cam.source === 'gov' || cam.type === 'traffic' || cam.categories?.includes('traffic')) return 'traffic';
   // SkylineWebcams·EarthCam(색인된 유튜브 웹캠 포함)은 관광지 전경 중심, Windy 는 카테고리로 판정
@@ -991,30 +1003,7 @@ export function getCCTVCount(): number {
   return _allCCTVsSnapshot.length;
 }
 
-// ── CCTV 즐겨찾기 (localStorage) ────────────────────────
-const FAV_KEY = 'geovision-cctv-favorites';
-
-export function getFavorites(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
-  } catch { return []; }
-}
-
-export function toggleFavorite(id: string): boolean {
-  const favs = getFavorites();
-  const idx = favs.indexOf(id);
-  if (idx >= 0) {
-    favs.splice(idx, 1);
-  } else {
-    favs.push(id);
-  }
-  localStorage.setItem(FAV_KEY, JSON.stringify(favs));
-  return idx < 0; // true = added, false = removed
-}
-
-export function isFavorite(id: string): boolean {
-  return getFavorites().includes(id);
-}
+// CCTV 즐겨찾기는 providers/favorites.ts (계정별 서버 저장, 2026-12-18)
 
 /** 명소 이름(WORLD_LANDMARKS.name) → 그 명소를 비추는 카메라 (2026-12-12 '주요 명소' 카드).
  *  바로 재생되는 것(유튜브·국내 실시간) → Windy → 정지화면 → 공식 페이지 연결 순. 재생 불가로 빠진 것은 제외. */
