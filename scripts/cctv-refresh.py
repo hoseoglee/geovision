@@ -236,11 +236,16 @@ def main() -> int:
         return reported(cam_id) or age > (RECHECK_LIVE_SEC if e.get("ok") and e.get("live") else RECHECK_SEC)
 
     # 신고된 것 먼저, 그다음 오래 안 본 것부터. 아직 볼 때가 안 된 것은 건너뜀
-    todo = sorted((c for c in cams if due(c[0])),
+    only = {x for x in os.environ.get("GV_REFRESH_ONLY", "").split(",") if x}  # 특정 카메라만 바로 다시 보기(수동)
+    todo = sorted((c for c in cams if (c[0] in only if only else due(c[0]))),
                   key=lambda c: (not reported(c[0]), entries.get(c[0], {}).get("checkedAt", 0)))
     print(f"[cctv-refresh] 확인 대상 {len(todo)}건 (신고 {sum(1 for c in todo if reported(c[0]))}건)", flush=True)
     channel_cache: dict[str, list[tuple[str, str]]] = {}
     taken = {e.get("useId") for e in entries.values() if e.get("useId") and e.get("useId") != e.get("origId")}
+    # 명소 채우기가 따로 넣은 유튜브 영상 — 같은 영상으로 바꾸면 한 명소에 같은 화면이 두 번 나온다
+    lm_ts = REPO / "src/data/landmarkCCTVs.ts"
+    lm_vids = set(re.findall(r"youtube\.com/embed/([A-Za-z0-9_-]{11})", lm_ts.read_text(encoding="utf-8"))) if lm_ts.exists() else set()
+    taken |= lm_vids
 
     def save() -> dict:
         summary = {
@@ -267,8 +272,10 @@ def main() -> int:
         rec = {"origId": orig, "useId": first, "checkedAt": int(time.time()), "status": r["status"],
                "reason": r["reason"][:120], "origTitle": orig_title,
                "channelId": r["channelId"] or prev.get("channelId")}
-        if r["status"] == "OK" and r["embed"]:
-            rec.update(ok=True, live=r["isLive"])
+        # 재생은 되지만 방송이 끝난 영상(지난 방송)은 같은 채널의 지금 방송으로 바꿔 본다 — 전엔 '정상'으로 남아
+        # 리우 예수상 캠이 끝난 방송을 계속 가리켰다(2026-12-18, 86대). 바꿀 방송이 없으면 그대로 둔다(녹화본을 계속 트는 채널).
+        if r["status"] == "OK" and r["embed"] and r["isLive"]:
+            rec.update(ok=True, live=True)
             if first != orig:
                 rec.update(replacedTitle=prev.get("replacedTitle"), match=prev.get("match"))
         else:
@@ -288,6 +295,12 @@ def main() -> int:
                 vid, t, sim = rep
                 taken.add(vid)
                 rec.update(ok=True, live=True, useId=vid, replacedTitle=t, match=sim)
+            elif cid and any(v in lm_vids for v, _ in channel_cache.get(cid, [])):
+                rec.update(ok=False, live=False, useId=orig, reason="같은 채널의 지금 방송이 이미 명소 카메라로 지도에 있음")
+            elif r["status"] == "OK" and r["embed"]:
+                rec.update(ok=True, live=False)  # 지난 방송이지만 재생은 됨 — 바꿀 새 방송이 없어서 그대로
+                if first != orig:
+                    rec.update(replacedTitle=prev.get("replacedTitle"), match=prev.get("match"))
             else:
                 rec.update(ok=False, live=False, useId=orig)
         entries[cam_id] = rec
