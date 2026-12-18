@@ -953,7 +953,8 @@ const LANDMARK_NAME_RE = new RegExp([
 
 // 나라별 대표 랜드마크 목록(world-landmarks.tsv)과 대조해 찾은 카메라 → 명소 한글 이름
 const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF };
-for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) _landmarkNameOf[c.id] = c.city;
+// LANDMARK_OF 에 명소가 적힌 카메라는 그 명소로(Windy 명소 카메라의 city 는 도시 이름이라 덮으면 명소와 끊긴다)
+for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) if (!(c.id in _landmarkNameOf)) _landmarkNameOf[c.id] = c.city;
 
 // 도로 이름에 명소 낱말이 섞인 교통 카메라(홍콩 'Castle Peak Road' 등)가 금색 별로 뜨던 문제(2026-12-12 사용자 지적)
 const ROAD_NAME_RE = /\b(rd|road|highway|hwy|interchange|expressway|motorway|tunnel|street|st|ave|avenue|bound|ramp|junction|i-\d+|sr \d+|us-?\d+)\b/i;

@@ -262,6 +262,8 @@ def write_ts(lms: list[dict], st: dict) -> None:
                     f"    embedUrl: {js('https://www.youtube.com/embed/' + a['vid'] + '?autoplay=1&mute=1')},\n"
                     "    type: 'landmark',\n    source: 'youtube',\n  },")
             else:
+                # Windy 카메라는 city 가 도시 이름(London 등)이라 명소와 따로 이어 준다(2026-12-18 — 빅벤 등 342대가 명소에서 빠져 있었음)
+                link_lines.append(f"  {js('lm-windy-' + str(a['wid']))}: {js(lm['ko'])},")
                 cam_lines.append(
                     "  {\n"
                     f"    id: {js('lm-windy-' + str(a['wid']))},\n"

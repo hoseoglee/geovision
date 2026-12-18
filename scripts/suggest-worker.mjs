@@ -181,7 +181,27 @@ async function processOne(s) {
   if (!pos) { await save('rejected', { reason: '지도에서 위치를 찾지 못했습니다. 나라·도시를 함께 적어 다시 추천해 주세요.' }); return { s, status: 'rejected' }; }
 
   const dup = landmarks().find((l) => l.ko === v.name_ko || km(l.lat, l.lng, pos.lat, pos.lng) < 1.0);
-  if (dup) { await save('exists', { reason: `이미 지도에 '${dup.ko}'(으)로 있습니다. 카메라 목록 → 랜드마크에서 보실 수 있습니다.`, landmark: dup.ko }); return { s, status: 'exists' }; }
+  if (dup) {
+    // 명소 이름만 있고 카메라가 0대면 '이미 있음'이 아니다(2026-12-18 — 전주 한옥마을·감천문화마을) → 카메라를 다시 찾는다
+    const dkey = `${dup.cc}:${dup.ko}`;
+    let dn = camsFor(dkey);
+    if (!dn && !DRY) {
+      const run = spawnSync('python3', ['scripts/landmarks/fill-landmark-cctvs.py', dkey], { cwd: REPO, encoding: 'utf8', timeout: 15 * 60_000 });
+      log('기존 명소 카메라 다시 찾기', dkey, (run.stdout || '').trim().split('\n').slice(-1).join(''));
+      dn = camsFor(dkey);
+      if (dn) {
+        await save('added', { reason: `'${dup.ko}'에 카메라 ${dn}대를 찾아 지도에 더했습니다. 잠시 뒤 랜드마크 목록에 나타납니다.`, landmark: dup.ko, cams: dn });
+        auditLocal('suggest_added', { id: s.id, place: s.place, landmark: dup.ko, cams: dn, by: s.by?.name });
+        return { s, status: 'added', name: dup.ko, n: dn };
+      }
+    }
+    if (!dn) {
+      await save('no_camera', { reason: '지금은 이곳을 비추는 공개 카메라를 찾지 못했습니다. 새 카메라가 생기면 다시 찾아보겠습니다.', landmark: dup.ko });
+      return { s, status: 'no_camera' };
+    }
+    await save('exists', { reason: `이미 지도에 '${dup.ko}'(으)로 있습니다. 카메라 목록 → 랜드마크에서 보실 수 있습니다.`, landmark: dup.ko, cams: dn });
+    return { s, status: 'exists' };
+  }
 
   const kw = [...new Set((v.keywords || []).map((k) => String(k).toLowerCase().trim()).filter(Boolean))].slice(0, 8);
   const cc = tsvSafe(v.cc).toUpperCase().slice(0, 2);
