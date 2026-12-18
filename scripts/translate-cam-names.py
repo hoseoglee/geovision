@@ -152,6 +152,7 @@ def build_blocks():
         blocks: dict[str, dict[str, str]] = {}
         for src, t in d.items():
             if not t or t == src: continue
+            if t[0].isascii() and t[0].islower() and not src[0].islower(): t = t[0].upper() + t[1:]  # 'eiffel tower' → 'Eiffel tower'
             for b in pos.get(src, ()): blocks.setdefault(b, {})[src] = t
             if src in static_names: blocks.setdefault('_static', {})[src] = t
         out = root / lang
