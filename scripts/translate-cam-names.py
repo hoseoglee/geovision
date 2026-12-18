@@ -7,7 +7,7 @@
 - 번역기: 구글 번역 무료 주소(translate.googleapis.com, 키 없음). 같은 문자·나라끼리 묶어 보낸다
   (한 묶음에 여러 언어가 섞이면 자동 감지가 하나로 정해져 나머지가 번역되지 않는다).
 - 어느 언어로 옮기나: 한글·한자·가나·타이 등 라틴 문자가 아닌 이름 → 나머지 9개 언어 전부.
-  라틴 문자 이름 → 한국어·일본어·중국어(간체·번체)만 (영어·스페인어 등 라틴 문자 화면에서는 원문도 읽힌다).
+  라틴 문자 이름 → 10개 언어 전부(같은 언어면 번역기가 그대로 돌려줘 버린다). 도시 이름도 같이 옮긴다(목록의 도시 묶음 제목).
   숫자·기호뿐인 이름(도로 번호 등)은 옮기지 않는다.
 - 나눠 담기(--build): <상태>/name_i18n/blocks/<언어>/<위도10칸>_<경도10칸>.json.gz (그 지역 카메라 이름 → 번역)
   + _static.json.gz(코드에 박힌 고정 목록·명소). 화면(src/i18n/camNames.ts)이 지역별로 받는다.
@@ -41,7 +41,8 @@ def source_of(name: str, cc: str) -> str:
 
 
 def targets_of(src: str) -> list[str]:
-    if src == 'latin': return CJK_TARGETS
+    # 라틴 이름도 전 언어로(2026-12-18 사용자: 화면 언어가 프랑스어면 영어 이름도 프랑스어로). 이미 그 언어면 번역기가 그대로 돌려준다
+    if src == 'latin': return LANGS
     return [l for l in LANGS if l != src]
 
 
@@ -56,7 +57,21 @@ def collect() -> dict[str, str]:
             for c in json.loads((STATE / f).read_text()).get('cams', []): add(c.get('name'), c.get('country'))
         except FileNotFoundError: pass
     for n, cc in collect_static().items(): add(n, cc)
+    # 도시 이름 — 카메라 목록의 도시 묶음 제목(2026-12-18)
+    for n, cc in collect_cities().items(): add(n, cc)
     return names
+
+
+def collect_cities() -> dict[str, str]:
+    """도시 이름 → 나라 코드"""
+    out: dict[str, str] = {}
+    for f in ('extcams.json', 'live_cams.json'):
+        try:
+            for c in json.loads((STATE / f).read_text()).get('cams', []):
+                n = (c.get('city') or '').strip()
+                if n and '\n' not in n and len(n) <= 120 and n not in out: out[n] = (c.get('country') or '').upper()[:2]
+        except FileNotFoundError: pass
+    return out
 
 
 def collect_static() -> dict[str, str]:
@@ -142,8 +157,14 @@ def build_blocks():
         except FileNotFoundError: continue
         for c in cams:
             n, lat, lng = (c.get('name') or '').strip(), c.get('lat'), c.get('lng')
-            if not n or not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)): continue
-            pos.setdefault(n, set()).add(f'{math.floor(lat / BLOCK)}_{math.floor(lng / BLOCK)}')
+            if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)): continue
+            b = f'{math.floor(lat / BLOCK)}_{math.floor(lng / BLOCK)}'
+            if n: pos.setdefault(n, set()).add(b)
+            city, cc = (c.get('city') or '').strip(), (c.get('country') or '').upper()[:2]
+            if city:
+                pos.setdefault(city, set()).add(b)
+                # 나라 고르면 나오는 도시 목록은 위치가 없어 나라별 조각으로 받는다
+                if re.fullmatch(r'[A-Z]{2}', cc): pos[city].add(f'_city_{cc}')
     static_names = set(collect_static())
     root = OUT / 'blocks'
     total = 0

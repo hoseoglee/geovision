@@ -364,7 +364,7 @@ function serveStatic(req, res, rel) {
 // 화면(src/i18n/camNames.ts)이 gzip 을 직접 푼다(Content-Encoding 을 붙이지 않음)
 const NAMES_DIR = path.join(process.env.STATE_DIR || '/state', 'name_i18n', 'blocks');
 function camNamesFile(res, p) {
-  const m = /^\/api\/cctv\/names\/([A-Za-z-]{2,5})\/(_static|-?\d{1,2}_-?\d{1,2})\.json\.gz$/.exec(p);
+  const m = /^\/api\/cctv\/names\/([A-Za-z-]{2,5})\/(_static|_city_[A-Z]{2}|-?\d{1,2}_-?\d{1,2})\.json\.gz$/.exec(p);
   const file = m && path.join(NAMES_DIR, m[1], `${m[2]}.json.gz`);
   if (!file || !fs.existsSync(file)) { res.writeHead(404, { 'Cache-Control': 'max-age=600' }); return res.end(); }
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'max-age=3600' });

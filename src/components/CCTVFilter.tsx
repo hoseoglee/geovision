@@ -1,7 +1,7 @@
 import { useState, useMemo, memo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { fetchCCTVs, isLandmarkCam, type CCTVData } from '@/providers/CCTVProvider';
-import { camName, camNameSearch, useCamNames } from '@/i18n/camNames';
+import { camName, camNameSearch, trName, useCamNames } from '@/i18n/camNames';
 
 const TYPE_COLORS: Record<string, string> = {
   city: 'text-emerald-400',
@@ -36,7 +36,7 @@ export default memo(function CCTVFilter() {
       const q = search.toLowerCase();
       list = list.filter((c) =>
         camNameSearch(c).toLowerCase().includes(q) ||
-        c.city.toLowerCase().includes(q) ||
+        `${c.city} ${trName(c.city)}`.toLowerCase().includes(q) ||
         c.country.toLowerCase().includes(q)
       );
     }
@@ -104,7 +104,7 @@ export default memo(function CCTVFilter() {
             <span className="text-[9px] text-zinc-400 group-hover:text-zinc-200 truncate flex-1">
               {camName(cam)}
             </span>
-            <span className="text-[8px] text-zinc-600 shrink-0">{cam.city}</span>
+            <span className="text-[8px] text-zinc-600 shrink-0">{trName(cam.city)}</span>
           </button>
         ))}
         {filtered.length === 0 && (

@@ -14,7 +14,7 @@ import {
   type CCTVData,
 } from '@/providers/CCTVProvider';
 import { gap, t, useLang } from '@/i18n/publicI18n';
-import { camName, camNameOrig, useCamNames } from '@/i18n/camNames';
+import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 
 type Status =
   | { kind: 'locating' }
@@ -203,7 +203,7 @@ export default function NearbyCCTVPanel() {
                         <span className="block text-[11px] text-zinc-500 truncate">
                           {on && <span className="text-sky-300 font-medium">{t('재생 중')} · </span>}
                           {status.kind === 'ready' && bearingSide(status.lat, status.lng, cam.lat, cam.lng)}
-                          {cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''} · {cam.provider != null ? t(cam.provider) : (SOURCE_LABEL[cam.source] ? t(SOURCE_LABEL[cam.source]) : cam.source)}
+                          {cam.city && cam.city !== cam.name ? ` · ${trName(cam.city)}` : ''} · {cam.provider != null ? t(cam.provider) : (SOURCE_LABEL[cam.source] ? t(SOURCE_LABEL[cam.source]) : cam.source)}
                         </span>
                       </span>
                       <span className={`text-[12px] tabular-nums whitespace-nowrap ${on ? 'text-sky-200' : 'text-zinc-300'}`}>{fmtKm(km)}</span>

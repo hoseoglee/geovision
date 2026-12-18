@@ -11,7 +11,7 @@ import { cleanName } from './common';
 import { PUBLIC } from '@/publicMode';
 import { publicCatalog } from '@/providers/publicCatalog';
 import { dateLocale, t, useLang } from '@/i18n/publicI18n';
-import { camNameOrig, camNameSearch, ensureCamNames, useCamNames } from '@/i18n/camNames';
+import { camNameOrig, camNameSearch, ensureCamNames, ensureCityNames, trName, useCamNames } from '@/i18n/camNames';
 
 /**
  * CCTV 메뉴의 '국가별 관광명소'·'전체 리스트' 탭 (2026-12-13).
@@ -51,13 +51,15 @@ const kindLabel = (c: CCTVData) => t(c.source === 'windy' ? '타임랩스' : has
 const NO_CITY = '(도시 정보 없음)';
 /** CamList 안 '새로 추가' 묶음 표시용 키(도시 이름과 겹치지 않게) */
 const NEW_GROUP = '\u0000new';
-/** 도시 묶음 이름 — '도시 정보 없음' 묶음만 번역 */
-const cityLabel = (c: string) => (c === NO_CITY ? t(NO_CITY) : c);
+/** 도시 묶음 이름 — 화면 언어로(사전은 scripts/translate-cam-names.py 가 도시 이름도 옮겨 둔다) */
+const cityLabel = (c: string) => (c === NO_CITY ? t(NO_CITY) : trName(c));
 /** 도시로 묶었으니 이름 끝의 같은 도시 꼬리(' - Rome')는 뺀다 */
 function shortName(c: CCTVData, city: string): string {
   const n = cleanName(c);
   const m = /^(.*\S)\s*[-–,]\s*([^-–,]+)$/.exec(n);
-  return m && m[2].trim().slice(0, 3).toLowerCase() === city.trim().slice(0, 3).toLowerCase() ? m[1] : n;
+  const tail = m ? m[2].trim().slice(0, 3).toLowerCase() : '';
+  // 이름이 번역됐으면 꼬리도 번역된 도시 이름이라 둘 다 견준다
+  return m && (tail === city.trim().slice(0, 3).toLowerCase() || tail === trName(city).trim().slice(0, 3).toLowerCase()) ? m[1] : n;
 }
 
 export function useCatalogTotal(): number | null {
@@ -70,6 +72,7 @@ export function useCatalogTotal(): number | null {
 
 export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
   const lang = useLang();
+  useCamNames(); // 도시 이름 사전이 도착하면 다시 그린다
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const local = useMemo(() => localFor(scope, all), [scope, all]);
   const key = `gv.cctvCat.${scope}`;
@@ -85,6 +88,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
   const [countryData, setCountryData] = useState<CountryRow[] | null>(null);
   useEffect(() => { let alive = true; api(`scope=${scope}`).then((r) => { if (alive && r?.countries) setCountryData(r.countries); }); return () => { alive = false; }; }, [scope]);
 
+  useEffect(() => { ensureCityNames(cc); }, [cc, lang]);
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify({ cc, city })); } catch { /* 저장 못 해도 동작 */ } }, [key, cc, city]);
 
   // 새로 추가된 카메라(최근 3일) — 나라 목록 맨 위에 따로 묶어 보여 준다(2026-12-18 사용자 요청)
@@ -313,7 +317,7 @@ function CamList({ items, limit, onMore, loading, query, flat }: { items: CCTVDa
                     <span className="flex-1 min-w-0 flex flex-col leading-tight" title={camNameOrig(c) ? `${cleanName(c)}\n${c.name}` : cleanName(c)}>
                       <span className="truncate text-[12.5px]">{city === NEW_GROUP ? cleanName(c) : shortName(c, city)}</span>
                       {/* 새로 추가 묶음은 도시로 안 나눴으니 어디인지·언제 들어왔는지 작게 */}
-                      {city === NEW_GROUP && <span className="truncate text-[10.5px] text-zinc-500">{[c.city, countryKo(ccOf(c.country))].filter(Boolean).join(', ')} · <span className="text-sky-300/80">{t('{d} 추가', { d: addedDay(c.addedAt!) })}</span></span>}
+                      {city === NEW_GROUP && <span className="truncate text-[10.5px] text-zinc-500">{[c.city && trName(c.city), countryKo(ccOf(c.country))].filter(Boolean).join(', ')} · <span className="text-sky-300/80">{t('{d} 추가', { d: addedDay(c.addedAt!) })}</span></span>}
                       {/* 검색 결과에선 원래 이름도 작게 — 원문으로 찾았는데 번역만 보이면 무엇이 맞았는지 모른다 */}
                       {query && camNameOrig(c) && <span className="truncate text-[10.5px] text-zinc-500">{c.name}</span>}
                     </span>

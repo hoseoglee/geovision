@@ -12,7 +12,7 @@ import {
 import CCTVAnalysis from './CCTVAnalysis';
 import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
-import { camName, camNameOrig, useCamNames } from '@/i18n/camNames';
+import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
@@ -269,7 +269,7 @@ export default function CCTVViewer() {
           <div className="flex items-center justify-between px-3 py-1.5 bg-zinc-900/95">
             <div className="flex items-center gap-2">
               <span className="text-zinc-500 text-[9px]">
-                {cctv.city}, {cctv.country}
+                {trName(cctv.city)}, {cctv.country}
               </span>
               <span className="text-zinc-600 text-[9px]">
                 {cctv.lat.toFixed(3)}, {cctv.lng.toFixed(3)}

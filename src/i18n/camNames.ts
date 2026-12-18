@@ -76,23 +76,32 @@ export function ensureCamNames(points: readonly { lat: number; lng: number }[]):
   for (const k of fresh.slice(0, MAX_BLOCKS)) loadBlock(k);
 }
 
+/** 사전 찾기 — 사전은 앞뒤 공백을 뺀 이름으로 만들어져, 공백이 붙은 원래 이름도 찾게 한다 */
+function look(name: string | undefined | null): string | undefined {
+  if (!name) return undefined;
+  return tr.get(name) ?? tr.get(name.trim());
+}
 /** 화면에 보일 카메라 이름 — 지금 언어 번역이 있으면 번역, 없으면 원래 이름 */
 export function camName(c: { name: string }): string {
-  return tr.get(c.name) ?? c.name;
+  return look(c.name) ?? c.name;
 }
-/** 명소 이름 같은 낱말 하나 번역 */
+/** 명소·도시 이름 같은 낱말 하나 번역 */
 export function trName(name: string): string {
-  return tr.get(name) ?? name;
+  return look(name) ?? name;
 }
 /** 번역해서 보여 줄 때만 원래 이름(작게 같이 보여 주려고). 번역이 없거나 같으면 null */
 export function camNameOrig(c: { name: string }): string | null {
-  const t = tr.get(c.name);
-  return t && t !== c.name ? c.name : null;
+  const t = look(c.name);
+  return t && t !== c.name.trim() ? c.name : null;
 }
 /** 검색용 — 원래 이름과 번역 이름을 함께 */
 export function camNameSearch(c: { name: string }): string {
-  const t = tr.get(c.name);
+  const t = look(c.name);
   return t && t !== c.name ? `${c.name} ${t}` : c.name;
+}
+/** 나라를 고르면 나오는 도시 목록용 — 그 나라 도시 이름 사전을 받아 둔다(도시 목록엔 위치가 없다) */
+export function ensureCityNames(cc: string | null | undefined): void {
+  if (cc && /^[A-Z]{2}$/.test(cc)) loadBlock(`_city_${cc}`);
 }
 
 export function subscribeCamNames(f: () => void): () => void { listeners.add(f); return () => { listeners.delete(f); }; }
