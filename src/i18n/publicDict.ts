@@ -135,6 +135,8 @@ export const DICT: Record<string, Row> = {
   '검토 대기': ['Waiting for review', '審査待ち', '等待审核', '等待審核', 'Pendiente de revisión', 'En attente d’examen', 'Wartet auf Prüfung', 'Aguardando análise', 'Chờ xem xét'],
   '검토 중': ['Under review', '審査中', '审核中', '審核中', 'En revisión', 'En cours d’examen', 'Wird geprüft', 'Em análise', 'Đang xem xét'],
   '지도에 추가됨': ['Added to the map', '地図に追加済み', '已添加到地图', '已加入地圖', 'Añadido al mapa', 'Ajouté à la carte', 'Zur Karte hinzugefügt', 'Adicionado ao mapa', 'Đã thêm vào bản đồ'],
+  "지도의 '{name}' 카메라 {n}대 — 누르면 바로 재생합니다": ["{n} camera{s} at '{name}' on the map — tap to play", "地図の「{name}」のカメラ {n}台 — 押すとすぐ再生します", "地图上“{name}”的 {n} 个摄像头 — 点击即可播放", "地圖上「{name}」的 {n} 台攝影機 — 點擊即可播放", "{n} cámaras de «{name}» en el mapa: pulse para reproducir", "{n} caméras « {name} » sur la carte — touchez pour lire", "{n} Kameras bei „{name}“ auf der Karte — zum Abspielen tippen", "{n} câmeras de “{name}” no mapa — toque para reproduzir", "{n} camera tại '{name}' trên bản đồ — chạm để phát"],
+  '{n}대 더 보기': ['Show {n} more', 'さらに {n}台を表示', '再显示 {n} 个', '再顯示 {n} 台', 'Ver {n} más', 'Voir {n} de plus', '{n} weitere anzeigen', 'Ver mais {n}', 'Xem thêm {n} camera'],
   '이미 지도에 있음': ['Already on the map', 'すでに地図にあります', '地图上已有', '地圖上已有', 'Ya está en el mapa', 'Déjà sur la carte', 'Bereits auf der Karte', 'Já está no mapa', 'Đã có trên bản đồ'],
   '공개 카메라를 못 찾음': ['No public camera found', '公開カメラが見つかりません', '未找到公开摄像头', '未找到公開攝影機', 'No se encontró cámara pública', 'Aucune caméra publique trouvée', 'Keine öffentliche Kamera gefunden', 'Nenhuma câmera pública encontrada', 'Không tìm thấy camera công khai'],
   '추가하지 않음': ['Not added', '追加しません', '未添加', '未加入', 'No añadido', 'Non ajouté', 'Nicht hinzugefügt', 'Não adicionado', 'Không thêm'],
