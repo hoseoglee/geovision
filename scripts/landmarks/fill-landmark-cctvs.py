@@ -127,6 +127,23 @@ def load_existing() -> list[dict]:
     return cams
 
 
+def load_livecams() -> list[dict]:
+    """livecams.py 의 원본 상태(확인·판정·위치)에서 방송 중·외부 재생 허용·카메라 판정·위치 확인된 것.
+    live_cams.json 을 읽지 않는 이유: 그쪽은 이미 명소에 묶인 영상을 빼고 만들어서, 묶으면 사라지고 사라지면 다시 묶는 순환이 생긴다."""
+    d = STATE_DIR / "live"
+    try:
+        pr, llm, loc = (json.loads((d / f).read_text()) for f in ("probe.json", "llm.json", "loc.json"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for vid, p in pr.items():
+        r, l = llm.get(vid), loc.get(vid)
+        if p.get("isLive") and p.get("embed") and r and r.get("cam") and l and l.get("lat") is not None:
+            out.append({"vid": vid, "name": p.get("t") or "", "channel": p.get("ch") or "", "channelId": p.get("cid") or "",
+                        "lat": l["lat"], "lng": l["lng"], "precision": l.get("precision")})
+    return out
+
+
 # 나라별 현지어 검색 꼬리말과 언어 — 영어 이름만으로 찾으면 현지인이 현지어 제목으로 올린 생중계를 놓친다(2026-12-18)
 LOCAL = {
     "KR": ("실시간 라이브", "ko"), "JP": ("ライブカメラ", "ja"), "CN": ("直播", "zh-CN"), "TW": ("即時影像", "zh-TW"),
@@ -221,8 +238,7 @@ def main() -> int:
     lms = load_landmarks()
     existing = load_existing()
     used_vids = {c["id"] for c in existing}
-    lc_file = STATE_DIR / "live_cams.json"
-    live_cams = [c for c in (json.loads(lc_file.read_text()).get("cams", []) if lc_file.exists() else []) if c.get("lat") is not None]
+    live_cams = load_livecams()
     st = json.loads(STATE.read_text()) if STATE.exists() else {"landmarks": {}}
     wkey = windy_key()
     only = set(sys.argv[1:])
