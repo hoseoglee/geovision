@@ -5,6 +5,7 @@ import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import NearbyCctvButton from './components/NearbyCctvButton';
+import CctvKindBar from './components/CctvKindBar';
 import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
 import { getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
@@ -16,8 +17,8 @@ const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 
 /** 지도 점 색 — Globe.tsx CCTV 점 색 규칙과 같다 */
 const DOTS: { color: string; label: string; star?: boolean }[] = [
-  { color: '#FFD23F', label: '명소', star: true },
-  { color: '#00FF00', label: '교통' },
+  { color: '#FFD23F', label: '관광명소', star: true },
+  { color: '#00FF00', label: '도로교통' },
   { color: '#00FFFF', label: '항만·해안' },
   { color: '#FF7EB6', label: '도시·관광·방송' },
   { color: '#BB86FC', label: '웹캠(Windy 등)' },
@@ -124,6 +125,13 @@ export default function PublicApp() {
           <Menu size={16} aria-hidden="true" />
           {t('CCTV 메뉴')}
         </button>
+      )}
+      {/* CCTV 종류 토글(2026-12-18) — PC 는 지도 아래 가운데, 폰은 아래 버튼 줄 바로 위(가로로 밀어 봄). 서랍이 열리면 숨긴다 */}
+      {!mobileOpen && (
+        <div className="fixed z-30 left-3 right-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)] flex justify-center
+          md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)]">
+          <CctvKindBar className="max-w-full" />
+        </div>
       )}
       {/* 폰: 내 근처 CCTV 는 아래 오른쪽 — 카메라 목록 카드(위쪽)와 겹치지 않고 엄지가 닿는 자리 */}
       {!mobileOpen && <NearbyCctvButton big className="md:hidden fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40" />}

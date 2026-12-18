@@ -34,7 +34,7 @@ function localFor(scope: CatalogScope, all: CCTVData[]): CCTVData[] {
     if (isExtraCamId(c.id)) return false; // 서버 목록에 이미 있다
     if (scope === 'all') return true;
     const k = cctvKindOf(c);
-    return k === 'landmark' || k === 'scenic' || (k === 'broadcast' && c.type === 'city');
+    return k === 'landmark' || k === 'scenic' || k === 'port' || (k === 'broadcast' && c.type === 'city');
   });
 }
 // 원본 사이트 영상도 서버가 중계해 이 화면에서 바로 재생되므로 '실시간'으로 같이 센다(재생 창 표시와 같은 말)
