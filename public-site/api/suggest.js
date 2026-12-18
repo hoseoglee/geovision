@@ -5,6 +5,9 @@ import { userFrom } from '../lib/session.js';
 import { audit, getJson, putJson, listPaths, json, rid, reqInfo } from '../lib/store.js';
 
 const DAY_LIMIT = 5;
+// 한도를 두지 않는 계정 — 저장소가 공개라 주소는 Vercel 환경변수(GV_UNLIMITED_EMAILS, 쉼표 구분)에만 둔다
+const UNLIMITED = new Set(String(process.env.GV_UNLIMITED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
+const unlimited = (u) => !!u.email && UNLIMITED.has(String(u.email).toLowerCase());
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const keyOf = (sub) => sub.replace(/[^a-zA-Z0-9_-]/g, '_');
 
@@ -15,7 +18,7 @@ export async function GET(req) {
   const ids = idx.map((p) => p.split('/').pop().replace(/\.json$/, '')).sort().reverse().slice(0, 30);
   const items = (await Promise.all(ids.map((id) => getJson(`suggestions/${id}.json`)))).filter(Boolean)
     .map(({ id, at, place, where, note, status, result }) => ({ id, at, place, where, note, status, result }));
-  return json({ items, limit: DAY_LIMIT });
+  return json({ items, limit: unlimited(u) ? null : DAY_LIMIT });
 }
 
 export async function POST(req) {
@@ -32,7 +35,7 @@ export async function POST(req) {
   const since = Date.now() - 86400_000;
   const mine = await listPaths(`suggest-by/${keyOf(u.sub)}/`, 500);
   const recent = mine.filter((p) => Number(p.split('/').pop().split('-')[0]) > since).length;
-  if (recent >= DAY_LIMIT) {
+  if (!unlimited(u) && recent >= DAY_LIMIT) {
     await audit(req, 'suggest_rate_limited', u, { place });
     return json({ error: 'daily limit', limit: DAY_LIMIT }, 429);
   }
