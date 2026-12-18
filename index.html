@@ -7,7 +7,7 @@
       // 앱 파일(assets/) 받기가 실패하면 주소에 값을 붙여 캐시를 피해 한 번만 다시 받는다.
       addEventListener('error', function (e) {
         var el = e.target, url = el && (el.src || el.href);
-        if (!url || url.indexOf('/assets/') < 0 || url.indexOf('?r=') >= 0) return;
+        if (!url || (url.indexOf('/assets/') < 0 && url.indexOf('/app/a/') < 0) || url.indexOf('?r=') >= 0) return;
         try { if (sessionStorage.getItem('gv.retry:' + url)) return; sessionStorage.setItem('gv.retry:' + url, '1'); } catch (_) {}
         var u = url + '?r=' + Date.now();
         if (el.tagName === 'SCRIPT') import(u);
