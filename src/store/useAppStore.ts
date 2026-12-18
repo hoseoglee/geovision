@@ -29,7 +29,7 @@ interface AppState {
   activeOverlays: string[];
   /** CCTV 중 랜드마크를 비추는 카메라만 지도에 표시 (2026-12-12) */
   cctvLandmarkOnly: boolean;
-  /** 지도에 보일 CCTV 종류 (명소·방송·교통·웹캠) — 2026-12-12 레이어 선택, 브라우저에 저장 */
+  /** 지도에 보일 CCTV 종류 (명소·교통·항만·전경·동물·날씨기타) — 2026-12-12 레이어 선택, 브라우저에 저장 */
   cctvKinds: string[];
   toggleCctvKind: (kind: string) => void;
   /** CCTV 가 꺼진 상태에서 종류 칩을 누르면: CCTV 켜기 + 그 종류 하나만 */
@@ -127,7 +127,7 @@ const savePresetsToStorage = (presets: Record<string, Record<string, number>>) =
 };
 
 const CCTV_KINDS_KEY = 'geovision-cctv-kinds';
-const ALL_CCTV_KINDS = ['landmark', 'traffic', 'port', 'scenic', 'broadcast', 'webcam'];
+const ALL_CCTV_KINDS = ['landmark', 'traffic', 'port', 'scenic', 'animal', 'webcam'];
 function loadCctvKinds(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(CCTV_KINDS_KEY) || 'null');
@@ -137,6 +137,9 @@ function loadCctvKinds(): string[] {
       if (ok.includes('webcam') && !v.includes('scenic')) ok.push('scenic');
       // '항만' 추가 전(2026-12-18)에 전경을 켜 둔 사람은 항만도 켠다 — 항만은 전경에서 갈라져 나온 것
       if (ok.includes('scenic') && !v.includes('port')) ok.push('port');
+      // '방송' 폐지·'동물' 분리(2026-12-18): 방송 카메라는 전경·날씨·기타로 옮겨 갔고 동물은 기타에서 갈라져 나왔다
+      if (v.includes('broadcast') && !ok.includes('scenic')) ok.push('scenic');
+      if ((ok.includes('webcam') || v.includes('broadcast')) && !v.includes('animal') && !ok.includes('animal')) ok.push('animal');
       if (ok.length) return ok;
     }
   } catch { /* ignore */ }

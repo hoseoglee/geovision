@@ -2767,7 +2767,7 @@ export default function Globe() {
 
       const allCctvs = fetchCCTVs();
       // 랜드마크만 보기(2026-12-12) — 원본 목록과 보기 방식을 함께 키로 써서, 둘 중 하나가 바뀌면 다시 그린다
-      // 종류 선택(명소·방송·교통·웹캠)도 같은 방식 — 네 종류 다 켜져 있으면 거르지 않는다
+      // 종류 선택(명소·교통·항만·전경·동물·날씨기타)도 같은 방식 — 모든 종류 다 켜져 있으면 거르지 않는다
       const kindSet = new Set(cctvKinds);
       const byKind = kindSet.size >= CCTV_KINDS.length ? allCctvs : allCctvs.filter((c) => kindSet.has(cctvKindOf(c)));
       const cctvs = cctvLandmarkOnly ? byKind.filter(isLandmarkCam) : byKind;

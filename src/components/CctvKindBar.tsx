@@ -1,11 +1,11 @@
-import { Anchor, Car, Check, CircleEllipsis, Landmark, Mountain, Radio, Video } from 'lucide-react';
+import { Anchor, Car, Check, CircleEllipsis, Landmark, Mountain, PawPrint, Video } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { CCTV_KINDS, CCTV_KIND_COLOR, type CctvKind } from '@/providers/CCTVProvider';
 import { t, useLang } from '@/i18n/publicI18n';
 
 const ICON: Record<CctvKind, LucideIcon> = {
-  landmark: Landmark, traffic: Car, port: Anchor, scenic: Mountain, broadcast: Radio, webcam: CircleEllipsis,
+  landmark: Landmark, traffic: Car, port: Anchor, scenic: Mountain, animal: PawPrint, webcam: CircleEllipsis,
 };
 
 /**
