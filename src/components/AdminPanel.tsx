@@ -93,13 +93,14 @@ function playCam(e: Ev) {
 
 type Tab = 'cams' | 'search' | 'suggest' | 'all';
 
-function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: () => void; onChanged: () => void }) {
+function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: (msg?: string) => void; onChanged: () => void }) {
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState('');
   const [limit, setLimit] = useState(60);
   const [tab, setTab] = useState<Tab>('cams');
   const [busy, setBusy] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
+  const [done, setDone] = useState('');
 
   const load = useCallback(() => {
     setErr('');
@@ -122,7 +123,9 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: () => voi
     setBusy(action); setErr('');
     try {
       await api('', { action, sub });
-      if (action === 'delete') { onChanged(); onBack(); return; }
+      const who = d?.user?.name || '이 사용자';
+      if (action === 'delete') { onChanged(); onBack(`${who} 계정을 지웠습니다.`); return; }
+      setDone(action === 'block' ? `${who}을(를) 차단했습니다. 다음 화면 열기부터 로그인이 풀립니다.` : `${who}의 차단을 풀었습니다.`);
       load(); onChanged();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(''); setConfirmDel(false); }
   }
@@ -138,9 +141,14 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: () => voi
 
   return (
     <div className="space-y-3 text-[12.5px] text-zinc-300">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-[12px] text-zinc-400 hover:text-zinc-100 focus:outline-none focus-visible:underline">
-        <ArrowLeft size={14} aria-hidden="true" /> 사용자 목록
-      </button>
+      <div className="flex items-center">
+        <button type="button" onClick={() => onBack()} className="flex-1 inline-flex items-center gap-1 text-[12px] text-zinc-400 hover:text-zinc-100 focus:outline-none focus-visible:underline">
+          <ArrowLeft size={14} aria-hidden="true" /> 사용자 목록
+        </button>
+        <button type="button" onClick={load} aria-label="새로 고침" className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+          <RefreshCw size={14} aria-hidden="true" />
+        </button>
+      </div>
       {err && <p className="text-rose-300 text-[12px]">불러오지 못했습니다: {err}</p>}
       {!d && !err && <p className="text-zinc-500">불러오는 중…</p>}
       {u && (
@@ -155,7 +163,7 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: () => voi
           {u.deleted
             ? <p className="text-zinc-500">가입 정보가 지워진 계정입니다. 남은 기록만 보입니다.</p>
             : (
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11.5px]">
                 <dt className="text-zinc-500">가입</dt><dd>{u.firstSeen ? when(u.firstSeen) : '-'}</dd>
                 <dt className="text-zinc-500">마지막 로그인</dt><dd>{ago(u.lastSeen)} · {u.logins}회</dd>
                 <dt className="text-zinc-500">가입한 곳</dt><dd>{[u.firstInfo?.country, u.firstInfo?.city].filter(Boolean).join(' ') || '-'}</dd>
@@ -167,7 +175,7 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: () => voi
             {tabBtn('cams', '본 카메라', cams.length)}
             {tabBtn('search', '검색', searches.length)}
             {tabBtn('suggest', '추천', d?.suggestions.length)}
-            {tabBtn('all', '전체')}
+            {tabBtn('all', '전체', d?.events.length)}
           </div>
 
           {tab === 'cams' && (cams.length ? (
@@ -229,6 +237,8 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: () => voi
             </button>
           )}
 
+          {u.admin && <p className="pt-3 border-t border-white/10 text-[11px] text-zinc-500">관리자 계정은 차단하거나 지울 수 없습니다.</p>}
+          {done && <p role="status" className="text-[12px] text-emerald-300">{done}</p>}
           {!u.admin && !u.deleted && (
             <div className="pt-3 border-t border-white/10 space-y-2">
               <p className="text-[11.5px] text-zinc-500">계정 관리</p>
@@ -263,6 +273,7 @@ export default function AdminPanel() {
   const [sel, setSel] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
     setErr(''); setBusy(true);
@@ -278,14 +289,14 @@ export default function AdminPanel() {
     return (users || []).filter((u) => !k || `${u.name} ${u.email} ${u.provider}`.toLowerCase().includes(k));
   }, [users, q]);
 
-  if (sel) return <UserDetail sub={sel} onBack={() => setSel(null)} onChanged={load} />;
+  if (sel) return <UserDetail sub={sel} onBack={(msg) => { setSel(null); setNotice(msg || ''); }} onChanged={load} />;
 
   return (
     <div className="space-y-3 text-[12.5px] text-zinc-300">
       <div className="flex items-center gap-2">
         <ShieldCheck size={15} aria-hidden="true" className="text-sky-300" />
         <p className="flex-1 text-[11.5px] text-zinc-400">
-          {totals ? `가입자 ${totals.users}명 · 차단 ${totals.blocked}명 · 추천 ${totals.suggestions}건` : '불러오는 중…'}
+          {totals ? `공개판 가입자 관리 · 차단 ${totals.blocked}명` : '불러오는 중…'}
         </p>
         <button type="button" onClick={load} disabled={busy} aria-label="새로 고침" className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 disabled:opacity-50">
           <RefreshCw size={14} aria-hidden="true" className={busy ? 'animate-spin' : ''} />
@@ -301,6 +312,7 @@ export default function AdminPanel() {
         ))}
       </div>
       {err && <p className="text-rose-300 text-[12px]">불러오지 못했습니다: {err}</p>}
+      {notice && <p role="status" className="text-[12px] text-emerald-300">{notice}</p>}
 
       {view === 'users' && (
         <>
