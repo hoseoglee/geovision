@@ -46,6 +46,7 @@ if [ -d "$WORK/build/app/cesium" ]; then rsync -a --delete "$WORK/build/app/cesi
 rsync -a public-site/landing/ "$SITE/"
 rsync -a --delete public-site/api/ "$SITE/api/"
 rsync -a --delete public-site/lib/ "$SITE/lib/"
+cp server/favs-clean.mjs "$SITE/lib/favs.js"  # 즐겨찾기 검사 — hermes 서버와 같은 원본
 cp public-site/middleware.js public-site/package.json public-site/vercel.json "$SITE/"
 # 옛 구조(루트에 지도 앱)의 남은 파일 정리
 rm -rf "$SITE/assets" "$SITE/cesium" "$SITE/data" "$SITE/manifest.json" 2>/dev/null || true

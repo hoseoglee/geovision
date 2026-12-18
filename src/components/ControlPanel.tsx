@@ -25,6 +25,7 @@ import AuditLog from './AuditLog';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { TopEventsLauncher } from './intel/TopEventsPanel';
 import { LandmarksLauncher } from './intel/LandmarksCard';
+import { FavoritesLauncher } from './intel/FavoritesCard';
 import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
 import { NewsRadioMenu } from './NewsRadioPanel';
@@ -472,6 +473,8 @@ export default function ControlPanel() {
           {PUBLIC ? (
             <>
               <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
+          <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
+              <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
               <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만')}>
                 <CoreLayers cctvOnly />
               </MenuCardItem>
