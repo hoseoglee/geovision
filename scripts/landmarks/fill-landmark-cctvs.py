@@ -251,7 +251,9 @@ def main() -> int:
                 if not c.get("vid") or c["vid"] in used_vids or not_lm(lm, c.get("name", "")):
                     continue
                 d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
-                if d <= 1.5 or (d <= 40 and kw_hit(c.get("name", ""), lm["kw"])):
+                # 위치를 '도시 중심'으로만 아는 캠은 거리로 묶지 않는다(빅벤에 숲속 야생동물 캠이 붙음) · 이름이 맞아도 5km 안만(피사에 항구 캠)
+                exact = c.get("precision") in ("exact", "street")
+                if (exact and d <= 1.5) or (exact and d <= 5 and kw_hit(c.get("name", ""), lm["kw"])):
                     near_live.append((d, c))
             for d, c in sorted(near_live, key=lambda x: x[0]):
                 if len(added) + alive_n >= WANT + 1:
