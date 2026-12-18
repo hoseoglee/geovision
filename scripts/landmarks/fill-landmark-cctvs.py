@@ -51,7 +51,9 @@ BAD_WORD = re.compile(
     # 2026-12-12: 명소 이름만 빌린 엉뚱한 방송(나이아가라 '집 앞 거리', 몬트리올 '시계', 퀘벡 '카페 음악')
     r"'s house|’s house|front yard|backyard|back yard|porch|driveway|scanner|police|fire wire|dispatch|"
     r"current time|jazz|piano|ambience|ambiance|study|sleep|relaxing|cozy|christmas music|"
-    r"world cam tour|webcam tour|cams? around the world|random cams",
+    r"world cam tour|webcam tour|cams? around the world|random cams|"
+    # 2026-12-18: '실시간'을 카메라 낱말로 넣으면서 개인 방송인의 세로 생방송(#쇼츠라이브 #야방)이 속초에 붙었다
+    r"쇼츠|shorts|세로라이브|세로 라이브|야방|비제이|\bbj\b|먹방|소통방송|#소통|노숙|vlog|브이로그",
     re.I,
 )
 
