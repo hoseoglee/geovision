@@ -340,6 +340,7 @@ def excluded() -> set[str]:
 
 def write_ts(lms: list[dict], st: dict) -> None:
     link_lines, cam_lines, names = [], [], []
+    emitted: set[str] = set()  # 이웃 명소 두 곳이 같은 Windy 캠을 각자 더하면 같은 카메라가 두 번 나왔다(런던아이 목록, 2026-12-18)
     ex = excluded()
     for lm in lms:
         rec = st["landmarks"].get(lm["key"])
@@ -365,6 +366,9 @@ def write_ts(lms: list[dict], st: dict) -> None:
             else:
                 # Windy 카메라는 city 가 도시 이름(London 등)이라 명소와 따로 이어 준다(2026-12-18 — 빅벤 등 342대가 명소에서 빠져 있었음)
                 link_lines.append(f"  {js('lm-windy-' + str(a['wid']))}: {js(lm['ko'])},")
+                if str(a["wid"]) in emitted:
+                    continue
+                emitted.add(str(a["wid"]))
                 cam_lines.append(
                     "  {\n"
                     f"    id: {js('lm-windy-' + str(a['wid']))},\n"
