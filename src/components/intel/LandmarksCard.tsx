@@ -11,6 +11,7 @@ import { MenuCardItem } from './SideCard';
 import CctvCatalog, { useCatalogTotal } from './CctvCatalog';
 import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
+import { trName, useCamNames } from '@/i18n/camNames';
 import { countryKo } from '@/utils/country';
 
 /**
@@ -22,6 +23,7 @@ const camsOf = (l: Lm) => l.cams ?? camsForLandmark(l.name);
 
 export function LandmarksLauncher() {
   useLang();
+  useCamNames();
   // 카메라 목록(재생 불가로 빠지는 것 포함)이 바뀌면 다시 센다
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const list: Lm[] = useMemo(
@@ -66,6 +68,7 @@ export function LandmarksLauncher() {
 
 function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: string; limit?: number }) {
   const lang = useLang();
+  useCamNames();
   // 공개판: 나라 이름은 고른 언어로(코드가 있을 때) — 데이터의 country 는 한국어
   const countryOf = (l: Lm) => (PUBLIC && lang !== 'ko' && /^[A-Z]{2}$/.test(l.cc) ? countryKo(l.cc) : l.country);
   const [q, setQ] = useState('');
@@ -76,7 +79,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
 
   const groups = useMemo(() => {
     const k = q.trim().toLowerCase();
-    let hit = k ? list.filter((l) => `${l.name} ${l.country} ${l.cc}${PUBLIC ? ` ${countryOf(l)}` : ''}`.toLowerCase().includes(k)) : list;
+    let hit = k ? list.filter((l) => `${l.name} ${trName(l.name)} ${l.country} ${l.cc}${PUBLIC ? ` ${countryOf(l)}` : ''}`.toLowerCase().includes(k)) : list;
     // 도시 전경은 수천 곳이라 검색 없을 땐 카메라 많은 순으로 앞부분만
     if (limit && hit.length > limit) hit = hit.slice(0, limit);
     const m = new Map<string, Lm[]>();
@@ -95,7 +98,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
     // 카메라 좌표가 틀린 경우가 있어(예: 타임스스퀘어 '1560 Broadway View'가 브루클린 좌표) 명소에서 1.5km 넘으면 명소로 간다
     const near = cam && distanceKm(l.lat, l.lng, cam.lat, cam.lng) <= 1.5;
     flyTo({ lat: near ? cam!.lat : l.lat, lng: near ? cam!.lng : l.lng, altKm: 4 });
-    setMapFocus({ id: `landmark:${l.name}`, lat: l.lat, lng: l.lng, label: l.name });
+    setMapFocus({ id: `landmark:${l.name}`, lat: l.lat, lng: l.lng, label: trName(l.name) });
     if (cam) setMultiCCTVs([cam]);
     setCurrentName(l.name);
     localStorage.setItem('gv.landmarkPlaying', l.name);
@@ -132,14 +135,14 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                   <button
                     type="button"
                     onClick={() => go(l)}
-                    aria-label={t('{name}, 카메라 {n}대. 누르면 그곳으로 가서 바로 재생합니다', { name: l.name, n: l.n })}
+                    aria-label={t('{name}, 카메라 {n}대. 누르면 그곳으로 가서 바로 재생합니다', { name: trName(l.name), n: l.n })}
                     className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       ${currentName === l.name ? 'bg-amber-300/15 border-amber-300/50' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
                   >
                     {currentName === l.name
                       ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
                       : <Play size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
-                    <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{l.name}</span>
+                    <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{trName(l.name)}</span>
                     <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? t('재생 중') : t('{n}대', { n: l.n })}</span>
                   </button>
                   {l.n > 1 && (
@@ -147,7 +150,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                       type="button"
                       onClick={() => setOpenName(openName === l.name ? null : l.name)}
                       aria-expanded={openName === l.name}
-                      aria-label={t(openName === l.name ? '{name} 카메라 {n}대 접기' : '{name} 카메라 {n}대 펼쳐서 고르기', { name: l.name, n: l.n })}
+                      aria-label={t(openName === l.name ? '{name} 카메라 {n}대 접기' : '{name} 카메라 {n}대 펼쳐서 고르기', { name: trName(l.name), n: l.n })}
                       className="w-8 shrink-0 flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
                     >
                       <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openName === l.name ? 'rotate-180' : ''}`} />
@@ -155,7 +158,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                   )}
                 </div>
                 {openName === l.name && (
-                  <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={t('{name} 카메라', { name: l.name })}>
+                  <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={t('{name} 카메라', { name: trName(l.name) })}>
                     <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? t('동시 보기는 {n}대까지입니다 — 하나를 빼고 고르세요', { n: MULTI_MAX }) : window.matchMedia('(min-width: 768px)').matches ? t('누르면 체크되어 오른쪽 창에 더해지고, 다시 누르면 빠집니다') : t('누르면 체크되어 아래 창에 더해지고, 다시 누르면 빠집니다')}</li>
                     {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
