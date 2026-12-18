@@ -87,6 +87,8 @@ export async function GET(req) {
       sub, provider: name, name: (prof.name || '').slice(0, 80), email: (prof.email || '').slice(0, 120), picture: prof.picture || '',
       firstSeen: old?.firstSeen || now, lastSeen: now, logins: (old?.logins || 0) + 1, lang: st.lang || old?.lang || '',
       firstInfo: old?.firstInfo || reqInfo(req),
+      // 로그인 기록 (2026-12-18 사용자 요청 "로그인 횟수 말고 로그인 기록") — 최근 100건, 최신이 앞
+      loginHistory: [{ at: now, type: old ? 'login' : 'signup', ...reqInfo(req) }, ...(old?.loginHistory || [])].slice(0, 100),
     };
     await putJson(upath, user);
     await audit(req, old ? 'login' : 'signup', user, { provider: name });

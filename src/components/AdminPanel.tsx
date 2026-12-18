@@ -11,11 +11,12 @@ import { trName } from '@/i18n/camNames';
  */
 type U = {
   sub: string; provider: string; name: string; email: string; picture?: string; lang?: string; firstSeen: string; lastSeen: string;
-  logins: number; country?: string; suggestions: number; activityBatches: number; activeDays: number; lastActive: string | null; blocked: boolean; admin: boolean;
+  logins: number; country?: string; lastLogin?: { country?: string; city?: string } | null; suggestions: number; activityBatches: number; activeDays: number; lastActive: string | null; blocked: boolean; admin: boolean;
 };
 type Ev = { t: 'open' | 'cam' | 'search' | 'route'; at: number; id?: string; name?: string; city?: string; country?: string; lat?: number; lng?: number; kind?: string; via?: string; q?: string; where?: string; n?: number; from?: string; to?: string; km?: number; lang?: string; w?: number; h?: number; country_ip?: string };
 type Sg = { id: string; at: string; place: string; where?: string; note?: string; status: string; result?: { reason?: string; landmark?: string; cams?: number }; by?: { sub?: string; name?: string; email?: string } | null };
-type Detail = { user: Partial<U> & { deleted?: boolean; firstInfo?: { country?: string; city?: string; ua?: string } }; blocked: { at: string } | null; events: Ev[]; suggestions: Sg[]; batchesTotal: number; batchesLoaded: number };
+type Login = { at: string; type: 'login' | 'signup'; ip?: string; country?: string; city?: string; ua?: string };
+type Detail = { user: Partial<U> & { deleted?: boolean; firstInfo?: { country?: string; city?: string; ua?: string }; loginHistory?: Login[] }; blocked: { at: string } | null; events: Ev[]; suggestions: Sg[]; batchesTotal: number; batchesLoaded: number };
 
 const PROVIDER: Record<string, string> = { google: 'Google', github: 'GitHub', kakao: '카카오', naver: '네이버', facebook: 'Facebook', discord: 'Discord' };
 const WHERE: Record<string, string> = { place: '장소 검색', landmarks: '명소 목록', catalog: '전체 목록', news_radio: '뉴스·라디오' };
@@ -28,6 +29,15 @@ const STATUS: Record<string, [string, string]> = {
   rejected: ['거절', 'text-rose-300 border-rose-800'],
   error: ['오류', 'text-amber-300 border-amber-700'],
 };
+
+/** 브라우저 이름표에서 '기기 · 브라우저'만 뽑는다 (관리자가 한눈에 보도록) */
+function device(ua = '') {
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /Edg\//.test(ua) ? 'Edge' : /Whale/.test(ua) ? '웨일' : /OPR\//.test(ua) ? 'Opera'
+    : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return [os, br].filter(Boolean).join(' · ') || (ua ? ua.slice(0, 40) : '알 수 없음');
+}
 
 function ago(v?: string | number | null) {
   if (!v) return '기록 없음';
@@ -91,7 +101,7 @@ function playCam(e: Ev) {
   if (!window.matchMedia('(min-width: 768px)').matches) useIntelStore.getState().setMobilePanelOpen(false);
 }
 
-type Tab = 'cams' | 'search' | 'suggest' | 'all';
+type Tab = 'cams' | 'search' | 'suggest' | 'login' | 'all';
 
 function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: (msg?: string) => void; onChanged: () => void }) {
   const [d, setD] = useState<Detail | null>(null);
@@ -117,6 +127,7 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: (msg?: st
     }
     return [...m.values()].sort((a, b) => b.n - a.n || b.last - a.last);
   }, [d]);
+  const logins = d?.user?.loginHistory || [];
   const searches = useMemo(() => (d?.events || []).filter((e) => e.t === 'search' || e.t === 'route'), [d]);
 
   async function act(action: 'block' | 'unblock' | 'delete') {
@@ -165,7 +176,7 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: (msg?: st
             : (
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11.5px]">
                 <dt className="text-zinc-500">가입</dt><dd>{u.firstSeen ? when(u.firstSeen) : '-'}</dd>
-                <dt className="text-zinc-500">마지막 로그인</dt><dd>{ago(u.lastSeen)} · {u.logins}회</dd>
+                <dt className="text-zinc-500">마지막 로그인</dt><dd>{ago(u.lastSeen)}{logins[0] ? ` · ${[logins[0].country, logins[0].city].filter(Boolean).join(' ')} · ${device(logins[0].ua)}` : ''}</dd>
                 <dt className="text-zinc-500">가입한 곳</dt><dd>{[u.firstInfo?.country, u.firstInfo?.city].filter(Boolean).join(' ') || '-'}</dd>
                 <dt className="text-zinc-500">화면 언어</dt><dd>{u.lang || '-'}</dd>
               </dl>
@@ -175,6 +186,7 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: (msg?: st
             {tabBtn('cams', '본 카메라', cams.length)}
             {tabBtn('search', '검색', searches.length)}
             {tabBtn('suggest', '추천', d?.suggestions.length)}
+            {tabBtn('login', '로그인', logins.length)}
             {tabBtn('all', '전체', d?.events.length)}
           </div>
 
@@ -214,6 +226,21 @@ function UserDetail({ sub, onBack, onChanged }: { sub: string; onBack: (msg?: st
           {tab === 'suggest' && (d!.suggestions.length
             ? <ul>{d!.suggestions.map((s) => <SuggestionRow key={s.id} s={s} />)}</ul>
             : <p className="text-zinc-500">낸 추천이 없습니다.</p>)}
+
+          {tab === 'login' && (logins.length ? (
+            <ul className="space-y-1.5">
+              {logins.map((l, i) => (
+                <li key={i} className="flex gap-2 text-[11.5px]">
+                  <span className="text-zinc-500 w-[6.5rem] flex-shrink-0">{when(l.at)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-zinc-200">{l.type === 'signup' ? '가입' : '로그인'} · {[l.country, l.city].filter(Boolean).join(' ') || '지역 모름'}</span>
+                    <span className="block text-[11px] text-zinc-500 break-all">{device(l.ua)}{l.ip ? ` · IP ${l.ip}` : ''}</span>
+                  </span>
+                </li>
+              ))}
+              {(u.logins || 0) > logins.length && <li className="text-[11px] text-zinc-500 pt-1">기록을 남기기 전 로그인 {(u.logins || 0) - logins.length}번은 시각·장소가 남아 있지 않습니다.</li>}
+            </ul>
+          ) : <p className="text-zinc-500">로그인 기록이 없습니다.</p>)}
 
           {tab === 'all' && (d!.events.length ? (
             <ul className="space-y-1">
@@ -337,7 +364,7 @@ export default function AdminPanel() {
                     </span>
                     <span className="block text-[11px] text-zinc-500 truncate">{u.email || PROVIDER[u.provider] || u.provider}</span>
                     <span className="block text-[11px] text-zinc-500">
-                      활동 {ago(u.lastActive || u.lastSeen)} · 로그인 {u.logins}회 · 추천 {u.suggestions}건
+                      활동 {ago(u.lastActive || u.lastSeen)} · 마지막 로그인 {ago(u.lastSeen)}{u.lastLogin?.country ? ` (${[u.lastLogin.country, u.lastLogin.city].filter(Boolean).join(' ')})` : ''} · 추천 {u.suggestions}건
                     </span>
                   </span>
                   <ChevronRight size={14} aria-hidden="true" className="text-zinc-500 flex-shrink-0" />

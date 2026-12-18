@@ -30,7 +30,8 @@ async function users() {
     const k = keyOf(u.sub); const a = act.get(k);
     return {
       sub: u.sub, provider: u.provider, name: u.name, email: u.email, picture: u.picture, lang: u.lang,
-      firstSeen: u.firstSeen, lastSeen: u.lastSeen, logins: u.logins || 0, country: u.firstInfo?.country || '',
+      firstSeen: u.firstSeen, lastSeen: u.lastSeen, logins: u.logins || 0, country: u.loginHistory?.[0]?.country || u.firstInfo?.country || '',
+      lastLogin: u.loginHistory?.[0] ? { country: u.loginHistory[0].country, city: u.loginHistory[0].city } : null,
       suggestions: sugg.get(k) || 0, activityBatches: a?.batches || 0, activeDays: a?.days.size || 0,
       lastActive: a?.last ? new Date(a.last).toISOString() : null, blocked: blocked.has(k), admin: isAdmin(u),
     };
