@@ -351,7 +351,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
-        <Switch label="국경선·나라 이름" on={showBorders} onToggle={toggleBorders} />
+        <Switch label="국경선·지명(나라·시도·시군구)" on={showBorders} onToggle={toggleBorders} />
         <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
         <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
       </Fold>
@@ -385,7 +385,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
       <Fold title="화면 효과" hint="열화상·야간투시 필터, 밀도 지도, 스캔 라인">
         <FilterControls />
         <HeatmapControls />
-        <Switch label="국경선·나라 이름" on={showBorders} onToggle={toggleBorders} />
+        <Switch label="국경선·지명(나라·시도·시군구)" on={showBorders} onToggle={toggleBorders} />
         <Switch label="스캔 라인 효과" on={scanLine} onToggle={toggleScanLine} />
         <Switch label="시계·FPS·연결 상태 표시" on={extras} onToggle={toggleExtras} />
       </Fold>
