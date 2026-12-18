@@ -18,6 +18,7 @@ import { exposureRoute } from './exposure.mjs';
 import { startRadio, radioRoute } from './radio.mjs';
 import { startNewsTv, newsTvRoute } from './newstv.mjs';
 import { suggestRoute } from './suggest.mjs';
+import { favoritesRoute } from './favorites.mjs';
 
 const PORT = Number(process.env.PORT || 8420);
 const BASE = '/geovision';
@@ -394,6 +395,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/radio/') && await radioRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/newstv/') && await newsTvRoute(req, res, url, p, json)) return;
     if ((p === '/api/suggest' || p === '/api/audit') && await suggestRoute(req, res, url, p, json, clientIp(req))) return;
+    if (await favoritesRoute(req, res, p, json)) return;
     if (await exposureRoute(req, res, url, p, json, clientIp(req))) return;
     if (p.startsWith('/api/feeds/') || p.startsWith('/api/events/') || p.startsWith('/api/history/') || p === '/api/region' || p === '/api/ask') {
       const r = await apiIntel(req, res, url, p); if (r !== undefined || res.headersSent) return;

@@ -991,30 +991,7 @@ export function getCCTVCount(): number {
   return _allCCTVsSnapshot.length;
 }
 
-// ── CCTV 즐겨찾기 (localStorage) ────────────────────────
-const FAV_KEY = 'geovision-cctv-favorites';
-
-export function getFavorites(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
-  } catch { return []; }
-}
-
-export function toggleFavorite(id: string): boolean {
-  const favs = getFavorites();
-  const idx = favs.indexOf(id);
-  if (idx >= 0) {
-    favs.splice(idx, 1);
-  } else {
-    favs.push(id);
-  }
-  localStorage.setItem(FAV_KEY, JSON.stringify(favs));
-  return idx < 0; // true = added, false = removed
-}
-
-export function isFavorite(id: string): boolean {
-  return getFavorites().includes(id);
-}
+// CCTV 즐겨찾기는 providers/favorites.ts (계정별 서버 저장, 2026-12-18)
 
 /** 명소 이름(WORLD_LANDMARKS.name) → 그 명소를 비추는 카메라 (2026-12-12 '주요 명소' 카드).
  *  바로 재생되는 것(유튜브·국내 실시간) → Windy → 정지화면 → 공식 페이지 연결 순. 재생 불가로 빠진 것은 제외. */
