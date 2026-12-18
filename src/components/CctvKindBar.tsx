@@ -1,11 +1,11 @@
-import { Anchor, Car, Check, Landmark, Mountain, Radio, Video, Webcam } from 'lucide-react';
+import { Anchor, Car, Check, CircleEllipsis, Landmark, Mountain, Radio, Video } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { CCTV_KINDS, type CctvKind } from '@/providers/CCTVProvider';
+import { CCTV_KINDS, CCTV_KIND_COLOR, type CctvKind } from '@/providers/CCTVProvider';
 import { t, useLang } from '@/i18n/publicI18n';
 
 const ICON: Record<CctvKind, LucideIcon> = {
-  landmark: Landmark, traffic: Car, port: Anchor, scenic: Mountain, broadcast: Radio, webcam: Webcam,
+  landmark: Landmark, traffic: Car, port: Anchor, scenic: Mountain, broadcast: Radio, webcam: CircleEllipsis,
 };
 
 /**
@@ -27,14 +27,15 @@ export default function CctvKindBar({ className = '' }: { className?: string }) 
     if (kinds.length === 1 && kinds[0] === k) return all();
     toggle(k);
   };
-  const chip = 'shrink-0 inline-flex items-center gap-1 h-8 px-2.5 rounded-full border text-[12.5px] whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300';
+  const chip = 'shrink-0 inline-flex items-center gap-1 h-9 px-3 md:h-8 md:px-2.5 rounded-full border text-[12.5px] whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300';
   const on = 'bg-zinc-100 text-zinc-900 border-zinc-100';
   const off = 'bg-zinc-950/85 text-zinc-300 border-white/15 hover:bg-zinc-800';
   return (
     <div
       role="group"
       aria-label={t('CCTV 종류 필터')}
-      className={`flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-1 rounded-full bg-zinc-950/60 backdrop-blur-md border border-white/10 shadow-lg ${className}`}
+      title={t('하나를 누르면 그 종류만 보입니다. 더 누르면 함께 보입니다')}
+      className={`flex items-center gap-1.5 overflow-x-auto max-md:[mask-image:linear-gradient(to_right,black_85%,transparent)] max-md:pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-1 rounded-full bg-zinc-950/60 backdrop-blur-md border border-white/10 shadow-lg ${className}`}
     >
       <button type="button" aria-pressed={allOn} onClick={all}
         title={t('모든 종류의 CCTV 보기')}
@@ -51,6 +52,8 @@ export default function CctvKindBar({ className = '' }: { className?: string }) 
             aria-label={t(isOn ? '{k} CCTV 끄기 — {h}' : '{k} CCTV 켜기 — {h}', { k: t(k.label), h: t(k.hint) })}
             className={`${chip} ${isOn ? on : off}`}>
             {isOn ? <Check size={13} aria-hidden="true" /> : <Icon size={13} aria-hidden="true" />}
+            {/* 지도 점과 같은 색 — 어떤 점이 이 종류인지 바로 잇는다 */}
+            <span className="w-2 h-2 rounded-full border border-black/60 shrink-0" style={{ background: CCTV_KIND_COLOR[k.id] }} aria-hidden="true" />
             {t(k.label)}
           </button>
         );

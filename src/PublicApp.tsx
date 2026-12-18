@@ -7,7 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import NearbyCctvButton from './components/NearbyCctvButton';
 import CctvKindBar from './components/CctvKindBar';
 import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
-import { getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
+import { CCTV_KINDS, CCTV_KIND_COLOR, getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
 import { t, useLang } from './i18n/publicI18n';
 
@@ -16,13 +16,7 @@ const CCTVWall = lazy(() => import('./components/CCTVWall'));
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
 
 /** 지도 점 색 — Globe.tsx CCTV 점 색 규칙과 같다 */
-const DOTS: { color: string; label: string; star?: boolean }[] = [
-  { color: '#FFD23F', label: '관광명소', star: true },
-  { color: '#00FF00', label: '도로교통' },
-  { color: '#00FFFF', label: '항만·해안' },
-  { color: '#FF7EB6', label: '도시·관광·방송' },
-  { color: '#BB86FC', label: '웹캠(Windy 등)' },
-];
+const DOTS: { color: string; label: string; star?: boolean }[] = CCTV_KINDS.map((k) => ({ color: CCTV_KIND_COLOR[k.id], label: k.label, star: k.id === 'landmark' }));
 const KINDS: [string, string][] = [
   ['실시간', '지금 영상이 그대로 나옵니다'],
   ['정지화면', '30초쯤마다 새 사진으로 바뀝니다'],
