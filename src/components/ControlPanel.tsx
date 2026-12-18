@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Lock, ChevronLeft, ChevronRight, History, LocateFixed, Star, Video, X } from 'lucide-react';
+import { Check, ChevronDown, Lock, ChevronLeft, ChevronRight, History, Star, Video, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useCorrelationStore } from '@/store/useCorrelationStore';
 import { useDarkVesselStore } from '@/store/useDarkVesselStore';
@@ -84,10 +84,7 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
   const onlyCctvKind = useAppStore((s) => s.onlyCctvKind);
   // 폰엔 마우스 올림이 없어 title 설명이 안 보인다 → 마지막으로 누른 종류의 설명을 칩 아래 한 줄로
   const [lastKind, setLastKind] = useState<string | null>(null);
-  const setNearbyOpenRaw = useAppStore((s) => s.setNearbyCctvOpen);
-  const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
-  // 폰에서는 레이어 메뉴가 화면을 덮으므로 닫고 근처 CCTV 창을 띄운다
-  const setNearbyOpen = (v: boolean) => { setMobilePanelOpen(false); setNearbyOpenRaw(v); };
+  // 내 근처 CCTV 찾기는 2026-12-18 메뉴 밖(지도 위 버튼, NearbyCctvButton)으로 옮겼다
   return (
     <section aria-labelledby="core-layers-title">
       <h3 id="core-layers-title" className="sr-only">{t('지도에 표시')}</h3>
@@ -137,19 +134,6 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
           <span className="inline-flex items-center gap-1">
             {landmarkOn ? <Check size={11} aria-hidden="true" /> : <Star size={12} aria-hidden="true" />}
             {t('랜드마크만')}
-          </span>
-        </button>
-        {/* 내 근처 CCTV(2026-12-12) — 위치를 찾아 가까운 카메라 목록 + 가장 가까운 영상 열기 */}
-        <button
-          type="button"
-          onClick={() => setNearbyOpen(true)}
-          title={t('내 위치에서 가까운 CCTV 찾기')}
-          className="col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
-            bg-white/[0.04] text-sky-200 border-sky-300/40 hover:bg-white/10"
-        >
-          <span className="inline-flex items-center gap-1">
-            <LocateFixed size={12} aria-hidden="true" />
-            {t('내 근처 CCTV 찾기')}
           </span>
         </button>
       </div>
@@ -488,7 +472,7 @@ export default function ControlPanel() {
           {PUBLIC ? (
             <>
               <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
-              <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만 · 내 근처 찾기')}>
+              <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만')}>
                 <CoreLayers cctvOnly />
               </MenuCardItem>
               <MenuCardItem id="suggest" title={t('장소 추천')} openLabel={t('열기')} line={t('보고 싶은 곳을 알려 주면 카메라를 찾아 더합니다')}>
