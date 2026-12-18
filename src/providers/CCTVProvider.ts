@@ -6,7 +6,7 @@ import { PUBLIC, PUBLIC_DATA, PUBLIC_TILE_DEG, tileKeyOf } from '@/publicMode';
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
 import { ensureCamNames } from '@/i18n/camNames';
 import { LOW_MEMORY_DEVICE } from '../utils/device';
-import { LANDMARK_CCTVS, LANDMARK_OF, NEAR_OF } from '../data/landmarkCCTVs';
+import { LANDMARK_CCTVS, LANDMARK_OF, NEAR_OF, WORLD_LANDMARKS } from '../data/landmarkCCTVs';
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
 import { OFFICIAL_LANDMARK_CCTVS } from '../data/officialLandmarkCams';
 
@@ -1050,7 +1050,10 @@ export function camsForLandmark(name: string): CCTVData[] {
   const own = _allCCTVsSnapshot.filter((c) => _landmarkNameOf[c.id] === name).sort((a, b) => playRank(a) - playRank(b));
   if (own.length) return own;
   // 바로 비추는 카메라가 없으면 15km 안 주변 카메라(2026-12-19 — 폼페이·BGC 등이 목록에서 아예 안 보였다). 화면에 거리가 붙는다
-  return _allCCTVsSnapshot.filter((c) => NEAR_OF[c.id]?.includes(name)).sort((a, b) => playRank(a) - playRank(b));
+  // 가까운 것부터(폼페이: 7.7km 캠이 13km 캠 뒤에 있었다)
+  const lm = WORLD_LANDMARKS.find((l) => l.name === name);
+  const dist = (c: CCTVData) => (lm ? distanceKm(lm.lat, lm.lng, c.lat, c.lng) : 0);
+  return _allCCTVsSnapshot.filter((c) => NEAR_OF[c.id]?.includes(name)).sort((a, b) => playRank(a) - playRank(b) || dist(a) - dist(b));
 }
 
 /** 도시 전경 묶음(2026-12-12 '주요 명소에 도시 전경도') — 명소 카메라가 아닌 전경(도시·바다·산 등) 카메라를 나라+도시로 모은다 */
