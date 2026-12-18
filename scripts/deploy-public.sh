@@ -2,7 +2,7 @@
 # 공개판(Vercel) 배포 (2026-12-18) — max cron 이 6시간마다 돌린다.
 #  1) 코드가 바뀌었으면 공개판 다시 빌드 (vite --mode public → dist-public)
 #  2) 최신 카메라 목록을 정적 파일로 내보내기 (scripts/export-public-cctv.mjs)
-#  3) git 저장소 밖 폴더에서 vercel deploy --prod
+#  3) git 저장소 밖 폴더에서 vercel deploy --prod (--archive=tgz: 파일 4천 개+ 를 하나씩 올리면 "Upload aborted" — 2026-12-18)
 #     (저장소 안에서 배포하면 Vercel Hobby 가 커밋 작성자를 검사해 막는다 — lessons 2026-11-22)
 # 상태는 재부팅에도 남도록 ~/.anima/state/geovision-public/ 에 둔다. 매번 처음부터 다시 만들어도 되는 구조(진행 기록 없음).
 set -euo pipefail
@@ -67,7 +67,7 @@ TOKEN=$(bash "$SECRET" get vercel.token 2>/dev/null)
 TEAM=$(bash "$SECRET" get vercel.team_id 2>/dev/null)
 [ -n "$TOKEN" ] && [ -n "$TEAM" ] || { log "금고에 vercel.token/team_id 없음"; exit 1; }
 URL=$(cd "$WORK" && VERCEL_ORG_ID="$TEAM" VERCEL_PROJECT_ID="$PROJECT_ID" \
-  npx --yes vercel@latest deploy "$SITE" --prod --yes --token "$TOKEN" 2>"$WORK/deploy.err" | tail -1) || {
+  npx --yes vercel@latest deploy "$SITE" --prod --yes --archive=tgz --token "$TOKEN" 2>"$WORK/deploy.err" | tail -1) || {
   log "배포 실패: $(tail -5 "$WORK/deploy.err")"
   bash "$HOME/.anima/scripts/tg-log-send.sh" text "❌ GeoVision 공개판 Vercel 배포 실패: $(tail -2 "$WORK/deploy.err" | tr '\n' ' ')" --source=geovision_public || true
   exit 1
