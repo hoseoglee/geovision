@@ -11,7 +11,7 @@ import { cleanName } from './common';
 import { PUBLIC } from '@/publicMode';
 import { publicCatalog } from '@/providers/publicCatalog';
 import { t, useLang } from '@/i18n/publicI18n';
-import { camNameSearch, ensureCamNames, useCamNames } from '@/i18n/camNames';
+import { camNameOrig, camNameSearch, ensureCamNames, useCamNames } from '@/i18n/camNames';
 
 /**
  * CCTV 메뉴의 '국가별 관광명소'·'전체 리스트' 탭 (2026-12-13).
@@ -275,7 +275,11 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
                     aria-label={t('{name}, {kind}. 누르면 그곳으로 가서 바로 재생합니다', { name: cleanName(c), kind: kindLabel(c) })}
                     className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       ${inView ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-200 hover:bg-white/[0.06]'}`}>
-                    <span className="flex-1 min-w-0 truncate text-[12.5px]">{shortName(c, city)}</span>
+                    <span className="flex-1 min-w-0 flex flex-col leading-tight" title={camNameOrig(c) ? `${cleanName(c)}\n${c.name}` : cleanName(c)}>
+                      <span className="truncate text-[12.5px]">{shortName(c, city)}</span>
+                      {/* 검색 결과에선 원래 이름도 작게 — 원문으로 찾았는데 번역만 보이면 무엇이 맞았는지 모른다 */}
+                      {query && camNameOrig(c) && <span className="truncate text-[10.5px] text-zinc-500">{c.name}</span>}
+                    </span>
                     <span className={`text-[11px] shrink-0 ${inView ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{inView ? `${t('재생 중')} · ${kindLabel(c)}` : kindLabel(c)}</span>
                     <Play size={11} aria-hidden="true" className={`shrink-0 ${inView ? 'text-amber-300' : 'text-zinc-500'}`} />
                   </button>
