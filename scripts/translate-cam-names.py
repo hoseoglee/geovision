@@ -57,8 +57,6 @@ def collect() -> dict[str, str]:
             for c in json.loads((STATE / f).read_text()).get('cams', []): add(c.get('name'), c.get('country'))
         except FileNotFoundError: pass
     for n, cc in collect_static().items(): add(n, cc)
-    # 도시 이름 — 카메라 목록의 도시 묶음 제목(2026-12-18)
-    for n, cc in collect_cities().items(): add(n, cc)
     return names
 
 
@@ -99,15 +97,77 @@ def collect_static() -> dict[str, str]:
     return names
 
 
-def load_done(lang: str) -> dict[str, str]:
+def _read_jsonl(p: Path) -> dict[str, str]:
     d = {}
-    p = OUT / f'{lang}.jsonl'
     if p.exists():
         for line in p.read_text().splitlines():
             try:
                 r = json.loads(line); d[r['s']] = r['t']
             except Exception: pass
     return d
+
+
+def load_done(lang: str) -> dict[str, str]:
+    """카메라·명소 이름 사전 + 도시 이름 사전(도시 쪽이 우선 — 나라 이름을 붙여 옮겨 더 정확하다)"""
+    d = _read_jsonl(OUT / f'{lang}.jsonl')
+    d.update(_read_jsonl(OUT / f'cities_{lang}.jsonl'))
+    return d
+
+
+def country_names_en(codes) -> dict[str, str]:
+    """나라 코드 → 영어 이름(node 의 Intl.DisplayNames)"""
+    import subprocess
+    codes = sorted(c for c in set(codes) if re.fullmatch(r'[A-Z]{2}', c or ''))
+    js = "const d=new Intl.DisplayNames(['en'],{type:'region'});const o={};for(const c of JSON.parse(process.argv[1])){try{o[c]=d.of(c)}catch{}}console.log(JSON.stringify(o))"
+    try: return json.loads(subprocess.run(['node', '-e', js, json.dumps(codes)], capture_output=True, text=True, timeout=30).stdout)
+    except Exception: return {}
+
+
+def strip_country(out: str, country_t: str, city: str) -> str:
+    """'베리, 영국'·'영국 웨이머스'·'イギリス、ベリー' → 도시 이름만"""
+    r = out
+    if country_t and country_t in r: r = r.replace(country_t, '')
+    elif re.search(r'[,，、]', r): r = re.split(r'[,，、]', r)[0]
+    r = r.strip(' ,，、·-–()（）.。')
+    return r if r and len(r) <= max(40, len(city) * 4) else city
+
+
+def translate_cities(a, deadline):
+    """도시 이름 — 낱말 하나짜리 도시(Bury·Reading·Nice)가 일반 낱말로 옮겨지지 않게 '도시, 나라'로 보내고 나라를 떼어 낸다"""
+    cities = {n: cc for n, cc in collect_cities().items() if LETTER.search(n)}
+    en = country_names_en(cities.values())
+    for tl in [l for l in LANGS if l in a.langs.split(',')]:
+        done = _read_jsonl(OUT / f'cities_{tl}.jsonl')
+        groups: dict[str, list[str]] = {}
+        for n, cc in cities.items():
+            if n in done or cc not in en: continue
+            if source_of(n, cc) == tl: continue
+            groups.setdefault(cc, []).append(n)
+        todo = sum(len(v) for v in groups.values())
+        print(f'[{tl}] 도시 남은 {todo} (이미 {len(done)})', flush=True)
+        if a.dry or not todo: continue
+        ccs = sorted(groups)
+        try: ct = dict(zip(ccs, translate([en[c] for c in ccs], 'en', tl)))
+        except Blocked: print(f'[{tl}] 번역 주소 막힘 — 다음 실행이 이어감', flush=True); return False
+        with open(OUT / f'cities_{tl}.jsonl', 'a') as fp:
+            n_done = 0
+            for cc in sorted(groups, key=lambda c: -len(groups[c])):
+                items = groups[cc]; i = 0
+                while i < len(items):
+                    if time.time() > deadline:
+                        print(f'[{tl}] 도시 시간 다 됨 — {n_done}개 했음', flush=True); return False
+                    batch, size = [], 0
+                    while i < len(items) and len(batch) < 100 and size + len(items[i]) < 3500:
+                        batch.append(items[i]); size += len(items[i]) + len(en[cc]) + 3; i += 1
+                    try: out = translate([f'{b}, {en[cc]}' for b in batch], 'auto', tl)
+                    except Blocked: print(f'[{tl}] 번역 주소 막힘 — 다음 실행이 이어감', flush=True); return False
+                    for s_, t_ in zip(batch, out):
+                        fp.write(json.dumps({'s': s_, 't': strip_country(t_, ct.get(cc, ''), s_)}, ensure_ascii=False) + '\n')
+                    fp.flush(); n_done += len(batch)
+                    if n_done % 2000 < len(batch): print(f'[{tl}] 도시 {n_done}/{todo}', flush=True)
+                    time.sleep(0.2)
+            print(f'[{tl}] 도시 끝 {n_done}개', flush=True)
+    return True
 
 
 class Blocked(Exception): pass
@@ -199,6 +259,7 @@ def main():
     ap.add_argument('--dry', action='store_true')
     ap.add_argument('--build', action='store_true', help='번역 뒤 지역별 파일로 나눠 담기')
     ap.add_argument('--build-only', action='store_true', help='번역 없이 나눠 담기만')
+    ap.add_argument('--cities-only', action='store_true', help='도시 이름만 옮기기')
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.build_only:
@@ -212,6 +273,8 @@ def main():
 def translate_all(a):
     names = collect()
     deadline = time.time() + a.max_min * 60
+    # 도시 이름 먼저 — 목록의 도시 묶음 제목이라 화면에 가장 많이 보인다
+    if not translate_cities(a, deadline) or a.cities_only: return
     print(time.strftime('%F %T'), f'이름 {len(names)}개', flush=True)
     # 한국어(hermes 화면) → 영어 → 나머지 순으로 채운다
     for tl in [l for l in LANGS if l in a.langs.split(',')]:
