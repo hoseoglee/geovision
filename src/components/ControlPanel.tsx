@@ -29,6 +29,7 @@ import CyberKevPanel from './intel/CyberKevPanel';
 import { MenuCardItem } from './intel/SideCard';
 import { NewsRadioMenu } from './NewsRadioPanel';
 import ErrorBoundary from './ErrorBoundary';
+import { t, useLang } from '@/i18n/publicI18n';
 
 /** 첫 화면에 보여줄 핵심 레이어 — 나머지는 "더 보기"의 전체 레이어 목록에서 */
 const CORE_LAYERS: { id: string; label: string }[] = [
@@ -70,6 +71,7 @@ function LayersMenu() {
 
 /** cctvOnly: 공개판 — 지진·항공기 같은 레이어 칩 없이 CCTV 칩만 */
 function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
+  useLang();
   const active = useAppStore((s) => s.activeLayers);
   const toggle = useAppStore((s) => s.toggleLayer);
   const cctvOn = useAppStore((s) => s.activeOverlays.includes('cctv'));
@@ -88,8 +90,8 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
   const setNearbyOpen = (v: boolean) => { setMobilePanelOpen(false); setNearbyOpenRaw(v); };
   return (
     <section aria-labelledby="core-layers-title">
-      <h3 id="core-layers-title" className="sr-only">지도에 표시</h3>
-      <p className="text-[11px] text-zinc-500 mb-1.5">눌러서 켜고 끕니다 · 켜진 항목은 흰색과 체크 표시</p>
+      <h3 id="core-layers-title" className="sr-only">{t('지도에 표시')}</h3>
+      <p className="text-[11px] text-zinc-500 mb-1.5">{t('눌러서 켜고 끕니다 · 켜진 항목은 흰색과 체크 표시')}</p>
       {/* 9개 칩이 3줄로 고르게 — flex-wrap 은 마지막 줄에 칩 하나만 남겨 균형이 깨졌다 */}
       <div className="grid grid-cols-3 gap-1.5">
         {(cctvOnly ? [] : CORE_LAYERS).map((l) => {
@@ -120,7 +122,7 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
         >
           <span className="inline-flex items-center gap-1">
             {cctvOn ? <Check size={11} aria-hidden="true" /> : <Video size={12} aria-hidden="true" />}
-            CCTV 실시간 영상
+            {t('CCTV 실시간 영상')}
           </span>
         </button>
         {/* 랜드마크를 비추는 CCTV 만(2026-12-12) — 지도에서는 금색 별·★ 이름으로 구분된다 */}
@@ -128,32 +130,32 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
           type="button"
           aria-pressed={landmarkOn}
           onClick={() => setLandmarkOnly(!landmarkOn)}
-          title="랜드마크를 비추는 CCTV 만 보기"
+          title={t('랜드마크를 비추는 CCTV 만 보기')}
           className={`px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
             ${landmarkOn ? 'bg-amber-300 text-zinc-900 border-amber-300' : 'bg-white/[0.04] text-amber-200 border-amber-300/40 hover:bg-white/10'}`}
         >
           <span className="inline-flex items-center gap-1">
             {landmarkOn ? <Check size={11} aria-hidden="true" /> : <Star size={12} aria-hidden="true" />}
-            랜드마크만
+            {t('랜드마크만')}
           </span>
         </button>
         {/* 내 근처 CCTV(2026-12-12) — 위치를 찾아 가까운 카메라 목록 + 가장 가까운 영상 열기 */}
         <button
           type="button"
           onClick={() => setNearbyOpen(true)}
-          title="내 위치에서 가까운 CCTV 찾기"
+          title={t('내 위치에서 가까운 CCTV 찾기')}
           className="col-span-3 px-1.5 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
             bg-white/[0.04] text-sky-200 border-sky-300/40 hover:bg-white/10"
         >
           <span className="inline-flex items-center gap-1">
             <LocateFixed size={12} aria-hidden="true" />
-            내 근처 CCTV 찾기
+            {t('내 근처 CCTV 찾기')}
           </span>
         </button>
       </div>
       {/* CCTV 종류 고르기(2026-12-12) — 명소·방송·교통·전경·웹캠을 따로 켜고 끈다. 근처 목록에도 같이 적용 */}
       <div className="mt-1.5" role="group" aria-labelledby="cctv-kinds-title">
-        <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">CCTV 종류 <span className="text-zinc-500">· {cctvOn ? '보고 싶은 것만 켜 두세요' : 'CCTV 가 꺼져 있습니다 — 누르면 그 종류만 켜집니다'}</span></p>
+        <p id="cctv-kinds-title" className="text-[11px] text-zinc-400 mb-1">{t('CCTV 종류')} <span className="text-zinc-500">· {cctvOn ? t('보고 싶은 것만 켜 두세요') : t('CCTV 가 꺼져 있습니다 — 누르면 그 종류만 켜집니다')}</span></p>
         <div className="grid grid-cols-5 gap-1">
           {CCTV_KINDS.map((k) => {
             const on = cctvOn && cctvKinds.includes(k.id);
@@ -162,15 +164,15 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
                 key={k.id}
                 type="button"
                 aria-pressed={on}
-                title={k.hint}
-                aria-label={`${k.label} CCTV ${on ? '끄기' : '켜기'} — ${k.hint}`}
+                title={t(k.hint)}
+                aria-label={t(on ? '{k} CCTV 끄기 — {h}' : '{k} CCTV 켜기 — {h}', { k: t(k.label), h: t(k.hint) })}
                 onClick={() => { setLastKind(k.id); (cctvOn ? toggleCctvKind(k.id) : onlyCctvKind(k.id)); }}
                 className={`px-1 py-1 rounded-full text-[12px] whitespace-nowrap text-center border transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                   ${on ? 'bg-zinc-100 text-zinc-900 border-zinc-100' : `bg-white/[0.04] border-white/15 hover:bg-white/10 ${cctvOn ? 'text-zinc-300' : 'text-zinc-500'}`}`}
               >
                 <span className="inline-flex items-center gap-1">
                   {on && <Check size={11} aria-hidden="true" />}
-                  {k.label}
+                  {t(k.label)}
                 </span>
               </button>
             );
@@ -179,7 +181,7 @@ function CoreLayers({ cctvOnly = false }: { cctvOnly?: boolean }) {
         {(() => {
           const shown = CCTV_KINDS.find((k) => k.id === lastKind) ?? (cctvOn && cctvKinds.length === 1 ? CCTV_KINDS.find((k) => k.id === cctvKinds[0]) : undefined);
           return shown ? (
-            <p className="mt-1 text-[10.5px] leading-snug text-zinc-500" aria-live="polite">{shown.label} — {shown.hint}</p>
+            <p className="mt-1 text-[10.5px] leading-snug text-zinc-500" aria-live="polite">{t(shown.label)} — {t(shown.hint)}</p>
           ) : null;
         })()}
       </div>
@@ -433,6 +435,7 @@ function MoreSection({ flat = false }: { flat?: boolean }) {
 }
 
 export default function ControlPanel() {
+  useLang();
   const [collapsed, setCollapsed] = useState(false);
   const setHistoryOpen = useIntelStore((s) => s.setHistoryOpen);
   const historyOpen = useIntelStore((s) => s.historyOpen);
@@ -455,7 +458,7 @@ export default function ControlPanel() {
       className={`fixed top-0 left-0 h-full ${mobileOpen ? 'flex z-[60] w-[min(20rem,86vw)]' : 'hidden z-50'} md:flex md:z-50 md:w-auto`}
       role={mobileOpen ? 'dialog' : undefined}
       aria-modal={mobileOpen || undefined}
-      aria-label={mobileOpen ? '지도 메뉴' : undefined}
+      aria-label={mobileOpen ? t('지도 메뉴') : undefined}
     >
       {/* data-map-occluder: 지도 라벨 정리가 이 패널 오른쪽 끝까지는 라벨을 두지 않는다 */}
       <div
@@ -468,13 +471,13 @@ export default function ControlPanel() {
         <div className="px-4 pt-3 pb-2 border-b border-white/10 flex-shrink-0 flex items-start gap-2">
           <div className="flex-1 min-w-0">
             <h2 className="text-zinc-50 text-[15px] font-semibold">GeoVision</h2>
-            <p className="text-zinc-500 text-[11px] mt-0.5">{PUBLIC ? '전 세계 공개 카메라 지도' : '지금 세계에서 일어나는 일'}</p>
+            <p className="text-zinc-500 text-[11px] mt-0.5">{PUBLIC ? t('전 세계 공개 카메라 지도') : '지금 세계에서 일어나는 일'}</p>
           </div>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
             className="md:hidden -mr-1 w-11 h-11 -mt-1.5 flex items-center justify-center rounded-lg text-zinc-300 hover:text-zinc-50"
-            aria-label="지도 메뉴 닫기"
+            aria-label={t('지도 메뉴 닫기')}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -485,16 +488,16 @@ export default function ControlPanel() {
           {PUBLIC ? (
             <>
               <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
-              <MenuCardItem id="cctv-map" title="지도에 표시할 카메라" line="종류 고르기 · 랜드마크만 · 내 근처 찾기">
+              <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만 · 내 근처 찾기')}>
                 <CoreLayers cctvOnly />
               </MenuCardItem>
-              <MenuCardItem id="suggest" title="장소 추천" openLabel="열기" line="보고 싶은 곳을 알려 주면 카메라를 찾아 더합니다">
+              <MenuCardItem id="suggest" title={t('장소 추천')} openLabel={t('열기')} line={t('보고 싶은 곳을 알려 주면 카메라를 찾아 더합니다')}>
                 <SuggestPlace />
               </MenuCardItem>
-              <MenuCardItem id="about" title="이 사이트에 대해" openLabel="열기" line="카메라 출처 · 이용 안내">
+              <MenuCardItem id="about" title={t('이 사이트에 대해')} openLabel={t('열기')} line={t('카메라 출처 · 이용 안내 · 언어')}>
                 <PublicAbout />
               </MenuCardItem>
-              <MenuCardItem id="account" title="내 계정" openLabel="열기" line="로그아웃 · 계정 지우기">
+              <MenuCardItem id="account" title={t('내 계정')} openLabel={t('열기')} line={t('로그아웃 · 계정 지우기')}>
                 <PublicAccount />
               </MenuCardItem>
             </>
@@ -539,7 +542,7 @@ export default function ControlPanel() {
         onClick={() => setCollapsed((prev) => !prev)}
         className="hidden md:flex self-start mt-3 bg-zinc-900/85 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-zinc-50
           w-7 h-7 items-center justify-center rounded-r focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
-        aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+        aria-label={collapsed ? t('메뉴 펼치기') : t('메뉴 접기')}
         aria-expanded={!collapsed}
       >
         {collapsed ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}

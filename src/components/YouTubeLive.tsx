@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t, useLang } from '@/i18n/publicI18n';
 
 /**
  * YouTube 라이브 CCTV 재생 — 그냥 iframe 을 꽂는 대신 YouTube 공식 플레이어 API 를 써서 실패를 알아챈다.
@@ -53,6 +54,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
   /** 재생 실패 시 1회 호출 — 코드: YouTube 오류 코드, -1 = 시간 초과, -2 = API 로드 실패 */
   onFail?: (code: number) => void;
 }) {
+  useLang();
   const hostRef = useRef<HTMLDivElement>(null);
   const [failCode, setFailCode] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -125,7 +127,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
       {attempt > 0 && failCode === null && !playing && (
         <div ref={loadingRef} tabIndex={-1} role="status" className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 text-[11px] text-zinc-300 font-sans outline-none pointer-events-none">
           <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
-          다시 연결하는 중…
+          {t('다시 연결하는 중…')}
         </div>
       )}
       {failCode !== null && (
@@ -141,8 +143,8 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
           <div className="absolute inset-0 flex items-center justify-center px-4">
           <div className="flex flex-col items-center gap-3 px-5 py-4 rounded-lg bg-black/75 border border-white/10 text-center max-w-[90%]">
             <p role="alert" className="text-[13px] font-medium leading-relaxed text-zinc-100">
-              여기서는 재생할 수 없습니다
-              <span className="block text-[11px] font-normal text-zinc-400 mt-1">{REASON[failCode] ?? '알 수 없는 이유로 재생이 멈췄습니다'}</span>
+              {t('여기서는 재생할 수 없습니다')}
+              <span className="block text-[11px] font-normal text-zinc-400 mt-1">{t(REASON[failCode] ?? '알 수 없는 이유로 재생이 멈췄습니다')}</span>
             </p>
             <div className="flex gap-2">
               <a
@@ -151,7 +153,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[11px] px-3 py-2.5 min-h-[40px] sm:py-1.5 sm:min-h-0 rounded bg-red-600 text-white hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
-                YouTube에서 보기
+                {t('YouTube에서 보기')}
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
               </a>
               <button
@@ -160,7 +162,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
                 onClick={() => { setFailCode(null); setThumbOk(true); setAttempt((a) => a + 1); onRetry?.(); }}
                 className="text-[11px] px-3 py-2.5 min-h-[40px] sm:py-1.5 sm:min-h-0 rounded border border-zinc-500 text-zinc-200 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
-                다시 시도
+                {t('다시 시도')}
               </button>
             </div>
           </div>

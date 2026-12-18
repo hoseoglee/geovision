@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 import { getAllCCTVs, subscribeAllCCTVs, setSelectedCCTV, type CCTVData } from '@/providers/CCTVProvider';
 import { flyTo, type EventKind, type Severity, type IntelEvent } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
+import { t } from '@/i18n/publicI18n';
 
 export const KIND_META: Record<EventKind, { icon: LucideIcon; label: string }> = {
   quake: { icon: Activity, label: '지진' },
@@ -162,7 +163,7 @@ export function useNearbyCctvs(lat: number | undefined, lng: number | undefined,
 /** 카메라 이름의 이모지·장식 기호를 걷어내고, 비면 도시 이름으로 */
 export function cleanName(c: CCTVData) {
   const n = c.name.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s+/g, ' ').trim();
-  return n || c.city || '생중계';
+  return n || c.city || t('생중계');
 }
 
 export function NearbyCctvButtons({ lat, lng, onShown }: { lat?: number; lng?: number; onShown?: (message: string) => void }) {

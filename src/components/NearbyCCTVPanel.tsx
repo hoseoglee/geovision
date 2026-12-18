@@ -13,6 +13,7 @@ import {
   subscribeSelectedCCTV,
   type CCTVData,
 } from '@/providers/CCTVProvider';
+import { gap, t, useLang } from '@/i18n/publicI18n';
 
 type Status =
   | { kind: 'locating' }
@@ -35,19 +36,24 @@ function bearing8(aLat: number, aLng: number, bLat: number, bLng: number) {
   const deg = (Math.atan2(y, x) / r + 360) % 360;
   return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(deg / 45) % 8];
 }
+const BEARING_SIDE: Record<string, string> = { 북: '북쪽', 북동: '북동쪽', 동: '동쪽', 남동: '남동쪽', 남: '남쪽', 남서: '남서쪽', 서: '서쪽', 북서: '북서쪽' };
+function bearingSide(aLat: number, aLng: number, bLat: number, bLng: number) {
+  return t(BEARING_SIDE[bearing8(aLat, aLng, bLat, bLng)]);
+}
 
 const SOURCE_LABEL: Record<CCTVData['source'], string> = { its: '국가교통정보', windy: 'Windy', youtube: '유튜브', static: '유튜브', gov: '공공 교통', earthcam: 'EarthCam', skyline: 'SkylineWebcams', official: '공식 사이트' };
 
 function geoErrorMessage(err: GeolocationPositionError | null) {
-  if (!window.isSecureContext) return '이 주소에서는 위치를 쓸 수 없습니다. https 주소로 열어 주세요.';
-  if (!err) return '이 브라우저는 위치 확인을 지원하지 않습니다.';
-  if (err.code === err.PERMISSION_DENIED) return '위치 권한이 꺼져 있습니다. 주소창 왼쪽 자물쇠 아이콘에서 위치를 허용한 뒤 [다시 찾기]를 눌러 주세요.';
-  if (err.code === err.TIMEOUT) return '위치를 찾는 데 시간이 너무 오래 걸렸습니다. [다시 찾기]를 눌러 주세요.';
-  return '지금 위치를 찾지 못했습니다. 폰의 위치(GPS)가 켜져 있는지 확인해 주세요.';
+  if (!window.isSecureContext) return t('이 주소에서는 위치를 쓸 수 없습니다. https 주소로 열어 주세요.');
+  if (!err) return t('이 브라우저는 위치 확인을 지원하지 않습니다.');
+  if (err.code === err.PERMISSION_DENIED) return t('위치 권한이 꺼져 있습니다. 주소창 왼쪽 자물쇠 아이콘에서 위치를 허용한 뒤 [다시 찾기]를 눌러 주세요.');
+  if (err.code === err.TIMEOUT) return t('위치를 찾는 데 시간이 너무 오래 걸렸습니다. [다시 찾기]를 눌러 주세요.');
+  return t('지금 위치를 찾지 못했습니다. 폰의 위치(GPS)가 켜져 있는지 확인해 주세요.');
 }
 
 /** 내 근처 CCTV — 내 위치를 찾아 가까운 카메라부터 보여 주고, 가장 가까운 영상을 바로 연다 (2026-12-12) */
 export default function NearbyCCTVPanel() {
+  useLang();
   const open = useAppStore((s) => s.nearbyCctvOpen);
   const setOpen = useAppStore((s) => s.setNearbyCctvOpen);
   const setCameraTarget = useAppStore((s) => s.setCameraTarget);
@@ -134,11 +140,11 @@ export default function NearbyCCTVPanel() {
     >
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <LocateFixed size={16} aria-hidden="true" className="text-sky-300" />
-        <h2 id="nearby-cctv-title" className="flex-1 text-[14px] font-semibold text-zinc-50">내 근처 CCTV</h2>
+        <h2 id="nearby-cctv-title" className="flex-1 text-[14px] font-semibold text-zinc-50">{t('내 근처 CCTV')}</h2>
         <button
           type="button"
           onClick={locate}
-          aria-label="내 위치 다시 찾기"
+          aria-label={t('내 위치 다시 찾기')}
           className="p-1.5 rounded-lg text-zinc-300 active:bg-white/10 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
           <RefreshCw size={15} aria-hidden="true" className={status.kind === 'locating' ? 'animate-spin' : ''} />
@@ -146,7 +152,7 @@ export default function NearbyCCTVPanel() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="내 근처 CCTV 닫기"
+          aria-label={t('내 근처 CCTV 닫기')}
           className="p-1.5 rounded-lg text-zinc-300 active:bg-white/10 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
           <X size={16} aria-hidden="true" />
@@ -155,7 +161,7 @@ export default function NearbyCCTVPanel() {
 
       <div className="overflow-y-auto px-2 pb-2">
         {status.kind === 'locating' && (
-          <p className="px-2 py-3 text-[13px] text-zinc-300">내 위치를 찾고 있습니다(최대 30초)… 위치 허용 창이 뜨면 [허용]을 눌러 주세요.</p>
+          <p className="px-2 py-3 text-[13px] text-zinc-300">{t('내 위치를 찾고 있습니다(최대 30초)… 위치 허용 창이 뜨면 [허용]을 눌러 주세요.')}</p>
         )}
         {status.kind === 'error' && (
           <div className="px-2 py-3 space-y-2">
@@ -165,17 +171,17 @@ export default function NearbyCCTVPanel() {
               onClick={locate}
               className="px-3 py-1.5 rounded-lg border border-white/15 bg-white/[0.06] text-[12.5px] text-zinc-100 active:bg-white/[0.14]"
             >
-              다시 찾기
+              {t('다시 찾기')}
             </button>
           </div>
         )}
         {status.kind === 'ready' && nearby.length === 0 && (
-          <p className="px-2 py-3 text-[13px] text-zinc-300">CCTV 목록을 불러오는 중입니다…</p>
+          <p className="px-2 py-3 text-[13px] text-zinc-300">{t('CCTV 목록을 불러오는 중입니다…')}</p>
         )}
         {status.kind === 'ready' && nearby.length > 0 && (
           <>
             <p className="px-2 pb-1.5 text-[11.5px] text-zinc-400">
-              {far ? '근처에 CCTV 가 적어 가장 가까운 곳부터 보여 드립니다. ' : '가까운 순서입니다. '}누르면 영상이 열립니다.
+              {far ? t('근처에 CCTV 가 적어 가장 가까운 곳부터 보여 드립니다.') : t('가까운 순서입니다.')}{gap()}{t('누르면 영상이 열립니다.')}
             </p>
             <ul className="space-y-1">
               {nearby.map(({ cam, km }) => {
@@ -193,9 +199,9 @@ export default function NearbyCCTVPanel() {
                       <span className="flex-1 min-w-0">
                         <span className="block text-[13px] text-zinc-100 truncate">{cam.name}</span>
                         <span className="block text-[11px] text-zinc-500 truncate">
-                          {on && <span className="text-sky-300 font-medium">재생 중 · </span>}
-                          {status.kind === 'ready' && `${bearing8(status.lat, status.lng, cam.lat, cam.lng)}쪽`}
-                          {cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''} · {cam.provider ?? SOURCE_LABEL[cam.source] ?? cam.source}
+                          {on && <span className="text-sky-300 font-medium">{t('재생 중')} · </span>}
+                          {status.kind === 'ready' && bearingSide(status.lat, status.lng, cam.lat, cam.lng)}
+                          {cam.city && cam.city !== cam.name ? ` · ${cam.city}` : ''} · {cam.provider != null ? t(cam.provider) : (SOURCE_LABEL[cam.source] ? t(SOURCE_LABEL[cam.source]) : cam.source)}
                         </span>
                       </span>
                       <span className={`text-[12px] tabular-nums whitespace-nowrap ${on ? 'text-sky-200' : 'text-zinc-300'}`}>{fmtKm(km)}</span>

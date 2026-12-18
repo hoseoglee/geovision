@@ -12,6 +12,7 @@ import {
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
 import { PUBLIC } from '@/publicMode';
+import { t, useLang } from '@/i18n/publicI18n';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
@@ -48,6 +49,7 @@ function clampPos(p: { x: number; y: number }, w: number) {
 
 /** CCTV Live Stream overlay — draggable floating panel */
 export default function CCTVViewer() {
+  useLang();
   const cctv = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
   // 폰: 한 대 창이 뜨면 열린 카드를 닫는다(카드·창·근처 목록이 한 화면에 겹쳐 쌓이던 문제, 2026-12-13)
   useEffect(() => { if (cctv && !window.matchMedia('(min-width: 768px)').matches) closeSideCard(); }, [cctv]);
@@ -137,7 +139,7 @@ export default function CCTVViewer() {
             {cctv.name}
           </span>
           <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
-            {TYPE_LABELS[cctv.type]}
+            {t(TYPE_LABELS[cctv.type])}
           </span>
           {isWindy && (
             <span className="text-[8px] px-1 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/30">
@@ -151,8 +153,8 @@ export default function CCTVViewer() {
             onClick={() => { if (cctv) setFav(toggleFavorite(cctv.id)); }}
             aria-pressed={fav}
             className={`w-9 h-9 -my-1.5 flex items-center justify-center rounded-md hover:bg-white/10 ${fav ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}
-            title={fav ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
-            aria-label={fav ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
+            title={fav ? t('즐겨찾기에서 빼기') : t('즐겨찾기에 넣기')}
+            aria-label={fav ? t('즐겨찾기에서 빼기') : t('즐겨찾기에 넣기')}
           >
             <Star size={15} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
@@ -160,8 +162,8 @@ export default function CCTVViewer() {
             type="button"
             onClick={() => setMinimized(!minimized)}
             className="w-9 h-9 -my-1.5 flex items-center justify-center rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/10"
-            title={minimized ? '펼치기' : '접기'}
-            aria-label={minimized ? '펼치기' : '접기'}
+            title={minimized ? t('펼치기') : t('접기')}
+            aria-label={minimized ? t('펼치기') : t('접기')}
           >
             {minimized ? <Square size={14} aria-hidden="true" /> : <Minus size={15} aria-hidden="true" />}
           </button>
@@ -169,8 +171,8 @@ export default function CCTVViewer() {
             type="button"
             onClick={() => { setSelectedCCTV(null); setImgError(false); }}
             className="w-9 h-9 -my-1.5 flex items-center justify-center rounded-md text-zinc-500 hover:text-red-400 hover:bg-white/10"
-            title="닫기"
-            aria-label="CCTV 창 닫기"
+            title={t('닫기')}
+            aria-label={t('CCTV 창 닫기')}
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -220,7 +222,7 @@ export default function CCTVViewer() {
                 </a>
               </div>
               <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-300">
-                정지화면
+                {t('정지화면')}
               </div>
             </div>
           ) : ytId ? (
@@ -236,7 +238,7 @@ export default function CCTVViewer() {
                 onRetry={() => setYtFailed(false)}
               />
               <div className={`pointer-events-none absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 ${ytFailed ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                {ytFailed ? '유튜브 · 재생 불가' : '유튜브 실시간'}
+                {ytFailed ? t('유튜브 · 재생 불가') : t('유튜브 실시간')}
               </div>
             </div>
           ) : (
@@ -254,7 +256,7 @@ export default function CCTVViewer() {
               />
               {cctv.source === 'youtube' && (
                 <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-400">
-                  유튜브 실시간
+                  {t('유튜브 실시간')}
                 </div>
               )}
             </div>
@@ -270,7 +272,7 @@ export default function CCTVViewer() {
               </span>
             </div>
             <span className={`tracking-wider ${isWindy ? 'text-[8px] text-purple-400/70' : ytId && ytFailed ? 'text-[9px] text-zinc-400' : 'text-[8px] text-emerald-400/70'}`}>
-              {isWindy ? 'WINDY' : cctv.imageUrl ? (cctv.provider || cctv.source).toUpperCase() : ytId && ytFailed ? '연결 끊김' : '실시간'}
+              {isWindy ? 'WINDY' : cctv.imageUrl ? (cctv.provider || cctv.source).toUpperCase() : ytId && ytFailed ? t('연결 끊김') : t('실시간')}
             </span>
           </div>
           {/* AI Analysis section */}
