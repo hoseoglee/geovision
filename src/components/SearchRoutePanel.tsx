@@ -136,6 +136,18 @@ export default function SearchRoutePanel() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, setOpen, mode]);
 
+  /** 지금 탭의 결과만 지도에 — 창을 다시 열거나 탭을 바꿔도 목록과 지도가 맞게 (2026-12-18 디자인 검토) */
+  const redraw = useCallback((m: Mode) => {
+    clearMarks();
+    if (m === 'search' && place) addPin('place', place, place.name, Cesium.Color.fromCssColorString('#fbbf24'));
+    if (m === 'route' && route) {
+      drawRoute(route.coords);
+      addPin('a', route.a, route.a.name, Cesium.Color.fromCssColorString('#34d399'));
+      addPin('b', route.b, route.b.name, Cesium.Color.fromCssColorString('#f87171'));
+    }
+  }, [place, route]);
+  useEffect(() => { if (open) redraw(mode); }, [open, mode, redraw]);
+
   const usable = useCallback((c: CCTVData) =>
     Number.isFinite(c.lat) && Number.isFinite(c.lng) && !!(c.embedUrl || c.hlsUrl || c.imageUrl || c.videoUrl)
     && (cctvKinds.length >= CCTV_KINDS.length || cctvKinds.includes(cctvKindOf(c))), [cctvKinds]);
@@ -152,8 +164,6 @@ export default function SearchRoutePanel() {
 
   const choosePlace = useCallback((p: Place) => {
     setPlace(p);
-    clearMarks();
-    addPin('place', p, p.name, Cesium.Color.fromCssColorString('#fbbf24'));
     showAllCctv();
     setCameraTarget({ latitude: p.lat, longitude: p.lng, height: 35_000 });
     void loadNearbyCams(p.lat, p.lng, SEARCH_RADIUS_KM);
@@ -194,10 +204,6 @@ export default function SearchRoutePanel() {
       const b = await resolve(to, t('내 위치'));
       const r = await findRoute(a, b).catch(() => { throw new Error(t('두 곳 사이 길을 찾지 못했습니다. 바다 건너이거나 길 정보가 없는 곳일 수 있습니다.')); });
       setRoute({ ...r, a, b });
-      clearMarks();
-      drawRoute(r.coords);
-      addPin('a', a, a.name, Cesium.Color.fromCssColorString('#34d399'));
-      addPin('b', b, b.name, Cesium.Color.fromCssColorString('#f87171'));
       showAllCctv();
       const pts = samplePoints(r.coords, r.km);
       flyToBox(pts.length ? pts : [a, b]);
@@ -252,7 +258,7 @@ export default function SearchRoutePanel() {
           <input ref={firstInput} value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search"
             placeholder={t('장소·주소 (예: 수원역, Times Square)')} aria-label={t('찾을 장소')} className={inputCls} />
           <button type="submit" disabled={!q.trim() || !!busy}
-            className="shrink-0 h-10 px-4 rounded-xl bg-sky-500/80 text-white text-[13px] font-medium disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-200">
+            className="shrink-0 h-10 px-4 rounded-xl bg-zinc-100 text-zinc-900 text-[13px] font-semibold hover:bg-white disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300">
             {busy === 'search' ? <Loader2 size={16} className="animate-spin" aria-label={t('찾는 중')} /> : t('찾기')}
           </button>
         </form>
@@ -268,7 +274,7 @@ export default function SearchRoutePanel() {
             <input value={to} onChange={(e) => setTo(e.target.value)} enterKeyHint="go"
               placeholder={t('도착지 (예: 부산역)')} aria-label={t('도착지')} className={inputCls} />
             <button type="submit" disabled={!to.trim() || !!busy}
-              className="shrink-0 h-10 px-4 rounded-xl bg-sky-500/80 text-white text-[13px] font-medium disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-200">
+              className="shrink-0 h-10 px-4 rounded-xl bg-zinc-100 text-zinc-900 text-[13px] font-semibold hover:bg-white disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300">
               {busy === 'route' ? <Loader2 size={16} className="animate-spin" aria-label={t('찾는 중')} /> : t('길찾기')}
             </button>
           </div>
@@ -286,12 +292,12 @@ export default function SearchRoutePanel() {
         )}
 
         {mode === 'search' && candidates.length > 1 && (
-          <div className="flex flex-wrap gap-1 px-1 pb-1.5" aria-label={t('다른 후보')}>
+          <div className="flex flex-nowrap overflow-x-auto gap-1 px-1 pb-1.5" aria-label={t('다른 후보')}>
             {candidates.map((c, i) => {
               const on = place === c;
               return (
                 <button key={i} type="button" onClick={() => choosePlace(c)} aria-pressed={on} title={c.detail}
-                  className={`max-w-full truncate px-2.5 py-1 rounded-full border text-[11.5px] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                  className={`shrink-0 max-w-[16rem] truncate px-2.5 py-1 rounded-full border text-[11.5px] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                     ${on ? 'bg-amber-300/15 border-amber-300/60 text-amber-100' : 'border-white/10 text-zinc-300 hover:bg-white/[0.06]'}`}>
                   <MapPin size={11} aria-hidden="true" className="inline -mt-0.5 mr-0.5" />{c.name}{c.detail ? ` · ${c.detail.split(',')[0]}` : ''}
                 </button>
