@@ -12,6 +12,7 @@ import { PUBLIC } from '@/publicMode';
 import { publicCatalog } from '@/providers/publicCatalog';
 import { dateLocale, t, useLang } from '@/i18n/publicI18n';
 import { camNameOrig, camNameSearch, ensureCamNames, ensureCityNames, trName, useCamNames } from '@/i18n/camNames';
+import { useTrackTyping } from '@/lib/activity';
 
 /**
  * CCTV 메뉴의 '국가별 관광명소'·'전체 리스트' 탭 (2026-12-13).
@@ -80,6 +81,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
   const [cc, setCc] = useState<string | null>(saved.cc ?? null);
   const [city, setCity] = useState<string | null>(saved.city ?? null);
   const [q, setQ] = useState('');
+  useTrackTyping(q, 'catalog');
   const [data, setData] = useState<Resp | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);

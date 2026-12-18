@@ -31,6 +31,8 @@ const TSV = path.join(REPO, 'scripts/landmarks/world-landmarks.tsv');
 const LLM_URL = process.env.HERMES_LLM_URL || 'http://localhost:3001/api/llm/complete';
 const PER_RUN = Number(process.env.GV_SUGGEST_PER_RUN || 5);
 const AUDIT_KEEP_DAYS = 365;
+const ACTIVITY_KEEP_DAYS = 180; // 공개판 이용 기록(본 카메라·검색) — 개인정보처리방침과 같아야 한다
+const ACT_PRUNE = path.join(STATE, 'activity_prune.json');
 const DRY = process.argv.includes('--dry');
 const log = (...a) => console.log(`[${new Date().toISOString().slice(0, 19)}]`, ...a);
 
@@ -98,6 +100,17 @@ async function syncAudit() {
   const stale = (await listAll(`audit/${cut.slice(0, 4)}/`)).map((b) => b.pathname).filter((p) => p < `audit/${cut}/`);
   if (stale.length && !DRY) await del(stale.slice(0, 500)).catch(() => {});
   return n;
+}
+
+// ── 2-1) 이용 기록 정리 (2026-12-18) ── 하루 한 번만(목록 조회도 저장소 사용량이라). 180일 지난 묶음을 지운다.
+async function pruneActivity() {
+  const last = readJson(ACT_PRUNE, { at: 0 }).at || 0;
+  if (Date.now() - last < 86400_000) return 0;
+  const cut = new Date(Date.now() - ACTIVITY_KEEP_DAYS * 86400_000).toISOString().slice(0, 10);
+  const stale = (await listAll('activity/')).map((b) => b.pathname).filter((p) => (p.split('/')[2] || '9') < cut);
+  if (stale.length && !DRY) for (let i = 0; i < stale.length; i += 500) await del(stale.slice(i, i + 500)).catch(() => {});
+  if (!DRY) writeJson(ACT_PRUNE, { at: Date.now(), removed: stale.length });
+  return stale.length;
 }
 
 // ── 3) 심사 ──────────────────────────────────────────────────────
@@ -249,6 +262,8 @@ async function main() {
   fs.mkdirSync(SDIR, { recursive: true });
   const got = await syncPublicSuggestions().catch((e) => { log('추천 옮기기 실패', e.message); return 0; });
   const au = await syncAudit().catch((e) => { log('감사 기록 옮기기 실패', e.message); return 0; });
+  const ap = await pruneActivity().catch((e) => { log('이용 기록 정리 실패', e.message); return 0; });
+  if (ap) log(`이용 기록 ${ap}묶음 정리(${ACTIVITY_KEEP_DAYS}일 지남)`);
   const pending = fs.readdirSync(SDIR).filter((f) => f.endsWith('.json')).sort()
     .map((f) => readJson(path.join(SDIR, f), null)).filter((s) => s && (['pending', 'error'].includes(s.status) || recheckDue(s))).slice(0, PER_RUN);
   log(`새 공개판 추천 ${got}건 · 감사 기록 ${au}건 옮김 · 처리할 추천 ${pending.length}건`);

@@ -13,6 +13,7 @@ import { useIntelStore } from './store/useIntelStore';
 import { t, useLang } from './i18n/publicI18n';
 import { useRadioStore } from './store/useRadioStore';
 import { useNewsTvStore } from './store/useNewsTvStore';
+import { startActivity } from './lib/activity';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
@@ -81,6 +82,9 @@ export default function PublicApp() {
   const lang = useLang();
   // 탭 제목도 고른 언어로(빌드 때 넣은 한국어 제목과 같은 꼴)
   useEffect(() => { document.title = `GeoVision — ${t('전 세계 공개 카메라 지도')}`; }, [lang]);
+  // 이용 기록(본 카메라·검색) — 관리자 화면용, 로그인한 사람만(2026-12-18)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { startActivity(lang); }, []);
   const mobileOpen = useIntelStore((s) => s.mobilePanelOpen);
   const setMobileOpen = useIntelStore((s) => s.setMobilePanelOpen);
   const card = useSyncExternalStore(subscribeSideCard, getOpenSideCard);
