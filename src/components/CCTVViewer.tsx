@@ -7,6 +7,7 @@ import {
   reportYtFailure,
   youtubeIdOf,
   type CCTVData,
+  withSound,
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
 import { PUBLIC } from '@/publicMode';
@@ -249,7 +250,7 @@ export default function CCTVViewer() {
             <div className="relative">
               <iframe
                 key={cctv.id}
-                src={cctv.embedUrl}
+                src={withSound(cctv.embedUrl)}
                 width={size.width}
                 height={size.height}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"

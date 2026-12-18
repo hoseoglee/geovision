@@ -58,7 +58,7 @@ export default function SnapshotView(props: { cctv: CCTVData; width: number; hei
       <div className="relative" style={{ width, height }}>
         {stream.type === 'hls' ? <HlsVideo key={cctv.id} src={`${base}${stream.url}`} width={width} height={height} title={`CCTV: ${camName(cctv)}`} />
           : stream.type === 'youtube' ? <YouTubeLive key={cctv.id} videoId={stream.id} width={width} height={height} title={`CCTV: ${camName(cctv)}`} />
-          : stream.type === 'mp4' ? <video key={cctv.id} src={`${base}${stream.url}`} autoPlay muted loop playsInline controls className="block object-contain bg-black" style={{ width, height }} />
+          : stream.type === 'mp4' ? <video key={cctv.id} src={`${base}${stream.url}`} autoPlay loop playsInline controls className="block object-contain bg-black" style={{ width, height }} />
           : <RefreshImage key={cctv.id} src={`${base}${stream.url}`} every={stream.type === 'shot' ? 2500 : stream.type === 'mjpeg' ? 0 : 20_000} width={width} height={height} alt={camName(cctv)}
               note={stream.type === 'shot' ? t('화면 중계 · 원본 플레이어를 몇 초마다 찍어 보여 줍니다') : stream.type === 'image' ? t('원본 사이트 사진 · 20초마다 새로 받음') : undefined} />}
         <div className="pointer-events-none absolute bottom-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">

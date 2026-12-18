@@ -713,6 +713,12 @@ export function youtubeIdOf(url: string | undefined): string | null {
   return m ? m[1] : null;
 }
 
+/** 임베드 주소에서 음소거 요청(mute=1·muted=1·&mute)을 뺀다 — 영상은 소리 있게 시작(2026-12-18 사용자 요청) */
+export function withSound(url: string | undefined): string | undefined {
+  if (!url) return url;
+  return url.replace(/([?&])(mute|muted)(=(1|true))?(?=&|$)&?/gi, '$1').replace(/[?&]$/, '');
+}
+
 function rebuildSnapshot() {
   // 같은 Windy 웹캠이 브라우저 지역 조회와 서버 DB 양쪽에서 오면 하나만
   _allCCTVsSnapshot = [...applyYtStatus(ALL_STATIC_CCTVS), ...windyCams.filter((c) => !extraIds.has(c.id)), ...itsCams, ...extraCams];
