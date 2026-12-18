@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { camName } from '@/i18n/camNames';
-import { reportYtFailure, withSound, youtubeIdOf, type CCTVData } from '@/providers/CCTVProvider';
+import { reportYtFailure, windyPlayerUrl, withSound, youtubeIdOf, type CCTVData } from '@/providers/CCTVProvider';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
@@ -15,7 +15,7 @@ export default function CamPlayer({ cctv, width, height, load = 1 }: { cctv: CCT
   const ytId = youtubeIdOf(cctv.embedUrl);
   if (cctv.hlsUrl) return <HlsVideo src={cctv.hlsUrl} width={width} height={height} title={title} maxHeight={load > 1 ? q.maxHeight : undefined} sound={load <= 1} />;
   if (cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl)) return <SnapshotView cctv={cctv} width={width} height={height} refreshMul={q.refreshMul} />;
-  if (isWindy && cctv.embedUrl?.includes('webcams.windy.com')) return <iframe src={cctv.embedUrl} width={width} height={height} allow="autoplay" className="block" title={title} />;
+  if (isWindy && cctv.embedUrl?.includes('webcams.windy.com')) return <iframe src={windyPlayerUrl(cctv.embedUrl)} width={width} height={height} allow="autoplay" className="block" title={title} />;
   if (isWindy && cctv.thumbnailUrl && !imgError) {
     return <img src={cctv.thumbnailUrl} alt={camName(cctv)} className="block object-cover" style={{ width, height }} onError={() => setImgError(true)} />;
   }

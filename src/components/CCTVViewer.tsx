@@ -6,6 +6,7 @@ import {
   setSelectedCCTV,
   reportYtFailure,
   youtubeIdOf,
+  windyPlayerUrl,
   type CCTVData,
   withSound,
 } from '@/providers/CCTVProvider';
@@ -196,7 +197,7 @@ export default function CCTVViewer() {
             // Windy player embed (timelapse)
             <iframe
               key={cctv.id}
-              src={cctv.embedUrl}
+              src={windyPlayerUrl(cctv.embedUrl!)}
               width={size.width}
               height={size.height}
               allow="autoplay"
