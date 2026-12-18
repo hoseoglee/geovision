@@ -5,6 +5,7 @@ import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import NearbyCctvButton from './components/NearbyCctvButton';
+import SearchRouteButton from './components/SearchRouteButton';
 import CctvKindBar from './components/CctvKindBar';
 import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
 import { getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
@@ -14,6 +15,7 @@ import { t, useLang } from './i18n/publicI18n';
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
+const SearchRoutePanel = lazy(() => import('./components/SearchRoutePanel'));
 
 /** 지도 점 색 — Globe.tsx CCTV 점 색 규칙과 같다 */
 const DOTS: { color: string; label: string; star?: boolean }[] = [
@@ -110,6 +112,8 @@ export default function PublicApp() {
         </button>
         {/* 내 근처 CCTV — 예전엔 왼쪽 메뉴 안(폰은 서랍을 열어야)에 있었다 → 늘 보이게 지도 위로 (2026-12-18). 폰은 아래 오른쪽(위쪽은 카드에 가린다) */}
         <NearbyCctvButton className="max-md:hidden" />
+        {/* 장소 검색·길찾기 — 그 주변·경로 위 카메라 목록 (2026-12-18) */}
+        <SearchRouteButton className="max-md:hidden" />
         {/* 카드가 열려 있으면 화면이 좁을 때(폰·태블릿, 1280 미만) 범례가 카드와 겹치므로 숨긴다 */}
         {!playing && <div className={card ? 'max-xl:hidden' : ''}><Legend /></div>}
       </div>
@@ -134,11 +138,19 @@ export default function PublicApp() {
         </div>
       )}
       {/* 폰: 내 근처 CCTV 는 아래 오른쪽 — 카메라 목록 카드(위쪽)와 겹치지 않고 엄지가 닿는 자리 */}
-      {!mobileOpen && <NearbyCctvButton big className="md:hidden fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40" />}
+      {/* 폰: 오른쪽 아래에 검색·길찾기(아이콘)와 내 근처 */}
+      {!mobileOpen && (
+        <div className="md:hidden fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2">
+          {/* 바로 위 줄은 CCTV 종류 막대라 위로 쌓지 않고 옆에 아이콘으로 */}
+          <SearchRouteButton big iconOnly />
+          <NearbyCctvButton big />
+        </div>
+      )}
       <Suspense fallback={null}>
         <CCTVViewer />
         <ErrorBoundary label={t('카메라 보기')}><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
+        <SearchRoutePanel />
       </Suspense>
     </main>
   );

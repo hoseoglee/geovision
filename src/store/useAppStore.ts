@@ -39,6 +39,9 @@ interface AppState {
   /** 내 근처 CCTV 창 열림 (2026-12-12) */
   nearbyCctvOpen: boolean;
   setNearbyCctvOpen: (open: boolean) => void;
+  /** 장소 검색·길찾기 창 — 같은 자리(화면 아래)라 내 근처 창과 하나만 연다 (2026-12-18) */
+  searchRouteOpen: boolean;
+  setSearchRouteOpen: (open: boolean) => void;
   /** 노출된 내 카메라 점검 창 (2026-12-12) */
   exposureOpen: boolean;
   setExposureOpen: (open: boolean) => void;
@@ -175,7 +178,9 @@ export const useAppStore = create<AppState>((set) => ({
       };
     }),
   nearbyCctvOpen: false,
-  setNearbyCctvOpen: (open) => set({ nearbyCctvOpen: open }),
+  setNearbyCctvOpen: (open) => set(open ? { nearbyCctvOpen: true, searchRouteOpen: false } : { nearbyCctvOpen: false }),
+  searchRouteOpen: false,
+  setSearchRouteOpen: (open) => set(open ? { searchRouteOpen: true, nearbyCctvOpen: false } : { searchRouteOpen: false }),
   exposureOpen: false,
   setExposureOpen: (open) => set({ exposureOpen: open }),
   activeFilters: [],
