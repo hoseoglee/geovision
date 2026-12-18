@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import HlsVideo from './HlsVideo';
 import { PUBLIC } from '@/publicMode';
+import { t, useLang } from '@/i18n/publicI18n';
 import YouTubeLive from './YouTubeLive';
 
 /** 원본 사이트에서만 보이던 카메라의 실제 영상(2026-12-13) — 서버가 원본 페이지에서 영상 주소를 찾아 중계한다(server/camstream.mjs).
@@ -38,6 +39,7 @@ const tryOrigin = (c: CCTVData) => !PUBLIC && !!c.pageUrl && !c.videoUrl && (c.s
  *  런던 TfL 처럼 짧은 영상 조각이 있으면 영상을 반복 재생한다.
  *  EarthCam·Skyline 등은 원본 페이지의 실제 영상을 서버가 찾아 중계하면 그 영상을, 못 찾으면 사진 + [원본 사이트에서 보기]. */
 export default function SnapshotView(props: { cctv: CCTVData; width: number; height: number; /** 동시 보기일 때 새로 받는 간격 배수 */ refreshMul?: number }) {
+  useLang();
   const { cctv, width, height } = props;
   const [stream, setStream] = useState<OriginStream | null>(null);
   const want = tryOrigin(cctv);
@@ -57,14 +59,14 @@ export default function SnapshotView(props: { cctv: CCTVData; width: number; hei
           : stream.type === 'youtube' ? <YouTubeLive key={cctv.id} videoId={stream.id} width={width} height={height} title={`CCTV: ${cctv.name}`} />
           : stream.type === 'mp4' ? <video key={cctv.id} src={`${base}${stream.url}`} autoPlay muted loop playsInline controls className="block object-contain bg-black" style={{ width, height }} />
           : <RefreshImage key={cctv.id} src={`${base}${stream.url}`} every={stream.type === 'shot' ? 2500 : stream.type === 'mjpeg' ? 0 : 20_000} width={width} height={height} alt={cctv.name}
-              note={stream.type === 'shot' ? '화면 중계 · 원본 플레이어를 몇 초마다 찍어 보여 줍니다' : stream.type === 'image' ? '원본 사이트 사진 · 20초마다 새로 받음' : undefined} />}
+              note={stream.type === 'shot' ? t('화면 중계 · 원본 플레이어를 몇 초마다 찍어 보여 줍니다') : stream.type === 'image' ? t('원본 사이트 사진 · 20초마다 새로 받음') : undefined} />}
         <div className="pointer-events-none absolute bottom-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">
-          {cctv.provider || cctv.source} 제공
+          {t('{p} 제공', { p: t(cctv.provider || cctv.source) })}
         </div>
         {cctv.pageUrl && (
           <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
             className="absolute top-2 right-2 text-[10.5px] px-2 py-0.5 rounded bg-black/65 text-zinc-200 hover:bg-black/80 hover:text-white">
-            원본 ↗
+            {t('원본')} ↗
           </a>
         )}
       </div>
@@ -93,7 +95,7 @@ function RefreshImage({ src, every, width, height, alt, note }: { src: string; e
   return (
     <>
       {shown ? <img src={shown} alt={alt} className="block object-contain bg-black" style={{ width, height }} />
-        : <div className="flex items-center justify-center bg-zinc-900 text-[13px] text-zinc-300" style={{ width, height }} aria-live="polite">{waiting ? '원본 화면을 불러오는 중입니다…' : ''}</div>}
+        : <div className="flex items-center justify-center bg-zinc-900 text-[13px] text-zinc-300" style={{ width, height }} aria-live="polite">{waiting ? t('원본 화면을 불러오는 중입니다…') : ''}</div>}
       {note && <div className="pointer-events-none absolute top-2 left-2 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-zinc-200">{note}</div>}
     </>
   );
@@ -113,18 +115,18 @@ function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTV
   // 사이트 쪽 캐시를 피하려고 주소 끝에 시각을 붙인다(Skyline 대표 사진은 하루 단위라 붙이지 않는다)
   const bust = cctv.source === 'skyline' ? '' : `${cctv.imageUrl?.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / every)}`;
   const src = `${cctv.imageUrl}${bust}`;
-  const label = finding ? '실제 영상을 찾는 중…' : cctv.source === 'skyline' ? '사이트 대표 사진 · 실제 영상은 원본에서' : cctv.source === 'earthcam' ? '정지화면 · 실제 영상은 원본에서' : useVideo ? '최근 영상 조각 · 몇 분마다 갱신' : `정지화면 · ${every / 1000}초마다 새로 받음`;
+  const label = finding ? t('실제 영상을 찾는 중…') : cctv.source === 'skyline' ? t('사이트 대표 사진 · 실제 영상은 원본에서') : cctv.source === 'earthcam' ? t('정지화면 · 실제 영상은 원본에서') : useVideo ? t('최근 영상 조각 · 몇 분마다 갱신') : t('정지화면 · {n}초마다 새로 받음', { n: every / 1000 });
 
   // 사진 없이 공식 페이지로만 볼 수 있는 카메라(예: 스페이스니들 PanoCam)
   if (!cctv.imageUrl && !cctv.videoUrl && cctv.pageUrl) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-6 text-center bg-zinc-900" style={{ width, height }}>
-        <p className="text-[13px] text-zinc-200" aria-live="polite">{finding ? '원본 사이트에서 실제 영상을 찾는 중입니다… (길면 1분)' : `이 카메라는 ${cctv.provider || '원본'} 페이지에서만 볼 수 있습니다.`}</p>
+        <p className="text-[13px] text-zinc-200" aria-live="polite">{finding ? t('원본 사이트에서 실제 영상을 찾는 중입니다… (길면 1분)') : t('이 카메라는 {p} 페이지에서만 볼 수 있습니다.', { p: cctv.provider || t('원본') })}</p>
         {/* 사이트가 끼워넣기를 막아 두었으므로 작은 별도 창으로 연다(창이 막히면 새 탭) */}
         <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
           onClick={(e) => { if (window.open(cctv.pageUrl, `cam-${cctv.id}`, 'popup,width=1100,height=760')) e.preventDefault(); }}
           className="text-[13px] px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
-          별도 창으로 보기 ↗
+          {t('별도 창으로 보기')} ↗
         </a>
       </div>
     );
@@ -140,17 +142,17 @@ function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTV
           className="block object-cover" style={{ width, height }} onError={() => setFailed(true)} />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-400 text-xs">
-          <span>사진을 불러오지 못했습니다.</span>
-          <button className="px-2 py-1 rounded border border-zinc-600 hover:bg-zinc-800" onClick={() => { setFailed(false); setTick((n) => n + 1); }}>다시 불러오기</button>
+          <span>{t('사진을 불러오지 못했습니다.')}</span>
+          <button className="px-2 py-1 rounded border border-zinc-600 hover:bg-zinc-800" onClick={() => { setFailed(false); setTick((n) => n + 1); }}>{t('다시 불러오기')}</button>
         </div>
       )}
       <div className="pointer-events-none absolute top-2 left-2 text-[11px] px-2 py-0.5 rounded bg-black/70 text-zinc-100">
-        {label} · {cctv.provider || cctv.source}
+        {label} · {t(cctv.provider || cctv.source)}
       </div>
       {cctv.pageUrl && (
         <a href={cctv.pageUrl} target="_blank" rel="noopener noreferrer"
           className="absolute bottom-2 right-2 text-[11px] px-2.5 py-1 rounded bg-emerald-600/90 text-white hover:bg-emerald-500">
-          원본 사이트에서 보기 ↗
+          {t('원본 사이트에서 보기')} ↗
         </a>
       )}
     </div>

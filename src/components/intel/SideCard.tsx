@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useIntelStore } from '@/store/useIntelStore';
+import { t, useLang } from '@/i18n/publicI18n';
 
 /**
  * 왼쪽 패널의 한 줄 메뉴를 누르면 지도 위에 띄우는 별도 카드 (2026-12-12).
@@ -85,7 +86,7 @@ export function SideCard({
           ref={closeRef}
           type="button"
           onClick={onClose}
-          aria-label={`${title} 닫기 (Esc)`}
+          aria-label={t('{title} 닫기 (Esc)', { title })}
           className="w-10 h-10 -m-1 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-50 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
         >
           <X size={16} aria-hidden="true" />
@@ -99,11 +100,12 @@ export function SideCard({
 
 /** 왼쪽 패널의 한 줄 메뉴 버튼 모양 (사건·명소 공통) */
 export function SideCardButton({
-  btnRef, open, onClick, controls, title, badge, line, openLabel = '목록 보기',
+  btnRef, open, onClick, controls, title, badge, line, openLabel,
 }: {
   btnRef: RefObject<HTMLButtonElement>; open: boolean; onClick: () => void; controls: string;
   title: string; badge?: ReactNode; line: ReactNode; openLabel?: string;
 }) {
+  useLang();
   return (
     <button
       ref={btnRef}
@@ -117,7 +119,7 @@ export function SideCardButton({
       <span className="flex items-center gap-2">
         <span className="text-[13px] font-semibold text-zinc-50">{title}</span>
         {badge && <span className="text-[11.5px]">{badge}</span>}
-        <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? '닫기' : openLabel}</span>
+        <span className="ml-auto text-[11px] text-zinc-400 shrink-0">{open ? t('닫기') : (openLabel ?? t('목록 보기'))}</span>
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
           className={`text-zinc-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}><path d="m9 18 6-6-6-6" /></svg>
       </span>

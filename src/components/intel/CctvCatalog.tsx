@@ -10,6 +10,7 @@ import { ccOf, countryKo } from '@/utils/country';
 import { cleanName } from './common';
 import { PUBLIC } from '@/publicMode';
 import { publicCatalog } from '@/providers/publicCatalog';
+import { t, useLang } from '@/i18n/publicI18n';
 
 /**
  * CCTV 메뉴의 '국가별 관광명소'·'전체 리스트' 탭 (2026-12-13).
@@ -39,7 +40,10 @@ function localFor(scope: CatalogScope, all: CCTVData[]): CCTVData[] {
 // 공개판엔 중계 서버가 없어 원본 사이트 영상은 '실시간'이 아니다(원본 링크로 연다)
 const relayed = (c: CCTVData) => !PUBLIC && (!!c.sniffOk || c.source === 'skyline' || (c.source === 'earthcam' && /earthcam\.com/.test(c.pageUrl || '')) || /youtu/.test(c.pageUrl || ''));
 const hasVideo = (c: CCTVData) => c.source !== 'windy' && !!(c.hlsUrl || c.embedUrl || relayed(c));
-const kindLabel = (c: CCTVData) => (c.source === 'windy' ? '타임랩스' : hasVideo(c) ? '실시간' : c.videoUrl ? '짧은 영상' : c.imageUrl ? '정지화면' : '공식 페이지');
+const kindLabel = (c: CCTVData) => t(c.source === 'windy' ? '타임랩스' : hasVideo(c) ? '실시간' : c.videoUrl ? '짧은 영상' : c.imageUrl ? '정지화면' : '공식 페이지');
+const NO_CITY = '(도시 정보 없음)';
+/** 도시 묶음 이름 — '도시 정보 없음' 묶음만 번역 */
+const cityLabel = (c: string) => (c === NO_CITY ? t(NO_CITY) : c);
 /** 도시로 묶었으니 이름 끝의 같은 도시 꼬리(' - Rome')는 뺀다 */
 function shortName(c: CCTVData, city: string): string {
   const n = cleanName(c);
@@ -56,6 +60,7 @@ export function useCatalogTotal(): number | null {
 }
 
 export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
+  const lang = useLang();
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const local = useMemo(() => localFor(scope, all), [scope, all]);
   const key = `gv.cctvCat.${scope}`;
@@ -100,7 +105,8 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
     const k = text.toLowerCase();
     if (k) rows = rows.filter((r) => `${countryKo(r.cc)} ${r.cc}`.toLowerCase().includes(k));
     return rows;
-  }, [countryData, local, text]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countryData, local, text, lang]);
 
   // 카메라 목록 = 서버 결과 + (그 나라·도시·검색어에 맞는) 브라우저 카메라. 영상 되는 것 먼저
   const items = useMemo(() => {
@@ -137,10 +143,10 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
   const countryRow = (r: CountryRow) => (
     <li key={r.cc}>
       <button type="button" onClick={() => { setCc(r.cc); setCity(null); setQ(''); }}
-        aria-label={`${countryKo(r.cc)}, 카메라 ${r.n}대, 영상 ${r.video}대. 눌러서 목록 보기`}
+        aria-label={t('{c}, 카메라 {n}대, 영상 {v}대. 눌러서 목록 보기', { c: countryKo(r.cc), n: r.n, v: r.video })}
         className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
         <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{countryKo(r.cc)}</span>
-        <span className="text-[11px] text-zinc-400 shrink-0 tabular-nums">{r.n.toLocaleString()}대{r.video ? <span className="text-emerald-300/80"> · 영상 {r.video.toLocaleString()}</span> : null}</span>
+        <span className="text-[11px] text-zinc-400 shrink-0 tabular-nums">{t('{n}대', { n: r.n.toLocaleString() })}{r.video ? <span className="text-emerald-300/80"> · {t('영상 {n}', { n: r.video.toLocaleString() })}</span> : null}</span>
         <ChevronRight size={14} aria-hidden="true" className="text-zinc-500 shrink-0" />
       </button>
     </li>
@@ -152,29 +158,29 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
         <div className="flex items-center gap-1 mb-2">
           <button type="button" onClick={back}
             className="inline-flex items-center gap-0.5 h-8 pl-1 pr-2 rounded-lg text-[12px] text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
-            <ChevronLeft size={14} aria-hidden="true" />{city ? countryKo(cc) : '나라 목록'}
+            <ChevronLeft size={14} aria-hidden="true" />{city ? countryKo(cc) : t('나라 목록')}
           </button>
-          <span className="flex-1 min-w-0 truncate text-[12.5px] font-medium text-zinc-100 text-right">{city ? city : countryKo(cc)}</span>
+          <span className="flex-1 min-w-0 truncate text-[12.5px] font-medium text-zinc-100 text-right">{city ? cityLabel(city) : countryKo(cc)}</span>
         </div>
       )}
       <label className="relative block mb-2">
-        <span className="sr-only">카메라 찾기</span>
+        <span className="sr-only">{t('카메라 찾기')}</span>
         <Search size={13} aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={cc ? `${city ?? countryKo(cc)} 안에서 이름으로 찾기` : '나라(한글)·도시·카메라 이름으로 찾기'}
+          placeholder={cc ? t('{p} 안에서 이름으로 찾기', { p: city ? cityLabel(city) : countryKo(cc) }) : t('나라(한글)·도시·카메라 이름으로 찾기')}
           className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[12.5px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
         />
       </label>
 
-      {loading && !data && !countryData && <p className="py-4 text-center text-[12.5px] text-zinc-400" aria-live="polite">목록을 불러오는 중입니다…</p>}
-      {failed && <p className="py-4 text-center text-[12.5px] text-zinc-400" role="alert">목록을 불러오지 못했습니다 — 잠시 뒤 다시 열어 보세요</p>}
+      {loading && !data && !countryData && <p className="py-4 text-center text-[12.5px] text-zinc-400" aria-live="polite">{t('목록을 불러오는 중입니다…')}</p>}
+      {failed && <p className="py-4 text-center text-[12.5px] text-zinc-400" role="alert">{t('목록을 불러오지 못했습니다 — 잠시 뒤 다시 열어 보세요')}</p>}
 
       {mode === 'countries' && (
         <>
           {/* 검색어가 나라 이름이면 나라 줄이, 아니면 카메라가 나온다 */}
-          <p className="mb-1.5 text-[11px] text-zinc-500">{countries.length}개 나라 · 카메라 많은 순 · <span className="text-emerald-300/80">초록 숫자</span> = 여기서 바로 움직이는 영상으로 볼 수 있는 대수</p>
+          <p className="mb-1.5 text-[11px] text-zinc-500">{t('{n}개 나라 · 카메라 많은 순', { n: countries.length })} · <span className="text-emerald-300/80">{t('초록 숫자')}</span> = {t('여기서 바로 움직이는 영상으로 볼 수 있는 대수')}</p>
           <ul className="space-y-1">
             {countries.map(countryRow)}
           </ul>
@@ -183,16 +189,16 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
 
       {mode === 'cities' && cities && (
         <>
-          <p className="mb-1.5 text-[11px] text-zinc-500">카메라가 많아 도시별로 나눴습니다 · 바로 볼 수 있는 곳 먼저</p>
+          <p className="mb-1.5 text-[11px] text-zinc-500">{t('카메라가 많아 도시별로 나눴습니다 · 바로 볼 수 있는 곳 먼저')}</p>
           <ul className="space-y-1">
             {cities.slice(0, limit).map((r) => (
               <li key={r.city}>
                 <button type="button" onClick={() => { setCity(r.city); setQ(''); }}
-                  aria-label={`${r.city}, 카메라 ${r.n}대. 눌러서 목록 보기`}
+                  aria-label={t('{c}, 카메라 {n}대. 눌러서 목록 보기', { c: cityLabel(r.city), n: r.n })}
                   className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                   <MapPin size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />
-                  <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{r.city}</span>
-                  <span className="text-[11px] text-zinc-400 shrink-0 tabular-nums">{r.n.toLocaleString()}대{r.video ? <span className="text-emerald-300/80"> · 영상 {r.video.toLocaleString()}</span> : null}</span>
+                  <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{cityLabel(r.city)}</span>
+                  <span className="text-[11px] text-zinc-400 shrink-0 tabular-nums">{t('{n}대', { n: r.n.toLocaleString() })}{r.video ? <span className="text-emerald-300/80"> · {t('영상 {n}', { n: r.video.toLocaleString() })}</span> : null}</span>
                   <ChevronRight size={14} aria-hidden="true" className="text-zinc-500 shrink-0" />
                 </button>
               </li>
@@ -202,7 +208,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
         </>
       )}
 
-      {countryHits.length > 0 && <ul className="space-y-1 mb-2.5" aria-label="이름이 맞는 나라">{countryHits.map(countryRow)}</ul>}
+      {countryHits.length > 0 && <ul className="space-y-1 mb-2.5" aria-label={t('이름이 맞는 나라')}>{countryHits.map(countryRow)}</ul>}
       {mode === 'items' && !(countryHits.length && !items.length) && <CamList items={items} limit={limit} onMore={() => setLimit((n) => n + SHOW)} loading={loading} query={text} />}
     </div>
   );
@@ -212,7 +218,7 @@ function MoreButton({ left, onClick }: { left: number; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
       className="mt-2 w-full py-1.5 rounded-lg border border-white/10 text-[12px] text-zinc-300 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
-      {left.toLocaleString()}개 더 보기
+      {t('{n}개 더 보기', { n: left.toLocaleString() })}
     </button>
   );
 }
@@ -234,16 +240,16 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
     setMultiCCTVs([c]);
   };
   if (!items.length) {
-    return <p className="py-4 text-center text-[12.5px] text-zinc-400">{loading ? '찾는 중입니다…' : query ? `'${query}'에 맞는 카메라가 없습니다` : '카메라가 없습니다'}</p>;
+    return <p className="py-4 text-center text-[12.5px] text-zinc-400">{loading ? t('찾는 중입니다…') : query ? t("'{q}'에 맞는 카메라가 없습니다", { q: query }) : t('카메라가 없습니다')}</p>;
   }
   return (
     <div>
       <p className="mb-1.5 text-[11px] text-zinc-500" aria-live="polite">
-        {fullMsg ? `같이 보기는 ${MULTI_MAX}대까지입니다 — 하나를 빼고 고르세요` : `${items.length.toLocaleString()}대 · 이름 = 바로 보기 · 네모 = 여러 대 같이 보기`}
+        {fullMsg ? t('같이 보기는 {n}대까지입니다 — 하나를 빼고 고르세요', { n: MULTI_MAX }) : t('{n}대 · 이름 = 바로 보기 · 네모 = 여러 대 같이 보기', { n: items.length.toLocaleString() })}
       </p>
       {groups.map(([city, cams]) => (
         <section key={city} className="mb-2" aria-label={city}>
-          <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">{city}</h3>
+          <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">{cityLabel(city)}</h3>
           <ul className="space-y-0.5">
             {cams.map((c) => {
               const inView = multi.some((x) => x.id === c.id);
@@ -253,7 +259,7 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
               return (
                 <li key={c.id} className="flex items-center gap-1">
                   <button type="button" role="checkbox" aria-checked={checked}
-                    aria-label={`${cleanName(c)} 동시 보기에 ${checked ? '빼기' : '더하기'}`}
+                    aria-label={t(checked ? '{name} 동시 보기에 빼기' : '{name} 동시 보기에 더하기', { name: cleanName(c) })}
                     onClick={() => { if (!solo) setFullMsg(!toggleMultiCCTV(c)); }}
                     className="w-8 h-8 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                     <span className={`w-5 h-5 flex items-center justify-center rounded border transition-colors
@@ -262,11 +268,11 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
                     </span>
                   </button>
                   <button type="button" onClick={(e) => { play(c); const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 400); }} aria-current={inView || undefined}
-                    aria-label={`${cleanName(c)}, ${kindLabel(c)}. 누르면 그곳으로 가서 바로 재생합니다`}
+                    aria-label={t('{name}, {kind}. 누르면 그곳으로 가서 바로 재생합니다', { name: cleanName(c), kind: kindLabel(c) })}
                     className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       ${inView ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-200 hover:bg-white/[0.06]'}`}>
                     <span className="flex-1 min-w-0 truncate text-[12.5px]">{shortName(c, city)}</span>
-                    <span className={`text-[11px] shrink-0 ${inView ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{inView ? `재생 중 · ${kindLabel(c)}` : kindLabel(c)}</span>
+                    <span className={`text-[11px] shrink-0 ${inView ? 'text-amber-300' : hasVideo(c) ? 'text-emerald-300/80' : 'text-zinc-500'}`}>{inView ? `${t('재생 중')} · ${kindLabel(c)}` : kindLabel(c)}</span>
                     <Play size={11} aria-hidden="true" className={`shrink-0 ${inView ? 'text-amber-300' : 'text-zinc-500'}`} />
                   </button>
                 </li>

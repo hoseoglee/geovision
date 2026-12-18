@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
 import { getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
+import { t, useLang } from './i18n/publicI18n';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
@@ -29,12 +30,13 @@ const KINDS: [string, string][] = [
 
 /** 지도 보는 법(범례) — PC 는 펼친 채, 폰은 접힌 채로 시작 */
 function Legend() {
+  useLang();
   const [open, setOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   return (
     <div className="rounded-xl border border-white/15 bg-zinc-950/90 backdrop-blur-md text-zinc-200 shadow-lg w-[15.5rem] max-w-[calc(100vw-1.5rem)] [word-break:keep-all]">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="public-legend"
         className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] font-medium focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 rounded-xl">
-        <span className="flex-1 text-left">지도 보는 법</span>
+        <span className="flex-1 text-left">{t('지도 보는 법')}</span>
         <ChevronDown size={14} aria-hidden="true" className={`text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
@@ -45,16 +47,16 @@ function Legend() {
                 {d.star
                   ? <svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,2 20.2,11.6 30.5,12.4 22.6,19.2 25,29.3 16,23.9 7,29.3 9.4,19.2 1.5,12.4 11.8,11.6" fill={d.color} stroke="#111" strokeWidth="2" /></svg>
                   : <span className="w-2.5 h-2.5 rounded-full border border-black/70" style={{ background: d.color }} aria-hidden="true" />}
-                <span className="text-zinc-300">{d.label}</span>
+                <span className="text-zinc-300">{t(d.label)}</span>
               </li>
             ))}
           </ul>
           <dl className="space-y-1 border-t border-white/10 pt-2">
             {KINDS.map(([k, v]) => (
-              <div key={k} className="leading-snug"><dt className="inline text-zinc-100">{k}</dt><dd className="inline text-zinc-400"> — {v}</dd></div>
+              <div key={k} className="leading-snug"><dt className="inline text-zinc-100">{t(k)}</dt><dd className="inline text-zinc-400"> — {t(v)}</dd></div>
             ))}
           </dl>
-          <p className="text-[11.5px] text-zinc-400 leading-snug border-t border-white/10 pt-2">한 지역 가까이 확대하면 그 지역 카메라가 더 나타납니다. 점을 누르면 바로 재생합니다.</p>
+          <p className="text-[11.5px] text-zinc-400 leading-snug border-t border-white/10 pt-2">{t('한 지역 가까이 확대하면 그 지역 카메라가 더 나타납니다. 점을 누르면 바로 재생합니다.')}</p>
         </div>
       )}
     </div>
@@ -74,6 +76,9 @@ function flyHome() {
  * 사건·항공기·뉴스 등 서버(max)가 있어야 하는 기능은 싣지 않는다.
  */
 export default function PublicApp() {
+  const lang = useLang();
+  // 탭 제목도 고른 언어로(빌드 때 넣은 한국어 제목과 같은 꼴)
+  useEffect(() => { document.title = `GeoVision — ${t('전 세계 공개 카메라 지도')}`; }, [lang]);
   const mobileOpen = useIntelStore((s) => s.mobilePanelOpen);
   const setMobileOpen = useIntelStore((s) => s.setMobilePanelOpen);
   const card = useSyncExternalStore(subscribeSideCard, getOpenSideCard);
@@ -91,15 +96,15 @@ export default function PublicApp() {
       {!mobileOpen && (
         <div className="md:hidden fixed top-3 left-3 z-30 px-3 py-1.5 rounded-lg bg-zinc-950/85 backdrop-blur-md border border-white/10 pointer-events-none">
           <p className="text-[13px] font-semibold text-zinc-50 leading-tight">GeoVision</p>
-          <p className="text-[11px] text-zinc-400 leading-tight">전 세계 공개 카메라 지도</p>
+          <p className="text-[11px] text-zinc-400 leading-tight">{t('전 세계 공개 카메라 지도')}</p>
         </div>
       )}
       <div className="fixed top-3 right-3 z-30 flex flex-col items-end gap-2">
         <button type="button" onClick={flyHome}
           className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-zinc-950/90 backdrop-blur-md border border-white/15 text-zinc-100 text-[12.5px] shadow-lg hover:bg-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
-          aria-label="전 세계 보기 — 지구본 전체로 돌아가기">
+          aria-label={t('전 세계 보기 — 지구본 전체로 돌아가기')}>
           <Globe2 size={14} aria-hidden="true" />
-          전 세계 보기
+          {t('전 세계 보기')}
         </button>
         {/* 카드가 열려 있으면 화면이 좁을 때(폰·태블릿, 1280 미만) 범례가 카드와 겹치므로 숨긴다 */}
         {!playing && <div className={card ? 'max-xl:hidden' : ''}><Legend /></div>}
@@ -111,15 +116,15 @@ export default function PublicApp() {
           onClick={() => setMobileOpen(true)}
           className="md:hidden fixed left-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 h-11 px-4 rounded-full
             bg-zinc-900/90 backdrop-blur-md border border-white/15 text-zinc-100 text-[13px] shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
-          aria-label="CCTV 메뉴 열기 — 카메라 목록·종류·안내"
+          aria-label={t('CCTV 메뉴 열기 — 카메라 목록·종류·안내')}
         >
           <Menu size={16} aria-hidden="true" />
-          CCTV 메뉴
+          {t('CCTV 메뉴')}
         </button>
       )}
       <Suspense fallback={null}>
         <CCTVViewer />
-        <ErrorBoundary label="카메라 보기"><CCTVWall /></ErrorBoundary>
+        <ErrorBoundary label={t('카메라 보기')}><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
       </Suspense>
     </main>

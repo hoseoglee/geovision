@@ -1,4 +1,7 @@
 // 나라 표기 맞추기 — 출처마다 'US'·'United States'·'England' 처럼 제각각이라 2글자 코드로 모은다(server/extcams.mjs ccOf 와 같은 규칙)
+import { PUBLIC } from '@/publicMode';
+import { getLang, regionName } from '@/i18n/publicI18n';
+
 const OLD_CC = new Set(['DD', 'FX', 'YU', 'ZR', 'TP', 'BU', 'CS', 'SU', 'NT', 'AN', 'EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ', 'UK', 'DY', 'HV', 'NH', 'RH', 'VD', 'YD', 'AC', 'CP', 'DG', 'EA', 'IC', 'TA', 'CQ', 'XK']);
 let byName: Map<string, string> | null = null;
 function names(): Map<string, string> {
@@ -32,6 +35,8 @@ const koDn = (() => { try { return new Intl.DisplayNames(['ko'], { type: 'region
 /** 2글자 코드 → 한국어 나라 이름(미국·프랑스). 코드가 아니면 그대로 */
 export function countryKo(cc: string): string {
   if (!/^[A-Z]{2}$/.test(cc)) return cc;
+  // 공개판은 고른 언어로(Intl.DisplayNames)
+  if (PUBLIC && getLang() !== 'ko') return regionName(cc) ?? cc;
   if (cc === 'AQ') return '남극';
   try { return koDn?.of(cc) ?? cc; } catch { return cc; }
 }

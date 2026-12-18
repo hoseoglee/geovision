@@ -140,7 +140,8 @@
       terms: '<a href="/terms?lang=' + lang + '">' + t('terms') + '</a>',
       privacy: '<a href="/privacy?lang=' + lang + '">' + t('privacy') + '</a>',
     });
-    document.getElementById('mapLang').hidden = lang === 'ko';
+    // 지도 화면(/app/)도 이제 고른 언어로 나온다(2026-12-18) — '한국어로만' 안내는 숨긴다
+    document.getElementById('mapLang').hidden = true;
     document.getElementById('err').style.display = qs.get('login_error') ? 'block' : 'none';
     const u = state.user;
     document.getElementById('signed').hidden = !u;
