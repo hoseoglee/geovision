@@ -54,6 +54,10 @@ import { useNewsRadioGlobe, getRadioPick, nearestRadio } from '@/hooks/useNewsRa
 import { useRadioStore } from '@/store/useRadioStore';
 import { useIntelStore, ALT_BY_KIND } from '@/store/useIntelStore';
 import { t as tr, useLang } from '@/i18n/publicI18n';
+import { camName, trName, subscribeCamNames } from '@/i18n/camNames';
+
+/** 명소 카메라 금색 이름표 — 명소 이름(없으면 카메라 이름)을 화면 언어로 */
+const starLabelOf = (cam: CCTVData) => { const lm = landmarkNameOf(cam); return `★ ${lm ? trName(lm) : camName(cam)}`; };
 
 const FILTER_SHADERS: Record<string, string> = {
   crt: crtShader,
@@ -173,6 +177,20 @@ export default function Globe() {
   const cctvPrimitiveRef = useRef<Cesium.PointPrimitiveCollection | null>(null);
   const cctvListRef = useRef<unknown>(null);
   const cctvLabelCollRef = useRef<Cesium.LabelCollection | null>(null);
+  // 카메라 이름 사전(화면 언어)이 늦게 도착하면 이미 붙은 이름표 글자만 바꾼다(2026-12-18)
+  useEffect(() => subscribeCamNames(() => {
+    const coll = cctvLabelCollRef.current;
+    if (!coll || coll.isDestroyed()) return;
+    let changed = false;
+    for (let i = 0; i < coll.length; i++) {
+      const lbl = coll.get(i) as Cesium.Label & { gvCam?: CCTVData };
+      const cam = lbl.gvCam;
+      if (!cam) continue;
+      const text = landmarkNameOf(cam) != null && lbl.text.startsWith('★') ? starLabelOf(cam) : camName(cam);
+      if (lbl.text !== text) { lbl.text = text; changed = true; }
+    }
+    if (changed) viewerRef.current?.scene.requestRender();
+  }), []);
   const cctvStarCollRef = useRef<Cesium.BillboardCollection | null>(null);
   // CCTV LOD: FOV/썸네일 엔티티 (저고도에서만 동적 생성)
   const cctvFovEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -2696,9 +2714,9 @@ export default function Globe() {
           // 처음엔 랜드마크 이름만 만든다(금색, 2,000km 까지). 일반 카메라 이름은 아래 updateNearLabels 가
           // 500km 아래로 내려왔을 때 화면 안의 것만 붙인다 — 예전엔 수만 대 전부에 이름(글자마다 그림 1장)을 만들어
           // 아이패드 사파리가 메모리 초과로 페이지를 다시 열었다(2026-12-13).
-          if (landmark) cctvLabels.add({
+          if (landmark) (cctvLabels.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: `★ ${landmarkNameOf(cam) ?? cam.name}`,
+            text: starLabelOf(cam),
             font: '700 16px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.GOLD,
             outlineColor: Cesium.Color.BLACK,
@@ -2708,7 +2726,7 @@ export default function Globe() {
             scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 2e6, 0.9),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 2e6),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          });
+          }) as any).gvCam = cam;
         }
 
         viewer.scene.primitives.add(cctvStars);
@@ -2752,9 +2770,9 @@ export default function Globe() {
         }
         for (const [id, cam] of byId) {
           if (near.has(id)) continue;
-          near.set(id, coll.add({
+          const lbl = coll.add({
             position: Cesium.Cartesian3.fromDegrees(cam.lng, cam.lat, 200),
-            text: cam.name,
+            text: camName(cam),
             font: '600 14px Pretendard, system-ui, sans-serif',
             fillColor: Cesium.Color.WHITE,
             outlineColor: Cesium.Color.BLACK,
@@ -2764,7 +2782,9 @@ export default function Globe() {
             scaleByDistance: new Cesium.NearFarScalar(1e4, 1.0, 5e5, 0.9),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5e5),
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          }));
+          });
+          (lbl as any).gvCam = cam;
+          near.set(id, lbl);
           changed = true;
         }
         if (changed) v.scene.requestRender();

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Cctv, Video, Compass, Navigation, X, AlertTriangle, ChevronRight } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { distanceKm, Spinner } from './intel/common';
+import { camName } from '@/i18n/camNames';
 import {
   getAllCCTVs, subscribeAllCCTVs, setSelectedCCTV,
   fetchOsmCamerasByArea, type CCTVData, type OsmCamera,
@@ -38,7 +39,7 @@ function zoneKo(c: OsmCamera): string | null {
 }
 
 function cleanName(c: CCTVData): string {
-  const n = c.name.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s+/g, ' ').trim();
+  const n = camName(c).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s+/g, ' ').trim();
   return n || c.city || '생중계';
 }
 

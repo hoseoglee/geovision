@@ -359,6 +359,17 @@ function serveStatic(req, res, rel) {
   });
 }
 
+// 카메라 이름 번역 사전(2026-12-18) — scripts/translate-cam-names.py --build 가 만든 지역별 압축 파일을 그대로 내준다.
+// 화면(src/i18n/camNames.ts)이 gzip 을 직접 푼다(Content-Encoding 을 붙이지 않음)
+const NAMES_DIR = path.join(process.env.STATE_DIR || '/state', 'name_i18n', 'blocks');
+function camNamesFile(res, p) {
+  const m = /^\/api\/cctv\/names\/([A-Za-z-]{2,5})\/(_static|-?\d{1,2}_-?\d{1,2})\.json\.gz$/.exec(p);
+  const file = m && path.join(NAMES_DIR, m[1], `${m[2]}.json.gz`);
+  if (!file || !fs.existsSync(file)) { res.writeHead(404, { 'Cache-Control': 'max-age=600' }); return res.end(); }
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'max-age=3600' });
+  fs.createReadStream(file).pipe(res);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   let p = url.pathname;
@@ -377,6 +388,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/imagery/compare') { const [st, body] = await imageryCompare(url); return json(res, st, body, { 'Cache-Control': 'no-cache' }); }
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);
+    if (p.startsWith('/api/cctv/names/')) return camNamesFile(res, p);
     if (p.startsWith('/api/cctv/') && await camStreamRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/cctv/') && await extCamsRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/radio/') && await radioRoute(req, res, url, p, json)) return;
