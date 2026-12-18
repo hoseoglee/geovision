@@ -4,6 +4,7 @@
 
 import { PUBLIC, PUBLIC_DATA, PUBLIC_TILE_DEG, tileKeyOf } from '@/publicMode';
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
+import { ensureCamNames } from '@/i18n/camNames';
 import { LOW_MEMORY_DEVICE } from '../utils/device';
 import { LANDMARK_CCTVS, LANDMARK_OF } from '../data/landmarkCCTVs';
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
@@ -501,6 +502,7 @@ export async function fetchWindyCamsByArea(
     const newCams = cams.filter((c) => !existingIds.has(c.id));
     if (newCams.length > 0) {
       windyCams = [...windyCams, ...newCams];
+      ensureCamNames(newCams);
       // Don't notify during bootstrap — bootstrap will notify once at the end
     }
 
@@ -790,6 +792,7 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
     const res = await fetch(`${import.meta.env.BASE_URL}api/cctv/extra?bbox=${w},${s},${e},${n}&limit=1500`);
     if (!res.ok) { extraDone.delete(key); return; }
     const body = await res.json() as { items?: ExtraCamRow[] };
+    ensureCamNames(body.items || []);
     let added = 0;
     for (const c of body.items || []) {
       if (extraIds.has(c.id)) continue;
@@ -837,6 +840,7 @@ async function loadPublicTiles(w: number, s: number, e: number, n: number): Prom
   if (!pick.length) return;
   for (const { key } of pick) extraDone.add(key);
   const lists = await Promise.all(pick.map(({ key }) => publicTile(key)));
+  ensureCamNames(lists.flat());
   let added = 0;
   for (const rows of lists) {
     const live = rows.filter((c) => c.src === 'livecams' || c.hlsUrl || (c.embedUrl && c.src !== 'windy'));

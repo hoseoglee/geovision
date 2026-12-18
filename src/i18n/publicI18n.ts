@@ -53,6 +53,8 @@ export function setLang(l: Lang) {
   listeners.forEach((f) => f());
 }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+/** 언어가 바뀔 때 부른다(React 밖 — 카메라 이름 사전 다시 받기 등) */
+export const onLangChange = subscribe;
 /** 언어가 바뀌면 다시 그린다 — 번역된 글을 그리는 컴포넌트에서 부른다 */
 export function useLang(): Lang { return useSyncExternalStore(subscribe, getLang, getLang); }
 

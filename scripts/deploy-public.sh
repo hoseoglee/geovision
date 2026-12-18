@@ -50,6 +50,9 @@ cp public-site/middleware.js public-site/package.json public-site/vercel.json "$
 # 옛 구조(루트에 지도 앱)의 남은 파일 정리
 rm -rf "$SITE/assets" "$SITE/cesium" "$SITE/data" "$SITE/manifest.json" 2>/dev/null || true
 node scripts/export-public-cctv.mjs "$STATE" "$SITE/app"
+# 카메라 이름 번역 사전(화면 언어별, 2026-12-18) — 번역은 cron 이 따로 채우고, 여기선 지역별 파일로 나눠 담아 복사만 한다
+GV_STATE_DIR="$STATE" python3 scripts/translate-cam-names.py --build-only >/dev/null 2>&1 || log "이름 사전 나눠 담기 실패 — 지난 파일로 진행"
+if [ -d "$STATE/name_i18n/blocks" ]; then rsync -a --delete "$STATE/name_i18n/blocks/" "$SITE/app/data/names/"; fi
 
 SIZE_MB=$(du -sb "$SITE" | awk '{printf "%d", $1/1e6}')
 FILES=$(find "$SITE" -type f -not -path "*/node_modules/*" | wc -l)

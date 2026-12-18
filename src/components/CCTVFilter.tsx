@@ -1,6 +1,7 @@
 import { useState, useMemo, memo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { fetchCCTVs, isLandmarkCam, type CCTVData } from '@/providers/CCTVProvider';
+import { camName, camNameSearch, useCamNames } from '@/i18n/camNames';
 
 const TYPE_COLORS: Record<string, string> = {
   city: 'text-emerald-400',
@@ -15,6 +16,7 @@ export default memo(function CCTVFilter() {
   const setCameraTarget = useAppStore((s) => s.setCameraTarget);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
+  const namesVer = useCamNames();
 
   const landmarkOnly = useAppStore((s) => s.cctvLandmarkOnly);
   const isCCTVActive = activeOverlays.includes('cctv');
@@ -33,13 +35,13 @@ export default memo(function CCTVFilter() {
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter((c) =>
-        c.name.toLowerCase().includes(q) ||
+        camNameSearch(c).toLowerCase().includes(q) ||
         c.city.toLowerCase().includes(q) ||
         c.country.toLowerCase().includes(q)
       );
     }
     return list.slice(0, 20);
-  }, [cctvs, typeFilter, search]);
+  }, [cctvs, typeFilter, search, namesVer]);
 
   if (!isCCTVActive) return null;
 
@@ -100,7 +102,7 @@ export default memo(function CCTVFilter() {
           >
             <span className={`text-[8px] ${TYPE_COLORS[cam.type] || 'text-zinc-500'}`}>●</span>
             <span className="text-[9px] text-zinc-400 group-hover:text-zinc-200 truncate flex-1">
-              {cam.name}
+              {camName(cam)}
             </span>
             <span className="text-[8px] text-zinc-600 shrink-0">{cam.city}</span>
           </button>

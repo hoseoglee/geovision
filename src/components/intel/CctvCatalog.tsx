@@ -11,6 +11,7 @@ import { cleanName } from './common';
 import { PUBLIC } from '@/publicMode';
 import { publicCatalog } from '@/providers/publicCatalog';
 import { t, useLang } from '@/i18n/publicI18n';
+import { camNameSearch, ensureCamNames, useCamNames } from '@/i18n/camNames';
 
 /**
  * CCTV 메뉴의 '국가별 관광명소'·'전체 리스트' 탭 (2026-12-13).
@@ -113,7 +114,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
     if (!data?.items && !text && !(cc && !data?.cities)) return [];
     const k = text.toLowerCase();
     const mine = local.filter((c) => (!cc || ccOf(c.country) === cc) && (!city || c.city === city)
-      && (!k || `${c.name} ${c.city} ${c.country}`.toLowerCase().includes(k)));
+      && (!k || `${camNameSearch(c)} ${c.city} ${c.country}`.toLowerCase().includes(k)));
     const seen = new Set<string>();
     const out: CCTVData[] = [];
     for (const c of [...mine, ...(data?.items ?? []).map(toExtraCCTV)]) { if (!seen.has(c.id)) { seen.add(c.id); out.push(c); } }
@@ -229,6 +230,9 @@ function CamList({ items, limit, onMore, loading, query }: { items: CCTVData[]; 
   const setMapFocus = useAppStore((s) => s.setMapFocus);
   const [fullMsg, setFullMsg] = useState(false);
   const shown = items.slice(0, limit);
+  useCamNames();
+  // 목록에 보이는 카메라의 이름 사전(화면 언어)을 받아 둔다 — 지도에 아직 안 받은 먼 지역 카메라도 있다
+  useEffect(() => { ensureCamNames(shown); }, [shown]);
   const groups = useMemo(() => {
     const m = new Map<string, CCTVData[]>();
     for (const c of shown) { const k = c.city || '(도시 정보 없음)'; m.set(k, [...(m.get(k) ?? []), c]); }

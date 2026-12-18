@@ -13,6 +13,7 @@ import {
 import CCTVAnalysis from './CCTVAnalysis';
 import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
+import { camName, camNameOrig, useCamNames } from '@/i18n/camNames';
 import HlsVideo from './HlsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
@@ -50,6 +51,7 @@ function clampPos(p: { x: number; y: number }, w: number) {
 /** CCTV Live Stream overlay — draggable floating panel */
 export default function CCTVViewer() {
   useLang();
+  useCamNames();
   const cctv = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
   // 폰: 한 대 창이 뜨면 열린 카드를 닫는다(카드·창·근처 목록이 한 화면에 겹쳐 쌓이던 문제, 2026-12-13)
   useEffect(() => { if (cctv && !window.matchMedia('(min-width: 768px)').matches) closeSideCard(); }, [cctv]);
@@ -135,8 +137,10 @@ export default function CCTVViewer() {
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 shrink-0 rounded-full bg-red-500 animate-pulse" />
-          <span className="text-emerald-300 text-[12px] font-semibold truncate" title={cctv.name}>
-            {cctv.name}
+          <span className="min-w-0 flex flex-col leading-tight" title={cctv.name}>
+            <span className="text-emerald-300 text-[12px] font-semibold truncate">{camName(cctv)}</span>
+            {/* 번역해서 보여 줄 때는 원래 이름도 작게 — 번역이 어색해도 원문을 알 수 있게 */}
+            {camNameOrig(cctv) && <span className="text-zinc-400 text-[10px] truncate">{cctv.name}</span>}
           </span>
           <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-900/30 ${TYPE_COLORS[cctv.type]}`}>
             {t(TYPE_LABELS[cctv.type])}
@@ -184,7 +188,7 @@ export default function CCTVViewer() {
         <div className="bg-black border border-emerald-500/40 border-t-0 rounded-b overflow-hidden">
           {cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
-            <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${cctv.name}`} />
+            <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl) ? (
             // 공공 교통 카메라·EarthCam·Skyline — 정지화면(30초 갱신)/짧은 영상 조각 + 원본 링크
             <SnapshotView key={cctv.id} cctv={cctv} width={size.width} height={size.height} />
@@ -197,14 +201,14 @@ export default function CCTVViewer() {
               height={size.height}
               allow="autoplay"
               className="block"
-              title={`CCTV: ${cctv.name}`}
+              title={`CCTV: ${camName(cctv)}`}
             />
           ) : isWindy && cctv.thumbnailUrl && !imgError ? (
             // Windy snapshot image
             <div className="relative">
               <img
                 src={cctv.thumbnailUrl}
-                alt={cctv.name}
+                alt={camName(cctv)}
                 width={size.width}
                 height={size.height}
                 className="block object-cover"
@@ -233,7 +237,7 @@ export default function CCTVViewer() {
                 videoId={ytId}
                 width={size.width}
                 height={size.height}
-                title={`CCTV: ${cctv.name}`}
+                title={`CCTV: ${camName(cctv)}`}
                 onFail={(code) => { setYtFailed(true); reportYtFailure(cctv, ytId, code); }}
                 onRetry={() => setYtFailed(false)}
               />
@@ -252,7 +256,7 @@ export default function CCTVViewer() {
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                 allowFullScreen
                 className="block"
-                title={`CCTV: ${cctv.name}`}
+                title={`CCTV: ${camName(cctv)}`}
               />
               {cctv.source === 'youtube' && (
                 <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-400">
