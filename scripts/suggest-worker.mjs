@@ -152,9 +152,14 @@ function landmarks() {
   });
 }
 const tsvSafe = (s) => String(s ?? '').replace(/[\t\r\n]/g, ' ').trim();
+// 지도에 실제로 나오는 대수로 센다 — 제외 목록(exclude.tsv)에 든 카메라는 지도에서 빠지므로 빼고 센다
+// (2026-12-18 블레드 호수: 제외된 도로 카메라 3대를 세어 '이미 지도에 있음'으로 안내, 화면은 0대)
 function camsFor(key) {
   const st = readJson(path.join(STATE, 'landmark_fill.json'), { landmarks: {} }).landmarks[key];
-  return st ? st.linked.filter((x) => x.alive).length + st.added.length : 0;
+  if (!st) return 0;
+  const exf = path.join(REPO, 'scripts/landmarks/exclude.tsv');
+  const ex = new Set(fs.existsSync(exf) ? fs.readFileSync(exf, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t')[0]) : []);
+  return st.linked.filter((x) => x.alive && !ex.has(String(x.id))).length + st.added.filter((a) => !ex.has(String(a.vid ?? a.wid))).length;
 }
 
 async function processOne(s) {
