@@ -6,8 +6,8 @@
     { "source": "/app", "destination": "/app/index.html" }
   ],
   "headers": [
-    { "source": "/app/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, max-age=31536000, immutable" }] },
-    { "source": "/app/cesium/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, max-age=604800" }] },
+    { "source": "/app/(a|assets)/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, no-cache" }] },
+    { "source": "/app/cesium/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, no-cache" }] },
     { "source": "/app/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, max-age=600" }] },
     { "source": "/app/index.html", "headers": [{ "key": "Cache-Control", "value": "private, no-cache" }] },
     { "source": "/(.*)", "headers": [

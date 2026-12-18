@@ -16,7 +16,8 @@ export default defineConfig(({ mode }) => {
   return {
     // max hermes 게이트웨이(caddy) 의 /geovision/ 하위 경로로 서비스
     base: isPublic ? '/app/' : '/geovision/',
-    build: isPublic ? { outDir: 'dist-public' } : undefined,
+    // 공개판 파일 폴더 이름(2026-12-18): 배포 전환 중 404 가 옛 '1년 보관' 설정으로 브라우저에 남은 사람이 있어 새 경로로 옮겼다(vercel.json 도 같이)
+    build: isPublic ? { outDir: 'dist-public', assetsDir: 'a' } : undefined,
     plugins: [react(), cesium(), publicHtml],
     resolve: {
       alias: { '@': '/src' },
