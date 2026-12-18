@@ -473,7 +473,6 @@ export default function ControlPanel() {
           {PUBLIC ? (
             <>
               <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
-          <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
               <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
               <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만')}>
                 <CoreLayers cctvOnly />
@@ -493,6 +492,7 @@ export default function ControlPanel() {
           <div className="hidden md:block"><TopEventsLauncher /></div>
           {/* CCTV(랜드마크·국가별 관광명소·전체 리스트) — 사건 아래. 폰 서랍에서도 보인다 */}
           <ErrorBoundary label="CCTV"><LandmarksLauncher /></ErrorBoundary>
+          <ErrorBoundary label={t('즐겨찾기')}><FavoritesLauncher /></ErrorBoundary>
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
