@@ -706,6 +706,16 @@ export function reportYtFailure(cctv: CCTVData, videoId: string, code: number) {
   }
 }
 
+/** Windy 타임랩스 플레이어는 기본이 '멈춤' — 창이 뜨자마자 반복 재생되도록 autoPlay·loop 를 붙인다 */
+export function windyPlayerUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('autoPlay', '1');
+    u.searchParams.set('loop', '1');
+    return u.toString();
+  } catch { return url; }
+}
+
 export function youtubeIdOf(url: string | undefined): string | null {
   const m = url?.match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/);
   return m ? m[1] : null;
