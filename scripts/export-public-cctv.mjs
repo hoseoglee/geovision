@@ -120,6 +120,15 @@ for (const [id, e] of Object.entries(st.cameras || {})) {
 }
 fs.writeFileSync(path.join(dataDir, 'status.json'), JSON.stringify({ updatedAt: st.updatedAt || 0, summary: { ...(st.summary || {}), reportedHidden: hidden }, cameras: status }));
 
+// 뉴스·라디오 (2026-12-18) — 서버 중계(px=1: http 주소·CORS 막힌 HLS·UA/리퍼러 필요)가 없어도 브라우저가 바로 여는 것만
+const radioDb = read('radio.json', { stations: [] });
+const radio = (radioDb.stations || []).filter((s) => !s.px);
+fs.writeFileSync(path.join(dataDir, 'radio.json'), JSON.stringify({ updatedAt: radioDb.updatedAt || 0, source: radioDb.source || 'radio-browser.info', stations: radio }));
+const tvDb = read('news_tv.json', { channels: [] });
+const tv = [...(tvDb.yt || []), ...(tvDb.channels || [])].filter((c) => !c.px).map(({ ua, ref, ...rest }) => rest);
+fs.writeFileSync(path.join(dataDir, 'newstv.json'), JSON.stringify({ updatedAt: tvDb.updatedAt || 0, source: tvDb.source || 'iptv-org', channels: tv }));
+stats.radio = radio.length; stats.newsTv = tv.length;
+
 const bySrc = {};
 for (const r of rows) bySrc[r.src] = (bySrc[r.src] || 0) + 1;
 const meta = { updatedAt: Date.now(), total: rows.length, video: rows.filter(hasVideo).length, tiles: tiles.size, sources: bySrc, stats };

@@ -1,4 +1,4 @@
-// 공개판(Vercel, 2026-12-18) — CCTV + 지도만. `vite build --mode public` 일 때 켜진다.
+// 공개판(Vercel, 2026-12-18) — CCTV + 지도 + 세계 뉴스·라디오(정적 목록, 바로 재생되는 방송만). `vite build --mode public` 일 때 켜진다.
 // 서버(max geovision) 없이 돈다: 카메라 목록·재생 상태는 max 가 내보낸 정적 파일(data/)에서 읽고,
 // 서버 중계(원본 사이트 영상·국내 ITS)·AI 분석·고장 신고처럼 서버가 꼭 필요한 기능은 끈다.
 export const PUBLIC = import.meta.env.VITE_PUBLIC === '1';

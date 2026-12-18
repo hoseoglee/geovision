@@ -477,6 +477,8 @@ export default function ControlPanel() {
               <MenuCardItem id="cctv-map" title={t('지도에 표시할 카메라')} line={t('종류 고르기 · 랜드마크만')}>
                 <CoreLayers cctvOnly />
               </MenuCardItem>
+              {/* 세계 뉴스 TV·라디오(2026-12-18 사용자 요청) — hermes 와 같은 메뉴, 서버 중계 없이 바로 재생되는 방송만 */}
+              <ErrorBoundary label={t('뉴스·라디오')}><NewsRadioMenu /></ErrorBoundary>
               <MenuCardItem id="suggest" title={t('장소 추천')} openLabel={t('열기')} line={t('보고 싶은 곳을 알려 주면 카메라를 찾아 더합니다')}>
                 <SuggestPlace />
               </MenuCardItem>

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useRadioStore } from './useRadioStore';
+import { PUBLIC, PUBLIC_DATA } from '@/publicMode';
 
 /** 뉴스 TV 채널 — server/newstv.mjs 가 만드는 짧은 키 그대로 */
 export interface NewsTvChannel {
@@ -39,10 +40,11 @@ export const useNewsTvStore = create<NewsTvState>((set, get) => ({
     if (get().loaded === 'loading' || get().loaded === 'ok') return;
     set({ loaded: 'loading' });
     try {
-      const r = await fetch(`${import.meta.env.BASE_URL}api/newstv/channels`);
+      // 공개판(2026-12-18): 정적 목록 — 서버 중계가 필요한 채널은 빠져 있다
+      const r = await fetch(PUBLIC ? `${PUBLIC_DATA}newstv.json` : `${import.meta.env.BASE_URL}api/newstv/channels`);
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json() as { updatedAt: number; channels: NewsTvChannel[] };
-      set({ channels: j.channels || [], updatedAt: j.updatedAt || 0, loaded: 'ok' });
+      set({ channels: (j.channels || []).filter((c) => !PUBLIC || !c.px), updatedAt: j.updatedAt || 0, loaded: 'ok' });
     } catch { set({ loaded: 'error' }); }
   },
   // 한 번에 한 소리만 — 뉴스를 틀면 라디오는 멈춘다
