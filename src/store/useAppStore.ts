@@ -69,7 +69,7 @@ interface AppState {
   setRegionFocus: (f: { lat: number; lng: number; radiusKm: number; label?: string } | null) => void;
   /** 지도에 짚어 줄 한 지점(근처 사건·근처 생중계를 눌렀을 때) — 고리 + 이름표 */
   mapFocus: { id: string; lat: number; lng: number; label: string } | null;
-  /** 국경선·나라 이름(한국어) 표시 — 기본 켬 */
+  /** 국경선·나라 이름·지명(시도·도시·시군구) 표시 — 기본 켬 */
   showBorders: boolean;
   toggleBorders: () => void;
   setMapFocus: (f: { id: string; lat: number; lng: number; label: string } | null) => void;
