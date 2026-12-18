@@ -44,6 +44,8 @@ export interface CCTVData {
   sniffOk?: boolean;
   /** 전 세계 라이브 카메라(livecams)의 장면 종류(city_music·beach·harbor·traffic·wildlife …) — '전경/교통/기타' 분류에 쓴다 */
   liveKind?: string;
+  /** 목록에 처음 들어온 시각(초) — 최근 3일 안에 새로 추가된 카메라만 붙는다(2026-12-18) */
+  addedAt?: number;
   heading?: number; // 카메라 방향 (0=North, 90=East, 180=South, 270=West)
   tilt?: number; // 카메라 틸트 (음수=하향, 양수=상향)
 }
@@ -736,7 +738,13 @@ let extraCams: CCTVData[] = [];
 const extraIds = new Set<string>();
 const extraDone = new Set<string>();
 /** 서버 외부 카메라 DB 한 줄 → 지도·재생기가 쓰는 카메라 정보 (/api/cctv/extra·/api/cctv/catalog 공통) */
-export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; thumbnailUrl?: string; provider?: string; src: string; kind?: string; sniffOk?: boolean };
+export type ExtraCamRow = { id: string; name: string; city: string; country: string; lat: number; lng: number; imageUrl?: string; videoUrl?: string; pageUrl?: string; embedUrl?: string; hlsUrl?: string; thumbnailUrl?: string; provider?: string; src: string; kind?: string; sniffOk?: boolean; addedAt?: number };
+/** 새로 추가된 카메라로 보는 기간 — server/firstSeen.mjs NEW_SEC 와 같아야 한다 */
+export const NEW_CAM_SEC = 3 * 86400;
+/** 들어온 시각(초)이 최근 3일 안인지 */
+export const isNewAt = (t?: number) => !!t && Date.now() / 1000 - t < NEW_CAM_SEC;
+/** 목록에서 '새로 추가'로 표시할 카메라인지 */
+export const isNewCam = (c: { addedAt?: number }) => isNewAt(c.addedAt);
 export function toExtraCCTV(c: ExtraCamRow): CCTVData {
   const img = c.imageUrl?.startsWith('@sg:') ? `${import.meta.env.BASE_URL}api/cctv/img?sg=${c.imageUrl.slice(4)}`
     : c.imageUrl?.startsWith('@asia:') ? `${import.meta.env.BASE_URL}api/cctv/img?asia=${encodeURIComponent(c.imageUrl.slice(6))}` : c.imageUrl;
@@ -745,6 +753,7 @@ export function toExtraCCTV(c: ExtraCamRow): CCTVData {
     imageUrl: img, videoUrl: c.videoUrl, pageUrl: c.pageUrl, provider: c.provider || EXTRA_PROVIDER[c.src] || c.src,
     ...(c.hlsUrl ? { hlsUrl: c.hlsUrl } : {}),
     ...(c.sniffOk ? { sniffOk: true } : {}),
+    ...(c.addedAt ? { addedAt: c.addedAt } : {}),
     ...(c.src === 'livecams' ? { liveKind: c.kind || 'other' } : {}),
     // 관광 웹캠 출처(EarthCam·Skyline)만 웹캠, 나머지는 정부·도로청 교통 카메라.
     // livecams(전 세계 YouTube 라이브, 방송 중 확인됨)는 'youtube' 출처 → 장면(kind)으로 전경·교통·항만·동물·날씨·기타에 나뉜다

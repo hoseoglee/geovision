@@ -97,8 +97,19 @@ for (const [k, list] of tiles) {
   fs.writeFileSync(path.join(camsDir, `${k}.json`), JSON.stringify({ items: list }));
 }
 
-const index = rows.map((r) => [r.id, r.name || '', r.city || '', r.country || '', ccOf(r.country), Math.round(r.lat * 1e3) / 1e3, Math.round(r.lng * 1e3) / 1e3,
-  (isScenic(r) ? 1 : 0) | (hasVideo(r) ? 2 : 0)]);
+// 새로 추가된 카메라(최근 3일, server/firstSeen.mjs 와 같은 기준)만 9번째 칸에 들어온 시각(초) — 목록 맨 위 '새로 추가'용.
+// 전부 적으면 색인이 1MB 넘게 커져서 최근 것만. 기록에 아직 없는 카메라 = 서버가 아직 못 본 새것 → 지금 시각
+const NEW_SEC = 3 * 86400;
+const firstSeen = read('cam_first_seen.json', { ids: null }).ids;
+const nowSec = Math.floor(Date.now() / 1000);
+const addedOf = (id) => { if (!firstSeen) return 0; const t = id in firstSeen ? firstSeen[id] : nowSec; return t && nowSec - t < NEW_SEC ? t : 0; };
+const index = rows.map((r) => {
+  const row = [r.id, r.name || '', r.city || '', r.country || '', ccOf(r.country), Math.round(r.lat * 1e3) / 1e3, Math.round(r.lng * 1e3) / 1e3,
+    (isScenic(r) ? 1 : 0) | (hasVideo(r) ? 2 : 0)];
+  const t = addedOf(r.id); if (t) row.push(t);
+  return row;
+});
+stats.newCams = index.filter((r) => r.length > 8).length;
 // 색인 좌표를 반올림하면 조각 경계에서 다른 조각을 가리킬 수 있다 → 반올림한 좌표가 같은 조각인지 확인하고, 아니면 원래 좌표를 쓴다
 for (let i = 0; i < index.length; i++) {
   const r = rows[i], ix = index[i];

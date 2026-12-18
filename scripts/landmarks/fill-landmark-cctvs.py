@@ -215,7 +215,10 @@ def main() -> int:
                 added.append({"src": "windy", "wid": w["webcamId"], "title": w["title"][:90], "lat": loc["latitude"],
                               "lng": loc["longitude"], "city": loc.get("city", ""), "km": round(d, 2),
                               "thumb": ((w.get("images") or {}).get("current") or {}).get("preview", "")})
-        st["landmarks"][lm["key"]] = {"done": True, "linked": linked, "added": added, "at": int(time.time())}
+        # addedAt = 이 명소가 지도에 처음 들어온 시각 — 다시 찾아도 그대로 둔다(목록 맨 위 '새로 추가'용, 2026-12-18)
+        old = st["landmarks"].get(lm["key"]) or {}
+        st["landmarks"][lm["key"]] = {"done": True, "linked": linked, "added": added, "at": int(time.time()),
+                                      "addedAt": old.get("addedAt") or old.get("at") or int(time.time())}
         print(f"[{i + 1}/{len(lms)}] {lm['country']} {lm['ko']}: 기존 {alive_n}/{len(linked)} + 새 {len(added)}", flush=True)
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
@@ -243,7 +246,7 @@ def write_ts(lms: list[dict], st: dict) -> None:
             continue
         rec = {**rec, "added": [a for a in rec["added"] if str(a.get("vid") or a.get("wid")) not in ex],
                "linked": [x for x in rec["linked"] if x["id"] not in ex]}
-        names.append(f"  {{ cc: {js(lm['cc'])}, country: {js(lm['country'])}, name: {js(lm['ko'])}, lat: {lm['lat']}, lng: {lm['lng']}, cams: {len([x for x in rec['linked'] if x['alive']]) + len(rec['added'])} }},")
+        names.append(f"  {{ cc: {js(lm['cc'])}, country: {js(lm['country'])}, name: {js(lm['ko'])}, lat: {lm['lat']}, lng: {lm['lng']}, cams: {len([x for x in rec['linked'] if x['alive']]) + len(rec['added'])}, at: {rec.get('addedAt') or rec.get('at') or 0} }},")
         for x in rec["linked"]:
             link_lines.append(f"  {js(x['id'])}: {js(lm['ko'])},")
         for j, a in enumerate(rec["added"]):
@@ -282,7 +285,8 @@ def write_ts(lms: list[dict], st: dict) -> None:
         "/** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */\n"
         "export const LANDMARK_OF: Record<string, string> = {\n" + "\n".join(uniq_links) + "\n};\n\n"
         "/** 나라별 대표 랜드마크 목록과 살아 있는 카메라 수 */\n"
-        "export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number }[] = [\n"
+        "/** at = 지도에 처음 들어온 시각(초) */\n"
+        "export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number; at: number }[] = [\n"
         + "\n".join(names) + "\n];\n",
         encoding="utf-8",
     )

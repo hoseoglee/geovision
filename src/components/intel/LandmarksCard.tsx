@@ -1,10 +1,10 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Check, ChevronDown, Play, Search } from 'lucide-react';
+import { Check, ChevronDown, Play, Search, Sparkles } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
 import { EXTRA_LANDMARKS } from '@/data/officialLandmarkCams';
-import { MULTI_MAX, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { MULTI_MAX, isNewAt, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -18,7 +18,9 @@ import { countryKo } from '@/utils/country';
  * '주요 명소' (2026-12-12) — 왼쪽 패널 한 줄 → 누르면 나라별 명소 목록 카드.
  * 명소를 누르면 지도가 그곳으로 가고, 그 명소 카메라 중 바로 재생되는 것을 곧장 띄운다(따로 누를 필요 없음).
  */
-type Lm = { cc: string; country: string; name: string; lat: number; lng: number; n: number; cams?: CCTVData[] };
+type Lm = { cc: string; country: string; name: string; lat: number; lng: number; n: number; cams?: CCTVData[]; at?: number };
+/** 목록 맨 위 '새로 추가된 명소' 묶음 키(나라 이름과 겹치지 않게) */
+const NEW_GROUP = '\u0000new';
 const camsOf = (l: Lm) => l.cams ?? camsForLandmark(l.name);
 
 export function LandmarksLauncher() {
@@ -83,7 +85,10 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
     // 도시 전경은 수천 곳이라 검색 없을 땐 카메라 많은 순으로 앞부분만
     if (limit && hit.length > limit) hit = hit.slice(0, limit);
     const m = new Map<string, Lm[]>();
-    for (const l of hit) { const c = countryOf(l); m.set(c, [...(m.get(c) ?? []), l]); }
+    // 최근 3일 안에 새로 들어온 명소(장소 추천 등)는 나라와 상관없이 맨 위에, 최근 것부터(2026-12-18 사용자 요청)
+    const fresh = hit.filter((l) => isNewAt(l.at)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    if (fresh.length) m.set(NEW_GROUP, fresh);
+    for (const l of hit) { if (fresh.includes(l)) continue; const c = countryOf(l); m.set(c, [...(m.get(c) ?? []), l]); }
     return [...m.entries()];
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, q, limit, lang]);
@@ -126,8 +131,10 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
       {groups.length === 0 && <p className="py-4 text-center text-[12.5px] text-zinc-400">{q ? t("'{q}'에 맞는 곳이 없습니다", { q }) : t('카메라 목록을 불러오는 중입니다')}</p>}
       {limit && !q && list.length > limit && <p className="mb-2 text-[11px] text-zinc-500">{t('카메라 많은 {n}곳만 보여 줍니다 · 나머지 {m}곳은 위에서 찾으세요', { n: limit, m: (list.length - limit).toLocaleString() })}</p>}
       {groups.map(([country, items]) => (
-        <section key={country} className="mb-2.5" aria-label={country}>
-          <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">{country}</h3>
+        <section key={country} className="mb-2.5" aria-label={country === NEW_GROUP ? t('새로 추가된 명소') : country}>
+          {country === NEW_GROUP
+            ? <h3 className="flex items-center gap-1 text-[11.5px] font-medium text-sky-200 mb-1"><Sparkles size={12} aria-hidden="true" />{t('새로 추가된 명소')}</h3>
+            : <h3 className="text-[11.5px] font-medium text-zinc-400 mb-1">{country}</h3>}
           <ul className="space-y-1">
             {items.map((l) => (
               <li key={l.name}>
@@ -142,7 +149,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                     {currentName === l.name
                       ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
                       : <Play size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
-                    <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{trName(l.name)}</span>
+                    <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{trName(l.name)}{country === NEW_GROUP && <span className="text-[11px] text-zinc-500"> · {countryOf(l)}</span>}</span>
                     <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? t('재생 중') : t('{n}대', { n: l.n })}</span>
                   </button>
                   {l.n > 1 && (

@@ -409,4 +409,9 @@ export const DICT: Record<string, Row> = {
   '유튜브에서 보기': ['Watch on YouTube', 'YouTubeで見る', '在 YouTube 观看', '在 YouTube 觀看', 'Ver en YouTube', 'Regarder sur YouTube', 'Auf YouTube ansehen', 'Ver no YouTube', 'Xem trên YouTube'],
   '방송사 누리집': ['Broadcaster website', '放送局のサイト', '电视台网站', '電視台網站', 'Sitio de la cadena', 'Site de la chaîne', 'Website des Senders', 'Site da emissora', 'Trang web của đài'],
   '뉴스 창 닫기': ['Close news window', 'ニュース画面を閉じる', '关闭新闻窗口', '關閉新聞視窗', 'Cerrar ventana de noticias', 'Fermer la fenêtre infos', 'Nachrichtenfenster schließen', 'Fechar janela de notícias', 'Đóng cửa sổ tin tức'],
+  // ── 새로 추가된 카메라·명소 (CctvCatalog·LandmarksCard, 2026-12-18) ──
+  '새로 추가된 카메라': ['Newly added cameras', '新しく追加されたカメラ', '新增摄像头', '新增攝影機', 'Cámaras añadidas recientemente', 'Caméras récemment ajoutées', 'Neu hinzugefügte Kameras', 'Câmeras adicionadas recentemente', 'Camera mới thêm'],
+  '최근 3일 · {n}대 · 최근 것부터': ['Last 3 days · {n} · newest first', '直近3日 · {n}台 · 新しい順', '最近 3 天 · {n} 个 · 最新在前', '最近 3 天 · {n} 台 · 最新在前', 'Últimos 3 días · {n} · más recientes primero', '3 derniers jours · {n} · les plus récentes d’abord', 'Letzte 3 Tage · {n} · neueste zuerst', 'Últimos 3 dias · {n} · mais recentes primeiro', '3 ngày qua · {n} · mới nhất trước'],
+  '{d} 추가': ['Added {d}', '{d} 追加', '{d} 新增', '{d} 新增', 'Añadida el {d}', 'Ajoutée le {d}', 'Hinzugefügt am {d}', 'Adicionada em {d}', 'Thêm ngày {d}'],
+  '새로 추가된 명소': ['Newly added landmarks', '新しく追加された名所', '新增名胜', '新增名勝', 'Lugares añadidos recientemente', 'Sites récemment ajoutés', 'Neu hinzugefügte Sehenswürdigkeiten', 'Pontos turísticos adicionados recentemente', 'Địa danh mới thêm'],
 };
