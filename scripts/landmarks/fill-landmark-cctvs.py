@@ -39,7 +39,9 @@ STATUS = STATE_DIR / "cctv_status.json"
 WANT = 2  # 명소당 살아 있는 카메라 목표 수
 CAM_WORD = re.compile(
     r"live ?cam|webcam|web cam|\bcam\b|\bcams\b|camera|cctv|livestream|live stream|24/7|ライブカメラ|カメラ|"
-    r"实时|直播|即時|監視器|라이브|ao vivo|en vivo|en direct|in diretta|canlı|kamera|webkamera|веб",
+    r"实时|直播|即時|監視器|라이브|실시간|생중계|ao vivo|en vivo|en direct|in diretta|canlı|kamera|webkamera|веб|"
+    # 2026-12-18: 현지어 '실시간' 낱말 — '실시간 속초바다'가 카메라 낱말이 없다고 걸러져 속초해수욕장이 '못 찾음'이 됐다
+    r"v živo|na żywo|na živo|élő|ζωντανά|canli|trực tiếp|สด|langsung|بث مباشر|прямой эфир|онлайн",
     re.I,
 )
 BAD_WORD = re.compile(
@@ -123,8 +125,55 @@ def load_existing() -> list[dict]:
     return cams
 
 
-def yt_search(q: str) -> list[tuple[str, str, str]]:
-    url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": q, "sp": "EgJAAQ==", "hl": "en"})
+# 나라별 현지어 검색 꼬리말과 언어 — 영어 이름만으로 찾으면 현지인이 현지어 제목으로 올린 생중계를 놓친다(2026-12-18)
+LOCAL = {
+    "KR": ("실시간 라이브", "ko"), "JP": ("ライブカメラ", "ja"), "CN": ("直播", "zh-CN"), "TW": ("即時影像", "zh-TW"),
+    "HK": ("直播", "zh-TW"), "MO": ("直播", "zh-TW"), "FR": ("webcam en direct", "fr"), "BE": ("webcam en direct", "fr"),
+    "MC": ("webcam en direct", "fr"), "IT": ("webcam in diretta", "it"), "SM": ("webcam in diretta", "it"),
+    "VA": ("webcam in diretta", "it"), "ES": ("webcam en directo", "es"), "MX": ("cámara en vivo", "es"),
+    "AR": ("cámara en vivo", "es"), "CL": ("cámara en vivo", "es"), "CO": ("cámara en vivo", "es"), "PE": ("cámara en vivo", "es"),
+    "EC": ("cámara en vivo", "es"), "UY": ("cámara en vivo", "es"), "BO": ("cámara en vivo", "es"), "VE": ("cámara en vivo", "es"),
+    "CU": ("cámara en vivo", "es"), "CR": ("cámara en vivo", "es"), "PA": ("cámara en vivo", "es"), "GT": ("cámara en vivo", "es"),
+    "DO": ("cámara en vivo", "es"), "PR": ("cámara en vivo", "es"), "PT": ("webcam ao vivo", "pt"), "BR": ("câmera ao vivo", "pt"),
+    "DE": ("webcam live", "de"), "AT": ("webcam live", "de"), "CH": ("webcam live", "de"), "NL": ("webcam live", "nl"),
+    "PL": ("kamera na żywo", "pl"), "CZ": ("webkamera živě", "cs"), "SK": ("webkamera naživo", "sk"), "SI": ("kamera v živo", "sl"),
+    "HR": ("kamera uživo", "hr"), "RS": ("kamera uživo", "sr"), "BA": ("kamera uživo", "bs"), "ME": ("kamera uživo", "sr"),
+    "HU": ("webkamera élő", "hu"), "RO": ("camera live", "ro"), "BG": ("уеб камера на живо", "bg"), "GR": ("κάμερα ζωντανά", "el"),
+    "TR": ("canlı kamera", "tr"), "RU": ("веб камера онлайн", "ru"), "UA": ("веб камера онлайн", "uk"), "SE": ("webbkamera live", "sv"),
+    "NO": ("webkamera live", "no"), "DK": ("webcam live", "da"), "FI": ("webkamera live", "fi"), "IS": ("vefmyndavél", "is"),
+    "VN": ("trực tiếp camera", "vi"), "TH": ("ไลฟ์สด กล้อง", "th"), "ID": ("live cam langsung", "id"), "MY": ("live cam", "ms"),
+    "AE": ("بث مباشر كاميرا", "ar"), "SA": ("بث مباشر كاميرا", "ar"), "EG": ("بث مباشر كاميرا", "ar"), "MA": ("بث مباشر كاميرا", "ar"),
+    "JO": ("بث مباشر كاميرا", "ar"), "IL": ("מצלמה בשידור חי", "he"), "IR": ("دوربین زنده", "fa"),
+}
+
+
+def local_queries(lm: dict) -> list[tuple[str, str, str]]:
+    """명소의 현지어 이름(keywords 중 영어 검색어와 다른 것)으로 만든 검색어 — (검색어, hl, gl)."""
+    word, hl = LOCAL.get(lm["cc"], ("", ""))
+    if not word:
+        return []
+    ql = lm["q"].lower()
+    out, seen = [], set()
+    # 비라틴 문자 이름 먼저, 그다음 영어 검색어에 없는 라틴 이름(château de versailles 등)
+    kws = sorted(lm["kw"], key=lambda k: bool(re.search(r"[a-z]", k)))
+    for k in kws:
+        nk = k.replace(" ", "")
+        # 한국어 낱말은 한국에서만(일본 '후지'로 일본 유튜브를 찾지 않게)
+        if len(k) < 2 or k in ql or nk in seen or (lm["cc"] != "KR" and re.search(r"[가-힣]", k)):
+            continue
+        seen.add(nk)
+        out.append((f"{k} {word}", hl, lm["cc"]))
+        if len(out) >= 2:
+            break
+    # 현지어 이름이 따로 없으면(블레드 호수 = 'bled' 뿐) 영어 이름 + 현지어 꼬리말로 현지 검색
+    return out or [(f"{lm['q']} {word}", hl, lm["cc"])]
+
+
+def yt_search(q: str, hl: str = "en", gl: str = "") -> list[tuple[str, str, str]]:
+    params = {"search_query": q, "sp": "EgJAAQ==", "hl": hl}
+    if gl:
+        params["gl"] = gl
+    url = "https://www.youtube.com/results?" + urllib.parse.urlencode(params)
     h = cr.get(url)
     m = re.search(r"var ytInitialData = (\{.*?\});</script>", h)
     if not m:
@@ -197,6 +246,9 @@ def main() -> int:
                 res = yt_search(f"{lm['q']} live cam")
                 if not any(kw_hit(f"{t} {c}", lm["kw"]) for _, t, c in res):
                     res += yt_search(f"{lm['q']} webcam")
+                # 현지어 이름으로도 찾는다 — 현지 방송은 현지어 제목이 많다
+                for lq, hl, gl in local_queries(lm):
+                    res += [r for r in yt_search(lq, hl, gl) if r[0] not in {x[0] for x in res}]
                 for vid, title, ch in res:
                     if len(added) + alive_n >= WANT + 1:
                         break

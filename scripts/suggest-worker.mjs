@@ -119,7 +119,7 @@ function prompt(s) {
  "geo_query": "지도 검색어 (예: Haeundae Beach, Busan, South Korea)",
  "cc": "ISO 3166-1 alpha-2 국가 코드",
  "country_ko": "한국어 나라 이름 (예: 한국, 일본, 미국)",
- "keywords": ["제목에서 이 장소를 알아볼 낱말 3~6개 — 소문자 영어와 현지어 섞어서"]}`;
+ "keywords": ["제목에서 이 장소를 알아볼 낱말 3~6개 — 소문자 영어와 현지어(현지 문자 그대로) 섞어서, 짧은 지명도 하나(예: 속초해수욕장이면 '속초')"]}`;
 }
 async function review(s) {
   // hermes 가 바쁘거나 재시작 중이면 연결이 끊긴다(2026-12-18 첫 실행 'fetch failed') → 30초 간격 3번
@@ -236,12 +236,21 @@ function calendar(title, summary, key) {
   if (r.status !== 0) log('캘린더 기록 실패', (r.stderr || r.stdout || '').slice(-200));
 }
 
+// '카메라 못 찾음'은 안내대로 다시 찾는다 — 1주마다, 최대 8번(약 2달). 그 사이 새 생중계가 생기면 붙는다(2026-12-18)
+const RECHECK_DAYS = 7, RECHECK_MAX = 8;
+function recheckDue(s) {
+  if (s.status !== 'no_camera' || (s.rechecks || 0) >= RECHECK_MAX) return false;
+  if (Date.now() - new Date(s.doneAt || s.at).getTime() < RECHECK_DAYS * 86400_000) return false;
+  s.rechecks = (s.rechecks || 0) + 1;
+  return true;
+}
+
 async function main() {
   fs.mkdirSync(SDIR, { recursive: true });
   const got = await syncPublicSuggestions().catch((e) => { log('추천 옮기기 실패', e.message); return 0; });
   const au = await syncAudit().catch((e) => { log('감사 기록 옮기기 실패', e.message); return 0; });
   const pending = fs.readdirSync(SDIR).filter((f) => f.endsWith('.json')).sort()
-    .map((f) => readJson(path.join(SDIR, f), null)).filter((s) => s && ['pending', 'error'].includes(s.status)).slice(0, PER_RUN);
+    .map((f) => readJson(path.join(SDIR, f), null)).filter((s) => s && (['pending', 'error'].includes(s.status) || recheckDue(s))).slice(0, PER_RUN);
   log(`새 공개판 추천 ${got}건 · 감사 기록 ${au}건 옮김 · 처리할 추천 ${pending.length}건`);
   if (!pending.length) return;
 
