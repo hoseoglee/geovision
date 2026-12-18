@@ -4,7 +4,7 @@ import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
 import { EXTRA_LANDMARKS } from '@/data/officialLandmarkCams';
-import { MULTI_MAX, isNewAt, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { MULTI_MAX, isNewAt, landmarkNameOf, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -20,7 +20,7 @@ import { useTrackTyping } from '@/lib/activity';
  * 명소를 누르면 지도가 그곳으로 가고, 그 명소 카메라 중 바로 재생되는 것을 곧장 띄운다(따로 누를 필요 없음).
  */
 type Lm = { cc: string; country: string; name: string; lat: number; lng: number; n: number; cams?: CCTVData[]; at?: number; far?: boolean };
-/** 명소에서 이만큼 넘게 떨어진 카메라는 '주변 카메라' — 명소 자체는 안 보일 수 있어 거리를 밝힌다(2026-12-19) */
+/** 명소에서 이만큼 넘게 떨어진 카메라는 거리를 밝힌다 — 명소 자체는 안 보일 수 있다(2026-12-19) */
 const FAR_KM = 1.5;
 /** 목록 맨 위 '새로 추가된 명소' 묶음 키(나라 이름과 겹치지 않게) */
 const NEW_GROUP = '\u0000new';
@@ -33,7 +33,8 @@ export function LandmarksLauncher() {
   const all = useSyncExternalStore(subscribeAllCCTVs, getAllCCTVs);
   const list: Lm[] = useMemo(
     () => [...WORLD_LANDMARKS.map(({ cams: _c, ...l }) => l), ...EXTRA_LANDMARKS.filter((e) => !WORLD_LANDMARKS.some((w) => w.name === e.name))]
-      .map((l) => { const cs = camsForLandmark(l.name); return { ...l, n: cs.length, far: cs.length > 0 && cs.every((c) => distanceKm(l.lat, l.lng, c.lat, c.lng) > FAR_KM) }; })
+      // far = 바로 비추는 카메라가 없어 근처 카메라로 대신 보여 주는 명소(후지산처럼 멀리서 비추는 '직접' 카메라와 구분)
+      .map((l) => { const cs = camsForLandmark(l.name); return { ...l, n: cs.length, far: cs.length > 0 && cs.every((c) => landmarkNameOf(c) !== l.name) }; })
       .filter((l) => l.n > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all],
@@ -155,7 +156,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                       ? <Play size={12} aria-hidden="true" className="text-amber-300 shrink-0" />
                       : <Play size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />}
                     <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{trName(l.name)}{country === NEW_GROUP && <span className="text-[11px] text-zinc-500"> · {countryOf(l)}</span>}</span>
-                    <span className="text-[11px] text-zinc-500 shrink-0">{currentName === l.name ? t('재생 중') : t(l.far ? '주변 {n}대' : '{n}대', { n: l.n })}</span>
+                    <span className={`text-[11px] shrink-0 ${l.far && currentName !== l.name ? 'text-sky-300/80' : 'text-zinc-500'}`}>{currentName === l.name ? t('재생 중') : t(l.far ? '근처 {n}대' : '{n}대', { n: l.n })}</span>
                   </button>
                   {l.n > 1 && (
                     <button
@@ -171,11 +172,12 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                 </div>
                 {openName === l.name && (
                   <ul className="mt-1 ml-4 pl-2 border-l border-white/10 space-y-0.5" aria-label={t('{name} 카메라', { name: trName(l.name) })}>
+                    {l.far && <li className="px-1 pb-0.5 text-[11px] text-sky-200/90">{t('이 명소를 바로 비추는 카메라가 없어, 가까운 카메라 {n}대를 보여 드립니다', { n: l.n })}</li>}
                     <li className="px-1 pb-0.5 text-[10.5px] text-zinc-500">{fullMsg ? t('동시 보기는 {n}대까지입니다 — 하나를 빼고 고르세요', { n: MULTI_MAX }) : window.matchMedia('(min-width: 768px)').matches ? t('누르면 체크되어 오른쪽 창에 더해지고, 다시 누르면 빠집니다') : t('누르면 체크되어 아래 창에 더해지고, 다시 누르면 빠집니다')}</li>
                     {camsOf(l).map((c, k) => {
                       const on = playing?.id === c.id;
                       const dk = distanceKm(l.lat, l.lng, c.lat, c.lng);
-                      const kind = dk > FAR_KM ? `${kindOf(c)} · ${t('명소에서 {km}km', { km: dk < 10 ? dk.toFixed(1) : Math.round(dk) })}` : kindOf(c);
+                      const kind = dk > FAR_KM ? `${kindOf(c)} · ${dk < 10 ? dk.toFixed(1) : Math.round(dk)}km` : kindOf(c);
                       const checked = multi.some((x) => x.id === c.id);
                       return (
                         <li key={c.id} className="flex items-center gap-1">

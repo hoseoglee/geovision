@@ -148,6 +148,13 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
           <Volume2 size={14} aria-hidden="true" />{t('소리 켜기')}
         </button>
       )}
+      {attempt === 0 && failCode === null && !playing && (
+        // 처음 여는 동안 검은 화면만 보여 고장처럼 보였다(2026-12-19 디자인 검토) — 유튜브 재생 버튼을 가리지 않게 구석에 작게
+        <div role="status" className="absolute left-2 bottom-2 flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/70 text-[11px] text-zinc-300 font-sans pointer-events-none">
+          <svg className="animate-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
+          {t('영상 불러오는 중…')}
+        </div>
+      )}
       {attempt > 0 && failCode === null && !playing && (
         <div ref={loadingRef} tabIndex={-1} role="status" className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 text-[11px] text-zinc-300 font-sans outline-none pointer-events-none">
           <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
