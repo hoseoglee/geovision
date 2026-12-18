@@ -1,5 +1,5 @@
-import { ChevronUp, History, Layers, List, LocateFixed, Video } from 'lucide-react';
-import { openSideCard } from './SideCard';
+import { ChevronUp, History, Layers, List, LocateFixed, Search, Video } from 'lucide-react';
+import { closeSideCard, openSideCard } from './SideCard';
 import { useAppStore } from '@/store/useAppStore';
 import { useIntelStore } from '@/store/useIntelStore';
 import TopEventsPanel from './TopEventsPanel';
@@ -19,8 +19,10 @@ export default function MobileEventSheet() {
   const toggleOverlay = useAppStore((s) => s.toggleOverlay);
   const nearbyOpen = useAppStore((s) => s.nearbyCctvOpen);
   const setNearbyOpen = useAppStore((s) => s.setNearbyCctvOpen);
-  // 내 근처 CCTV 창이 같은 자리(화면 아래)에 뜨므로 그동안은 숨긴다
-  if (regionOpen || historyOpen || panelOpen || nearbyOpen) return null;
+  const searchOpen = useAppStore((s) => s.searchRouteOpen);
+  const setSearchOpen = useAppStore((s) => s.setSearchRouteOpen);
+  // 내 근처 CCTV·검색 창이 같은 자리(화면 아래)에 뜨므로 그동안은 숨긴다
+  if (regionOpen || historyOpen || panelOpen || nearbyOpen || searchOpen) return null;
 
   const top = events[0];
   const critical = events.filter((e) => e.severity === 'critical').length;
@@ -83,6 +85,17 @@ export default function MobileEventSheet() {
         >
           <LocateFixed size={17} aria-hidden="true" />
           <span className="text-[10.5px] leading-none whitespace-nowrap">내 근처</span>
+        </button>
+        {/* 장소 검색·길찾기(2026-12-18) — 그 주변이나 경로 위 카메라 목록 */}
+        <button
+          type="button"
+          onClick={() => { closeSideCard(); setSearchOpen(true); }}
+          aria-label="장소 검색·길찾기 — 그 주변이나 경로 위 CCTV 보기"
+          className="ml-1.5 my-1.5 px-2.5 flex flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-300/40 bg-white/[0.06]
+            text-sky-200 active:bg-white/[0.14] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+        >
+          <Search size={17} aria-hidden="true" />
+          <span className="text-[10.5px] leading-none whitespace-nowrap">길찾기</span>
         </button>
         <button
           type="button"

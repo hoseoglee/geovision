@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import NearbyCctvButton from './components/NearbyCctvButton';
+import SearchRouteButton from './components/SearchRouteButton';
 import ScanLine from './components/ScanLine';
 import Crosshair from './components/Crosshair';
 import AlertMonitor from './components/AlertMonitor';
@@ -39,6 +40,7 @@ const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
 import ErrorBoundary from './components/ErrorBoundary';
 const NearbyCCTVPanel = lazy(() => import('./components/NearbyCCTVPanel'));
+const SearchRoutePanel = lazy(() => import('./components/SearchRoutePanel'));
 const ExposureCheckPanel = lazy(() => import('./components/ExposureCheckPanel'));
 const NewsRadioCard = lazy(() => import('./components/NewsRadioCard'));
 const NewsTvPlayer = lazy(() => import('./components/NewsTvPlayer'));
@@ -120,6 +122,7 @@ export default function App() {
         <div className="fixed bottom-10 right-4 z-30 hidden md:flex flex-col items-end gap-2">
           {lab && <CorrelationPanel />}
           {/* 내 근처 CCTV — PC 는 왼쪽 메뉴 안에서 지도 위로 꺼냈다(폰은 아래 막대에 이미 있음) (2026-12-18) */}
+          <SearchRouteButton />
           <NearbyCctvButton />
           <ViewModeToggle />
           {extras && <EventLog />}
@@ -139,6 +142,7 @@ export default function App() {
         <CCTVViewer />
         <ErrorBoundary label="카메라 보기"><CCTVWall /></ErrorBoundary>
         <NearbyCCTVPanel />
+        <SearchRoutePanel />
         <ExposureCheckPanel />
         <ErrorBoundary label="뉴스 라디오"><NewsRadioCard /></ErrorBoundary>
         <ErrorBoundary label="뉴스 보기"><NewsTvPlayer /></ErrorBoundary>
