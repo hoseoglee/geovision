@@ -6425,6 +6425,10 @@ export const LANDMARK_OF: Record<string, string> = {
   'lm-windy-1650762638': '포항 호미곶',
 };
 
+/** 바로 비추는 카메라가 없는 명소 → 15km 안 주변 카메라(여러 명소가 같은 카메라를 볼 수 있다) */
+export const NEAR_OF: Record<string, string[]> = {
+};
+
 /** 나라별 대표 랜드마크 목록과 살아 있는 카메라 수 */
 /** at = 지도에 처음 들어온 시각(초) */
 export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number; at: number }[] = [

@@ -324,7 +324,7 @@ def main() -> int:
                               "thumb": ((w.get("images") or {}).get("current") or {}).get("preview", "")})
         # addedAt = 이 명소가 지도에 처음 들어온 시각 — 다시 찾아도 그대로 둔다(목록 맨 위 '새로 추가'용, 2026-12-18)
         old = st["landmarks"].get(lm["key"]) or {}
-        near = near_fallback(lm, existing, used_vids, live_cams, wkey, {x["id"] for x in linked}) if alive_n + len(added) == 0 else []
+        near = near_fallback(lm, existing, set(), live_cams, wkey, {x["id"] for x in linked}) if alive_n + len(added) == 0 else []
         st["landmarks"][lm["key"]] = {"done": True, "linked": linked, "added": added, "near": near, "at": int(time.time()),
                                       "addedAt": old.get("addedAt") or old.get("at") or int(time.time())}
         print(f"[{i + 1}/{len(lms)}] {lm['country']} {lm['ko']}: 기존 {alive_n}/{len(linked)} + 새 {len(added)}", flush=True)
@@ -381,9 +381,8 @@ def run_near_only(lms: list[dict], st: dict, existing: list[dict], live_cams: li
     for r in st["landmarks"].values():
         used.update(x["id"] for x in r.get("linked", []))
         used.update(str(a.get("vid") or f"windy-{a.get('wid')}") for a in r.get("added", []))
-    # 한 카메라는 한 명소에만 묶인다(LANDMARK_OF 가 1:1) — 먼저 처리한 명소가 가져가면 명동대성당 캠이 N서울타워로 갔다.
-    # 그래서 후보를 다 모은 뒤 '가까운 짝'부터 나눠 준다.
-    pairs, targets = [], []
+    # 주변 카메라는 여러 명소가 같이 써도 된다(NEAR_OF 는 1:N) — 마닐라 베이와 BGC 가 같은 캠을 '주변'으로 볼 수 있게(2026-12-19)
+    targets = []
     for lm in lms:
         rec = st["landmarks"].get(lm["key"])
         if not rec:
@@ -392,16 +391,7 @@ def run_near_only(lms: list[dict], st: dict, existing: list[dict], live_cams: li
             rec.pop("near", None)
             continue
         targets.append((lm, rec))
-        rec["near"] = []
-        cand = near_fallback(lm, existing, set(used), live_cams, wkey, {x["id"] for x in rec["linked"]}, keep=20)
-        pairs += [(c["km"], lm["key"], c) for c in cand]
-    taken = set()
-    for _, key, c in sorted(pairs, key=lambda x: x[0]):
-        rec = st["landmarks"][key]
-        if cam_key(c) in taken or len(rec["near"]) >= 3:
-            continue
-        taken.add(cam_key(c))
-        rec["near"].append(c)
+        rec["near"] = near_fallback(lm, existing, set(), live_cams, wkey, {x["id"] for x in rec["linked"]})
     n = 0
     for lm, rec in targets:
         n += bool(rec["near"])
@@ -421,6 +411,8 @@ def excluded() -> set[str]:
 
 def write_ts(lms: list[dict], st: dict) -> None:
     link_lines, cam_lines, names = [], [], []
+    near_recs: list[tuple[dict, list[dict]]] = []
+    yt_ids: dict[str, str] = {}  # 유튜브 영상 → 이미 내보낸 카메라 id(주변 카메라가 같은 영상을 가리킬 때 다시 만들지 않게)
     emitted: set[str] = set()  # 이웃 명소 두 곳이 같은 Windy 캠을 각자 더하면 같은 카메라가 두 번 나왔다(런던아이 목록, 2026-12-18)
     ex = excluded()
     for lm in lms:
@@ -432,21 +424,10 @@ def write_ts(lms: list[dict], st: dict) -> None:
         names.append(f"  {{ cc: {js(lm['cc'])}, country: {js(lm['country'])}, name: {js(lm['ko'])}, lat: {lm['lat']}, lng: {lm['lng']}, cams: {len([x for x in rec['linked'] if x['alive']]) + len(rec['added'])}, at: {rec.get('addedAt') or rec.get('at') or 0} }},")
         for x in rec["linked"]:
             link_lines.append(f"  {js(x['id'])}: {js(lm['ko'])},")
-        near = [a for a in rec.get("near") or [] if str(a.get("vid") or a.get("wid") or a.get("id")) not in ex]
-        for a in near:
-            if a["src"] == "link":
-                link_lines.append(f"  {js(a['id'])}: {js(lm['ko'])},")
-        for j, a in enumerate(rec["added"] + [a for a in near if a["src"] != "link"]):
-            if a["src"] == "youtube" and a.get("near"):
-                # 주변 카메라는 실제 위치에 둔다(명소에서 몇 km 떨어졌는지 목록에 보이게)
-                cam_lines.append(
-                    "  {\n"
-                    f"    id: {js('lm-' + lm['cc'].lower() + '-' + slug(lm['q']) + '-' + a['vid'])},\n"
-                    f"    name: {js(a['title'])},\n    city: {js(lm['ko'])},\n    country: {js(lm['cc'])},\n"
-                    f"    lat: {a['lat']},\n    lng: {a['lng']},\n"
-                    f"    embedUrl: {js('https://www.youtube.com/embed/' + a['vid'] + '?autoplay=1&mute=1')},\n"
-                    "    type: 'landmark',\n    source: 'youtube',\n  },")
-            elif a["src"] == "youtube":
+        near_recs.append((lm, [a for a in rec.get("near") or [] if str(a.get("vid") or a.get("wid") or a.get("id")) not in ex]))
+        for j, a in enumerate(rec["added"]):
+            if a["src"] == "youtube":
+                yt_ids[a["vid"]] = 'lm-' + lm['cc'].lower() + '-' + slug(lm['q']) + '-' + a['vid']
                 # 위치는 명소 좌표(유튜브는 카메라 위치를 안 줌) — 겹치지 않게 조금씩 비켜 둔다
                 ang = (j + 1) * 2.1
                 lat, lng = lm["lat"] + 0.0015 * math.sin(ang), lm["lng"] + 0.0015 * math.cos(ang)
@@ -471,6 +452,36 @@ def write_ts(lms: list[dict], st: dict) -> None:
                     f"    embedUrl: {js('https://webcams.windy.com/webcams/public/embed/player/' + str(a['wid']) + '/day')},\n"
                     + (f"    thumbnailUrl: {js(a['thumb'])},\n" if a.get("thumb") else "")
                     + "    type: 'landmark',\n    source: 'windy',\n  },")
+    near_of: dict[str, list[str]] = {}
+    for lm, near in near_recs:
+        for a in near:
+            if a["src"] == "link":
+                cid = a["id"]
+            elif a["src"] == "windy":
+                cid = 'lm-windy-' + str(a['wid'])
+                if str(a["wid"]) not in emitted:
+                    emitted.add(str(a["wid"]))
+                    cam_lines.append(
+                        "  {\n"
+                        f"    id: {js(cid)},\n"
+                        f"    name: {js(a['title'])},\n    city: {js(a['city'] or lm['ko'])},\n    country: {js(lm['cc'])},\n"
+                        f"    lat: {a['lat']},\n    lng: {a['lng']},\n"
+                        f"    embedUrl: {js('https://webcams.windy.com/webcams/public/embed/player/' + str(a['wid']) + '/day')},\n"
+                        + (f"    thumbnailUrl: {js(a['thumb'])},\n" if a.get("thumb") else "")
+                        + "    type: 'landmark',\n    source: 'windy',\n  },")
+            else:
+                cid = yt_ids.get(a["vid"]) or 'lm-near-' + a["vid"]
+                if a["vid"] not in yt_ids:
+                    yt_ids[a["vid"]] = cid
+                    # 주변 카메라는 실제 위치에 둔다(명소에서 몇 km 떨어졌는지 목록에 보이게)
+                    cam_lines.append(
+                        "  {\n"
+                        f"    id: {js(cid)},\n"
+                        f"    name: {js(a['title'])},\n    city: {js(lm['ko'])},\n    country: {js(lm['cc'])},\n"
+                        f"    lat: {a['lat']},\n    lng: {a['lng']},\n"
+                        f"    embedUrl: {js('https://www.youtube.com/embed/' + a['vid'] + '?autoplay=1&mute=1')},\n"
+                        "    type: 'landmark',\n    source: 'youtube',\n  },")
+            near_of.setdefault(cid, []).append(lm["ko"])
     seen, uniq_links = set(), []
     for ln in link_lines:
         k = ln.split(":")[0]
@@ -485,6 +496,9 @@ def write_ts(lms: list[dict], st: dict) -> None:
         "export const LANDMARK_CCTVS: CCTVData[] = [\n" + "\n".join(cam_lines) + "\n];\n\n"
         "/** 기존 카메라 중 랜드마크를 비추는 것 → 명소 이름 */\n"
         "export const LANDMARK_OF: Record<string, string> = {\n" + "\n".join(uniq_links) + "\n};\n\n"
+        "/** 바로 비추는 카메라가 없는 명소 → 15km 안 주변 카메라(여러 명소가 같은 카메라를 볼 수 있다) */\n"
+        "export const NEAR_OF: Record<string, string[]> = {\n"
+        + "\n".join(f"  {js(k)}: [{', '.join(js(n) for n in v)}]," for k, v in near_of.items()) + "\n};\n\n"
         "/** 나라별 대표 랜드마크 목록과 살아 있는 카메라 수 */\n"
         "/** at = 지도에 처음 들어온 시각(초) */\n"
         "export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: number; lng: number; cams: number; at: number }[] = [\n"
