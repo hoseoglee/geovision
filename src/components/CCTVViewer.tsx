@@ -15,6 +15,7 @@ import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
 import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 import HlsVideo from './HlsVideo';
+import KnpsVideo from './KnpsVideo';
 import YouTubeLive from './YouTubeLive';
 import SnapshotView from './SnapshotView';
 import { closeSideCard, subscribeSideCard } from './intel/SideCard';
@@ -187,7 +188,10 @@ export default function CCTVViewer() {
       {/* Video/Image area */}
       {!minimized && (
         <div className="bg-black border border-emerald-500/40 border-t-0 rounded-b overflow-hidden">
-          {cctv.hlsUrl ? (
+          {cctv.knpsAlias ? (
+            // 국립공원공단 — WebRTC(공단 재생 스크립트)
+            <KnpsVideo key={cctv.id} alias={cctv.knpsAlias} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
+          ) : cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
             <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl) ? (

@@ -14,9 +14,12 @@ const nj = (n: number) => `http://123.140.197.51/stream/${n}/play.m3u8`;
 const cam = (id: string, name: string, city: string, lat: number, lng: number, hlsUrl: string, pageUrl: string, provider: string,
   type: CCTVData['type'] = 'webcam'): CCTVData =>
   ({ id, name, city, country: 'KR', lat, lng, embedUrl: '', hlsUrl, pageUrl, provider, type, source: 'official' });
-/** 원본 사이트의 플레이어 페이지를 그대로 띄우는 카메라(WebRTC 등 영상 주소를 직접 쓸 수 없는 곳) */
-const page = (id: string, name: string, city: string, lat: number, lng: number, url: string, provider: string): CCTVData =>
-  ({ id, name, city, country: 'KR', lat, lng, embedUrl: url, pageUrl: url, provider, type: 'webcam', source: 'official' });
+/** 국립공원공단 WebRTC 카메라 — 공단 페이지는 끼워넣기를 막아(X-Frame-Options) 공단 재생 스크립트로 영상만 받는다(KnpsVideo).
+ *  embedUrl 은 '영상 있는 카메라' 목록 판정용으로 원본 페이지를 둔다(재생에는 knpsAlias 를 먼저 본다) */
+const knps = (n: number, alias: string, name: string, city: string, lat: number, lng: number): CCTVData => {
+  const url = `https://www.knps.or.kr/common/cctv/cctv${n}.do`;
+  return { id: `knps-${n}`, name, city, country: 'KR', lat, lng, embedUrl: url, pageUrl: url, knpsAlias: alias, provider: '국립공원공단', type: 'webcam', source: 'official' };
+};
 const yt = (id: string, name: string, city: string, lat: number, lng: number, v: string): CCTVData =>
   ({ id, name, city, country: 'KR', lat, lng, embedUrl: `https://www.youtube.com/embed/${v}?autoplay=1&mute=1`, pageUrl: `https://www.youtube.com/watch?v=${v}`, provider: 'YouTube 라이브', type: 'webcam', source: 'youtube' });
 
@@ -84,24 +87,24 @@ export const KR_SITE_CCTVS: CCTVData[] = [
   cam("kbs-9968", "청주 무심천", "충북 청주 사직동(무심천)", 36.63583, 127.48227, 'kbs:9968', "https://d.kbs.co.kr/special/cctvShare?cctvId=9968", "KBS 재난감시 CCTV", 'webcam'),
   cam("kbs-9953", "성산일출봉", "제주 서귀포 성산일출봉", 33.45800, 126.94250, 'kbs:9953', "https://d.kbs.co.kr/special/cctvShare?cctvId=9953", "KBS 재난감시 CCTV", 'webcam'),
   cam("kbs-9960", "격렬비열도", "충남 태안 격렬비열도", 36.61800, 125.55900, 'kbs:9960', "https://d.kbs.co.kr/special/cctvShare?cctvId=9960", "KBS 재난감시 CCTV", 'webcam'),
-  // 국립공원공단 — WebRTC 라 공단 플레이어 페이지를 그대로 띄운다(끼워넣기 허용). 장터목(7)·한려해상 각산(13)은 원본 오류로 뺐다
-  page("knps-1", "지리산 천왕봉 (중산리에서)", "지리산 국립공원", 35.3370, 127.7306, "https://www.knps.or.kr/common/cctv/cctv1.do", '국립공원공단'),
-  page("knps-3", "설악산 울산바위 (권금성에서)", "설악산 국립공원", 38.1880, 128.4860, "https://www.knps.or.kr/common/cctv/cctv3.do", '국립공원공단'),
-  page("knps-4", "북한산 백운대 (수유동에서)", "북한산 국립공원", 37.6588, 126.9779, "https://www.knps.or.kr/common/cctv/cctv4.do", '국립공원공단'),
-  page("knps-5", "소백산 연화봉", "소백산 국립공원", 36.9430, 128.4700, "https://www.knps.or.kr/common/cctv/cctv5.do", '국립공원공단'),
-  page("knps-6", "태백산 천제단", "태백산 국립공원", 37.0957, 128.9150, "https://www.knps.or.kr/common/cctv/cctv6.do", '국립공원공단'),
-  page("knps-8", "설악산 대청봉", "설악산 국립공원", 38.1192, 128.4655, "https://www.knps.or.kr/common/cctv/cctv8.do", '국립공원공단'),
-  page("knps-9", "주왕산 절재", "주왕산 국립공원", 36.3830, 129.1500, "https://www.knps.or.kr/common/cctv/cctv9.do", '국립공원공단'),
-  page("knps-10", "덕유산 설천봉", "덕유산 국립공원", 35.8680, 127.7430, "https://www.knps.or.kr/common/cctv/cctv10.do", '국립공원공단'),
-  page("knps-11", "오대산 두로령", "오대산 국립공원", 37.7590, 128.5980, "https://www.knps.or.kr/common/cctv/cctv11.do", '국립공원공단'),
-  page("knps-12", "다도해 조도", "다도해해상 국립공원", 34.3000, 126.0200, "https://www.knps.or.kr/common/cctv/cctv12.do", '국립공원공단'),
-  page("knps-14", "북한산 사패산", "북한산 국립공원", 37.7180, 127.0110, "https://www.knps.or.kr/common/cctv/cctv14.do", '국립공원공단'),
-  page("knps-15", "무등산 장불재", "무등산 국립공원", 35.1250, 126.9800, "https://www.knps.or.kr/common/cctv/cctv15.do", '국립공원공단'),
-  page("knps-16", "계룡산 신선봉", "계룡산 국립공원", 36.3500, 127.2120, "https://www.knps.or.kr/common/cctv/cctv16.do", '국립공원공단'),
-  page("knps-17", "치악산 상원사", "치악산 국립공원", 37.3150, 128.0550, "https://www.knps.or.kr/common/cctv/cctv17.do", '국립공원공단'),
-  page("knps-21", "변산반도 죽막", "변산반도 국립공원", 35.6190, 126.4680, "https://www.knps.or.kr/common/cctv/cctv21.do", '국립공원공단'),
-  page("knps-22", "태안해안 학암포", "태안해안 국립공원", 36.8880, 126.2050, "https://www.knps.or.kr/common/cctv/cctv22.do", '국립공원공단'),
-  page("knps-23", "내장산 108단풍길", "내장산 국립공원", 35.4880, 126.8900, "https://www.knps.or.kr/common/cctv/cctv23.do", '국립공원공단'),
+  // 국립공원공단 — WebRTC. 장터목(7)·한려해상 각산(13)은 원본 오류로 뺐다
+  knps(1, 'uVMS_b9f07cbae0369bd06eb5', "지리산 천왕봉 (중산리에서)", "지리산 국립공원", 35.3370, 127.7306),
+  knps(3, 'solak', "설악산 울산바위 (권금성에서)", "설악산 국립공원", 38.1880, 128.4860),
+  knps(4, 'gangbuk', "북한산 백운대 (수유동에서)", "북한산 국립공원", 37.6588, 126.9779),
+  knps(5, 'sobak', "소백산 연화봉", "소백산 국립공원", 36.9430, 128.4700),
+  knps(6, 'zchunje', "태백산 천제단", "태백산 국립공원", 37.0957, 128.9150),
+  knps(8, 'uVMS_0bb2c54d8b67042fbe8b', "설악산 대청봉", "설악산 국립공원", 38.1192, 128.4655),
+  knps(9, 'zjulje', "주왕산 절재", "주왕산 국립공원", 36.3830, 129.1500),
+  knps(10, 'zsulchun', "덕유산 설천봉", "덕유산 국립공원", 35.8680, 127.7430),
+  knps(11, 'zduro', "오대산 두로령", "오대산 국립공원", 37.7590, 128.5980),
+  knps(12, 'jodo', "다도해 조도", "다도해해상 국립공원", 34.3000, 126.0200),
+  knps(14, 'sapesan', "북한산 사패산", "북한산 국립공원", 37.7180, 127.0110),
+  knps(15, 'jangbuljai', "무등산 장불재", "무등산 국립공원", 35.1250, 126.9800),
+  knps(16, 'sinsungbong', "계룡산 신선봉", "계룡산 국립공원", 36.3500, 127.2120),
+  knps(17, 'sangwonsa', "치악산 상원사", "치악산 국립공원", 37.3150, 128.0550),
+  knps(21, 'jukmak', "변산반도 죽막", "변산반도 국립공원", 35.6190, 126.4680),
+  knps(22, 'hakampo', "태안해안 학암포", "태안해안 국립공원", 36.8880, 126.2050),
+  knps(23, 'naejang-1', "내장산 108단풍길", "내장산 국립공원", 35.4880, 126.8900),
   // 무주 덕유산리조트 — 주소에 약 9시간짜리 토큰, http 전용 → 서버가 새 주소를 받아 중계('muju:NN'). 09·12 는 영상 조각이 안 와 뺐다
   cam("muju-01", "무주 덕유산리조트 만선하우스", '무주', 35.8900, 127.7370, 'muju:01', 'https://www.mdysresort.com/guide/webcam.asp', '무주 덕유산리조트'),
   cam("muju-02", "무주 덕유산리조트 만선봉", '무주', 35.8800, 127.7450, 'muju:02', 'https://www.mdysresort.com/guide/webcam.asp', '무주 덕유산리조트'),
