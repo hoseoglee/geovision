@@ -9,6 +9,7 @@ import { LOW_MEMORY_DEVICE } from '../utils/device';
 import { LANDMARK_CCTVS, LANDMARK_OF, NEAR_OF, WORLD_LANDMARKS } from '../data/landmarkCCTVs';
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
 import { OFFICIAL_LANDMARK_CCTVS } from '../data/officialLandmarkCams';
+import { KR_SITE_CCTVS, KR_SITE_LANDMARK_OF } from '../data/krSiteCams';
 
 let _lastError: string | null = null;
 let _lastLatency = 0;
@@ -668,7 +669,11 @@ export function subscribeSelectedCCTV(fn: () => void) {
 // ── Merged static list: hand-curated + verified public webcams ────
 // 나라별 대표 랜드마크 카메라(2026-12-12, scripts/landmarks/fill-landmark-cctvs.py 가 생성)를 함께 싣는다
 const _staticIds = new Set([...STATIC_CCTVS, ...PUBLIC_CCTVS].map((c) => c.id));
-const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS, ...LANDMARK_CCTVS.filter((c) => !_staticIds.has(c.id)), ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS];
+// 국내 기관 사이트 카메라 — hermes 는 서버 중계로 전부, 공개판(https)은 https 원본만(http 원본은 브라우저가 막아 재생이 안 된다)
+const _krSite: CCTVData[] = PUBLIC
+  ? KR_SITE_CCTVS.filter((c) => c.hlsUrl?.startsWith('https://'))
+  : KR_SITE_CCTVS.map((c) => ({ ...c, hlsUrl: `${import.meta.env.BASE_URL}api/kr/hls?u=${encodeURIComponent(c.hlsUrl || '')}` }));
+const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS, ...LANDMARK_CCTVS.filter((c) => !_staticIds.has(c.id)), ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS, ..._krSite];
 
 // ── External store for all CCTVs (static + windy) ────────────
 let _allCCTVsSnapshot: CCTVData[] = [...ALL_STATIC_CCTVS];
@@ -962,7 +967,7 @@ const LANDMARK_NAME_RE = new RegExp([
 ].join('|'), 'i');
 
 // 나라별 대표 랜드마크 목록(world-landmarks.tsv)과 대조해 찾은 카메라 → 명소 한글 이름
-const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF };
+const _landmarkNameOf: Record<string, string> = { ...LANDMARK_OF, ...KR_SITE_LANDMARK_OF };
 // LANDMARK_OF 에 명소가 적힌 카메라는 그 명소로(Windy 명소 카메라의 city 는 도시 이름이라 덮으면 명소와 끊긴다)
 // lm-near-* 는 '근처 카메라'(NEAR_OF) 전용 — 명소를 바로 비추는 카메라로 세지 않는다(부르즈 할리파가 공사장 카메라로 '3대'이던 문제)
 for (const c of [...LANDMARK_CCTVS, ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS]) if (!(c.id in _landmarkNameOf) && !c.id.startsWith('lm-near-')) _landmarkNameOf[c.id] = c.city;
