@@ -321,11 +321,58 @@ async function pollKrCctv() {
 // ITS 영상은 대개 http(혼합 콘텐츠 차단) + CORS 헤더 없음 → 서버가 대신 받아 준다.
 // 열린 프록시가 되지 않도록 현재 krcctv 피드에 있는 영상 호스트와, 그 재생목록이 가리킨 호스트만 허용한다.
 const hlsHosts = new Set();
-const allowedHost = (h) => hlsHosts.has(h) || (feeds.krcctv?.items || []).some((c) => { try { return new URL(c.streamUrl).host === h; } catch { return false; } });
+// 국내 기관 사이트 카메라(src/data/krSiteCams.ts)의 원본 주소 — 그 파일에 새 출처를 넣으면 여기도 넣는다
+const KR_SITE_HLS_HOSTS = new Set(['59.8.86.94:8080', '123.140.197.51', 'hallacctv.kr', 'kbscctv-cache.loomex.net',
+  'muju.cache.cdn.cloudn.co.kr', 'live.yongpyong.co.kr', 'topiscctv.eseoul.go.kr', 'lw.hrfco.go.kr']);
+// 원본이 출처 페이지를 검사하는 곳 — KBS 재난 CCTV 는 d.kbs.co.kr 이 아니면 재생목록·조각 모두 403
+const refererFor = (host) => (/loomex\.net$/.test(host) ? 'https://d.kbs.co.kr/' : undefined);
+
+// 주소에 기한 있는 토큰이 붙는 카메라 — 클라이언트는 'k=kbs:9989' 처럼 열쇠만 보내고, 서버가 그때그때 새 주소를 받는다(2026-12-19).
+//   KBS: 재난 CCTV 목록의 url(kbsapi.loomex.net/…!hls)을 부르면 본문이 새 m3u8 주소 — 토큰은 매일 03:00 KST 까지.
+//        목록에 없는 카메라(9953 성산일출봉·9960 격렬비열도)는 공유 팝업의 input#url 에서.
+//   무주 덕유산리조트: 웹캠 팝업(cam_num 두 자리)의 <source src> — e=만료 시각(약 9시간).
+const siteUrlCache = new Map(); // key → { url, until }
+let kbsList = { at: 0, byId: {} };
+async function kbsRequestUrl(id) {
+  if (Date.now() - kbsList.at > 6 * HOUR) {
+    const r = await fetchRaw('https://d.kbs.co.kr/special/cctv/list', { timeout: 20_000, method: 'POST', headers: { ...BROWSER, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'area=&disaster=8' });
+    const j = await r.json(); const L = Array.isArray(j) ? j : Object.values(j).find(Array.isArray) || [];
+    kbsList = { at: Date.now(), byId: Object.fromEntries(L.filter((c) => c.url).map((c) => [String(c.cctvId), c.url])) };
+  }
+  if (kbsList.byId[id]) return kbsList.byId[id];
+  const h = await (await fetchRaw(`https://d.kbs.co.kr/special/cctv/cctvPopup?type=LIVE&cctvId=${id}&share=Y`, { timeout: 20_000, headers: BROWSER })).text();
+  const m = h.match(/id="url"[^>]*value="([^"]+)"/) || h.match(/value="([^"]+)"[^>]*id="url"/);
+  if (!m) throw new Error('kbs cctv not found');
+  return m[1].replace(/&amp;/g, '&');
+}
+async function resolveSiteKey(key) {
+  const hit = siteUrlCache.get(key);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const [kind, id] = key.split(':');
+  let url, until;
+  if (kind === 'kbs' && /^\d+$/.test(id)) {
+    url = (await (await fetchRaw(await kbsRequestUrl(id), { timeout: 20_000, headers: BROWSER })).text()).trim();
+    const end = Number(new URL(url).searchParams.get('wowzatokenendtime')) * 1000;
+    until = (end || Date.now() + 6 * HOUR) - 10 * MIN;
+  } else if (kind === 'muju' && /^\d{2}$/.test(id)) {
+    const h = await (await fetchRaw(`http://www.mdysresort.com/guide/webcam_popup_jh.asp?cam_num=${id}`, { timeout: 20_000, headers: BROWSER })).text();
+    url = (h.match(/https?:\/\/[^"' ]+\.m3u8[^"' ]*/) || [])[0];
+    const e = Number(url && new URL(url).searchParams.get('e')) * 1000;
+    until = (e || Date.now() + 2 * HOUR) - 10 * MIN;
+  } else throw new Error('bad key');
+  if (!url || !/^https?:\/\//.test(url)) throw new Error('no stream url');
+  siteUrlCache.set(key, { url, until: Math.min(until, Date.now() + 12 * HOUR) });
+  return url;
+}
+
+const allowedHost = (h) => hlsHosts.has(h) || KR_SITE_HLS_HOSTS.has(h) || (feeds.krcctv?.items || []).some((c) => { try { return new URL(c.streamUrl).host === h; } catch { return false; } });
 export async function krHlsProxy(req, res, url) {
-  let t; try { t = new URL(url.searchParams.get('u') || ''); } catch { res.writeHead(400); return res.end('bad url'); }
+  let t, key = url.searchParams.get('k');
+  try { t = new URL(key ? await resolveSiteKey(key) : url.searchParams.get('u') || ''); } catch (e) { if (key) siteUrlCache.delete(key); res.writeHead(key ? 502 : 400); return res.end(key ? `resolve failed: ${e.message}` : 'bad url'); }
   if (!/^https?:$/.test(t.protocol) || !allowedHost(t.host)) { res.writeHead(403); return res.end('host not allowed'); }
-  const r = await fetchRaw(t.href, { timeout: 20_000, headers: BROWSER });
+  const ref = refererFor(t.host);
+  const r = await fetchRaw(t.href, { timeout: 20_000, headers: ref ? { ...BROWSER, Referer: ref } : BROWSER });
+  if (key && !r.ok) siteUrlCache.delete(key); // 토큰이 일찍 끊기면 다음 요청에서 새로 받는다
   if (!r.ok) { res.writeHead(r.status === 404 ? 404 : 502); return res.end(`upstream HTTP ${r.status}`); }
   const ct = r.headers.get('content-type') || '';
   if (/mpegurl/i.test(ct) || /\.m3u8$/i.test(t.pathname)) {
