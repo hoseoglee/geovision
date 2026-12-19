@@ -348,14 +348,14 @@ def near_fallback(lm: dict, existing: list[dict], used_vids: set, live_cams: lis
             continue
         d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
         if d <= NEAR_KM:
-            cand.append((d, {"src": "link", "id": c["id"], "title": c["name"][:90], "km": round(d, 2)}))
+            cand.append((d, {"src": "link", "id": c["id"], "title": c["name"][:90], "lat": c["lat"], "lng": c["lng"], "km": round(d, 2)}))
     for c in live_cams:
         if not c.get("vid") or c["vid"] in used_vids or c.get("precision") not in ("exact", "street") or not_lm(lm, c.get("name", "")):
             continue
         d = km(lm["lat"], lm["lng"], c["lat"], c["lng"])
         if d <= NEAR_KM:
             cand.append((d, {"src": "youtube", "vid": c["vid"], "title": c.get("name", "")[:90], "channel": c.get("channel", ""),
-                             "lat": c["lat"], "lng": c["lng"], "km": round(d, 2), "from": "livecams", "near": True}))
+                             "lat": c["lat"], "lng": c["lng"], "city": c.get("city", ""), "km": round(d, 2), "from": "livecams", "near": True}))
     if wkey:
         for w in windy_near(wkey, lm["lat"], lm["lng"], NEAR_KM):
             loc = w["location"]
@@ -365,7 +365,15 @@ def near_fallback(lm: dict, existing: list[dict], used_vids: set, live_cams: lis
             cand.append((d, {"src": "windy", "wid": w["webcamId"], "title": w["title"][:90], "lat": loc["latitude"],
                              "lng": loc["longitude"], "city": loc.get("city", ""), "km": round(d, 2),
                              "thumb": ((w.get("images") or {}).get("current") or {}).get("preview", "")}))
-    out = [c for _, c in sorted(cand, key=lambda x: x[0])[:keep]]
+    # 같은 자리(300m 안)의 카메라는 1대만 — 두바이 아일랜드 빌라 공사장 카메라 3대(같은 채널·같은 좌표)가
+    # 두바이 명소 5곳에 3대씩 똑같이 붙어 목록이 중복으로 보였다(2026-12-19 사용자 지적)
+    out: list[dict] = []
+    for _, c in sorted(cand, key=lambda x: x[0]):
+        if len(out) >= keep:
+            break
+        if any(km(c["lat"], c["lng"], o["lat"], o["lng"]) < 0.3 for o in out):
+            continue
+        out.append(c)
     for c in out:
         used_vids.add(cam_key(c))
     return out
@@ -453,18 +461,21 @@ def write_ts(lms: list[dict], st: dict) -> None:
                     + (f"    thumbnailUrl: {js(a['thumb'])},\n" if a.get("thumb") else "")
                     + "    type: 'landmark',\n    source: 'windy',\n  },")
     near_of: dict[str, list[str]] = {}
+    near_emitted: set[str] = set()
     for lm, near in near_recs:
         for a in near:
             if a["src"] == "link":
                 cid = a["id"]
             elif a["src"] == "windy":
-                cid = 'lm-windy-' + str(a['wid'])
-                if str(a["wid"]) not in emitted:
-                    emitted.add(str(a["wid"]))
+                # 이미 어떤 명소를 바로 비추는 카메라로 나간 Windy 면 그 id, 아니면 '근처 전용' id(lm-near-*) —
+                # 화면은 lm-near-* 를 명소 카메라로 세지 않는다(부르즈 할리파가 '근처'인데 '3대'로 보이던 문제)
+                cid = 'lm-windy-' + str(a['wid']) if str(a["wid"]) in emitted else 'lm-near-windy-' + str(a['wid'])
+                if cid.startswith('lm-near-') and cid not in near_emitted:
+                    near_emitted.add(cid)
                     cam_lines.append(
                         "  {\n"
                         f"    id: {js(cid)},\n"
-                        f"    name: {js(a['title'])},\n    city: {js(a['city'] or lm['ko'])},\n    country: {js(lm['cc'])},\n"
+                        f"    name: {js(a['title'])},\n    city: {js(a['city'] or '')},\n    country: {js(lm['cc'])},\n"
                         f"    lat: {a['lat']},\n    lng: {a['lng']},\n"
                         f"    embedUrl: {js('https://webcams.windy.com/webcams/public/embed/player/' + str(a['wid']) + '/day')},\n"
                         + (f"    thumbnailUrl: {js(a['thumb'])},\n" if a.get("thumb") else "")
@@ -477,7 +488,7 @@ def write_ts(lms: list[dict], st: dict) -> None:
                     cam_lines.append(
                         "  {\n"
                         f"    id: {js(cid)},\n"
-                        f"    name: {js(a['title'])},\n    city: {js(lm['ko'])},\n    country: {js(lm['cc'])},\n"
+                        f"    name: {js(a['title'])},\n    city: {js(a.get('city') or '')},\n    country: {js(lm['cc'])},\n"
                         f"    lat: {a['lat']},\n    lng: {a['lng']},\n"
                         f"    embedUrl: {js('https://www.youtube.com/embed/' + a['vid'] + '?autoplay=1&mute=1')},\n"
                         "    type: 'landmark',\n    source: 'youtube',\n  },")
