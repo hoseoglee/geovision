@@ -41,6 +41,8 @@ export interface CCTVData {
   provider?: string;
   /** HLS(m3u8) 실시간 영상 — 국내 ITS CCTV. 서버 프록시 경유 주소 */
   hlsUrl?: string;
+  /** 국립공원공단 WebRTC 카메라 이름(alias) — 공단 재생 스크립트로 직접 받는다(KnpsVideo) */
+  knpsAlias?: string;
   /** 실제 브라우저가 원본 페이지에서 영상을 찾아 둔 카메라(서버 야간 점검, 2026-12-13) */
   sniffOk?: boolean;
   /** 전 세계 라이브 카메라(livecams)의 장면 종류(city_music·beach·harbor·traffic·wildlife …) — '전경/교통/기타' 분류에 쓴다 */
@@ -1054,7 +1056,7 @@ export function getCCTVCount(): number {
 
 /** 명소 이름(WORLD_LANDMARKS.name) → 그 명소를 비추는 카메라 (2026-12-12 '주요 명소' 카드).
  *  바로 재생되는 것(유튜브·국내 실시간) → Windy → 정지화면 → 공식 페이지 연결 순. 재생 불가로 빠진 것은 제외. */
-const playRank = (c: CCTVData) => (c.hlsUrl || c.embedUrl?.includes('youtube.com/embed/') ? 0 : c.source === 'windy' ? 1 : c.imageUrl || c.videoUrl ? 2 : 3);
+const playRank = (c: CCTVData) => (c.hlsUrl || c.knpsAlias || c.embedUrl?.includes('youtube.com/embed/') ? 0 : c.source === 'windy' ? 1 : c.imageUrl || c.videoUrl ? 2 : 3);
 export function camsForLandmark(name: string): CCTVData[] {
   const own = _allCCTVsSnapshot.filter((c) => _landmarkNameOf[c.id] === name).sort((a, b) => playRank(a) - playRank(b));
   if (own.length) return own;

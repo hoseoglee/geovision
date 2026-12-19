@@ -120,7 +120,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
     // 폰: 하나뿐이면 지도와 영상이 보이게 서랍을 닫는다(여러 대면 고를 수 있게 둔다)
     if (l.n <= 1 && !window.matchMedia('(min-width: 768px)').matches) setMobilePanelOpen(false);
   };
-  const kindOf = (c: CCTVData) => (c.hlsUrl || c.embedUrl?.includes('youtube') ? t('실시간') : c.source === 'windy' ? 'Windy' : c.imageUrl || c.videoUrl ? t('정지화면') : t('공식 페이지'));
+  const kindOf = (c: CCTVData) => (c.hlsUrl || c.knpsAlias || c.embedUrl?.includes('youtube') ? t('실시간') : c.source === 'windy' ? 'Windy' : c.imageUrl || c.videoUrl ? t('정지화면') : t('공식 페이지'));
 
   return (
     <div>
