@@ -321,7 +321,9 @@ async function pollKrCctv() {
 // ITS 영상은 대개 http(혼합 콘텐츠 차단) + CORS 헤더 없음 → 서버가 대신 받아 준다.
 // 열린 프록시가 되지 않도록 현재 krcctv 피드에 있는 영상 호스트와, 그 재생목록이 가리킨 호스트만 허용한다.
 const hlsHosts = new Set();
-const allowedHost = (h) => hlsHosts.has(h) || (feeds.krcctv?.items || []).some((c) => { try { return new URL(c.streamUrl).host === h; } catch { return false; } });
+// 국내 기관 사이트 카메라(src/data/krSiteCams.ts)의 원본 주소 — 그 파일에 새 출처를 넣으면 여기도 넣는다
+const KR_SITE_HLS_HOSTS = new Set(['59.8.86.94:8080', '123.140.197.51', 'hallacctv.kr']);
+const allowedHost = (h) => hlsHosts.has(h) || KR_SITE_HLS_HOSTS.has(h) || (feeds.krcctv?.items || []).some((c) => { try { return new URL(c.streamUrl).host === h; } catch { return false; } });
 export async function krHlsProxy(req, res, url) {
   let t; try { t = new URL(url.searchParams.get('u') || ''); } catch { res.writeHead(400); return res.end('bad url'); }
   if (!/^https?:$/.test(t.protocol) || !allowedHost(t.host)) { res.writeHead(403); return res.end('host not allowed'); }
