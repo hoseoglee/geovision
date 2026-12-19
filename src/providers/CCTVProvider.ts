@@ -43,6 +43,8 @@ export interface CCTVData {
   hlsUrl?: string;
   /** 국립공원공단 WebRTC 카메라 이름(alias) — 공단 재생 스크립트로 직접 받는다(KnpsVideo) */
   knpsAlias?: string;
+  /** 영상 왼쪽 위 배지 문구(번역 키) — 없으면 ITS/실시간 기본값 */
+  liveBadge?: string;
   /** 실제 브라우저가 원본 페이지에서 영상을 찾아 둔 카메라(서버 야간 점검, 2026-12-13) */
   sniffOk?: boolean;
   /** 전 세계 라이브 카메라(livecams)의 장면 종류(city_music·beach·harbor·traffic·wildlife …) — '전경/교통/기타' 분류에 쓴다 */

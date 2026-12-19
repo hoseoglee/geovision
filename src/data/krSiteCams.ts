@@ -13,7 +13,7 @@ const nj = (n: number) => `http://123.140.197.51/stream/${n}/play.m3u8`;
 
 const cam = (id: string, name: string, city: string, lat: number, lng: number, hlsUrl: string, pageUrl: string, provider: string,
   type: CCTVData['type'] = 'webcam'): CCTVData =>
-  ({ id, name, city, country: 'KR', lat, lng, embedUrl: '', hlsUrl, pageUrl, provider, type, source: 'official' });
+  ({ id, name, city, country: 'KR', lat, lng, embedUrl: '', hlsUrl, pageUrl, provider, type, source: 'official', liveBadge: provider.startsWith('KBS') ? 'KBS 실시간' : '실시간' });
 /** 국립공원공단 WebRTC 카메라 — 공단 페이지는 끼워넣기를 막아(X-Frame-Options) 공단 재생 스크립트로 영상만 받는다(KnpsVideo).
  *  embedUrl 은 '영상 있는 카메라' 목록 판정용으로 원본 페이지를 둔다(재생에는 knpsAlias 를 먼저 본다) */
 const knps = (n: number, alias: string, name: string, city: string, lat: number, lng: number): CCTVData => {
