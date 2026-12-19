@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TSV = ROOT / 'scripts/landmarks/world-landmarks.tsv'
 EXCLUDE = ROOT / 'scripts/landmarks/site-exclude.txt'
+INCLUDE = ROOT / 'scripts/landmarks/site-include.tsv'
 OUT = ROOT / 'src/data/siteLandmarkCams.ts'
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36'
 PER_LANDMARK = 3
@@ -58,6 +59,12 @@ def main():
     exclude = set()
     if EXCLUDE.exists():
         exclude = {l.split('#')[0].strip() for l in EXCLUDE.read_text().splitlines() if l.split('#')[0].strip()}
+    include: dict[str, list[str]] = {}
+    if INCLUDE.exists():
+        for l in INCLUDE.read_text().splitlines():
+            if l.strip() and not l.startswith('#') and '\t' in l:
+                u, k = l.split('\t', 1)
+                include.setdefault(k.strip(), []).append(u.strip())
     lms = [l.rstrip('\n').split('\t') for l in TSV.read_text().splitlines() if l.strip() and not l.startswith('#')]
     smap = get('https://www.skylinewebcams.com/sitemap_en.xml')
     sk_urls = [u for u in re.findall(r'<loc>([^<]*)</loc>', smap)
@@ -78,6 +85,7 @@ def main():
             last = parts[-1].replace('.html', '')
             best = max((len(s) for s in slugs if s in last), default=0)
             if best: hits.append((best, u))
+        hits += [(999, u) for u in include.get(kn, []) if u not in exclude]  # 직접 지정한 카메라가 먼저
         hits.sort(key=lambda x: -x[0])
         for _, u in hits[:PER_LANDMARK]:
             if u in seen: continue

@@ -5737,6 +5737,18 @@ export const LANDMARK_CCTVS: CCTVData[] = [
     source: 'youtube',
   },
   {
+    id: 'lm-windy-1732773624',
+    name: 'Yongin › North-east',
+    city: 'Yongin',
+    country: 'KR',
+    lat: 37.27838,
+    lng: 127.15339,
+    embedUrl: 'https://webcams.windy.com/webcams/public/embed/player/1732773624/day',
+    thumbnailUrl: 'https://imgproxy.windy.com/_/preview/plain/current/1732773624/original.jpg?v=2',
+    type: 'landmark',
+    source: 'windy',
+  },
+  {
     id: 'lm-near-a8ZvGT9igKg',
     name: '명동대성당 Myeongdong Catholic Cathedral',
     city: 'N서울타워',
@@ -8713,6 +8725,7 @@ export const LANDMARK_OF: Record<string, string> = {
   'seoul-4k-seoul-ddp-live-camera-citypop': '동대문디자인플라자',
   'lm-windy-1735524885': '아스펜 마운틴',
   'lm-windy-1650762638': '포항 호미곶',
+  'lm-windy-1732773624': '에버랜드',
 };
 
 /** 바로 비추는 카메라가 없는 명소 → 15km 안 주변 카메라(여러 명소가 같은 카메라를 볼 수 있다) */
@@ -9541,4 +9554,5 @@ export const WORLD_LANDMARKS: { cc: string; country: string; name: string; lat: 
   { cc: 'KR', country: '한국', name: '속초해수욕장', lat: 38.1881, lng: 128.6057, cams: 1, at: 1797526794 },
   { cc: 'IT', country: '이탈리아', name: '폼페이 유적', lat: 40.749, lng: 14.4848, cams: 0, at: 1797603757 },
   { cc: 'PH', country: '필리핀', name: '마닐라 BGC', lat: 14.5509, lng: 121.0503, cams: 0, at: 1797603763 },
+  { cc: 'KR', country: '한국', name: '에버랜드', lat: 37.2939, lng: 127.2025, cams: 1, at: 1797645588 },
 ];
