@@ -669,10 +669,13 @@ export function subscribeSelectedCCTV(fn: () => void) {
 // ── Merged static list: hand-curated + verified public webcams ────
 // 나라별 대표 랜드마크 카메라(2026-12-12, scripts/landmarks/fill-landmark-cctvs.py 가 생성)를 함께 싣는다
 const _staticIds = new Set([...STATIC_CCTVS, ...PUBLIC_CCTVS].map((c) => c.id));
-// 국내 기관 사이트 카메라 — hermes 는 서버 중계로 전부, 공개판(https)은 https 원본만(http 원본은 브라우저가 막아 재생이 안 된다)
+// 국내 기관 사이트 카메라 — hermes 는 서버 중계로 전부(토큰이 붙는 곳은 'kbs:9989' 같은 열쇠 → 서버가 새 주소를 받는다).
+// 공개판(https)은 중계가 없어 https 원본(+유튜브·플레이어 페이지)만 — http 원본은 브라우저가 막고, KBS 는 출처 검사로 막힌다
 const _krSite: CCTVData[] = PUBLIC
-  ? KR_SITE_CCTVS.filter((c) => c.hlsUrl?.startsWith('https://'))
-  : KR_SITE_CCTVS.map((c) => ({ ...c, hlsUrl: `${import.meta.env.BASE_URL}api/kr/hls?u=${encodeURIComponent(c.hlsUrl || '')}` }));
+  ? KR_SITE_CCTVS.filter((c) => (c.hlsUrl ? c.hlsUrl.startsWith('https://') : !!c.embedUrl))
+  : KR_SITE_CCTVS.map((c) => (c.hlsUrl
+    ? { ...c, hlsUrl: `${import.meta.env.BASE_URL}api/kr/hls?${c.hlsUrl.includes('://') ? 'u' : 'k'}=${encodeURIComponent(c.hlsUrl)}` }
+    : c));
 const ALL_STATIC_CCTVS: CCTVData[] = [...STATIC_CCTVS, ...PUBLIC_CCTVS, ...LANDMARK_CCTVS.filter((c) => !_staticIds.has(c.id)), ...SITE_LANDMARK_CCTVS, ...OFFICIAL_LANDMARK_CCTVS, ..._krSite];
 
 // ── External store for all CCTVs (static + windy) ────────────
