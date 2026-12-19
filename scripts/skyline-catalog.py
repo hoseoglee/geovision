@@ -13,7 +13,7 @@ Skyline 은 좌표를 공개하지 않는다(카메라 페이지에도 없음). 
   skyline_cams.json     [{id,name,city,country,lat,lng,imageUrl,pageUrl,src}]
 사용: python3 scripts/skyline-catalog.py [--state DIR] [--no-geocode]
 """
-import hashlib, json, os, re, sys, time, urllib.parse, urllib.request
+import concurrent.futures, email.utils, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 from html import unescape
 from pathlib import Path
 
@@ -141,6 +141,20 @@ def jitter(key, lat, lng):
     return lat + (h[0] - 127.5) / 127.5 * 0.003, lng + (h[1] - 127.5) / 127.5 * 0.004
 
 
+STALE_DAYS = 7
+
+
+def image_age_days(url):
+    """정지화면이 마지막으로 바뀐 뒤 지난 날 수. 모르면 None."""
+    try:
+        req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': UA_SITE})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            lm = r.headers.get('Last-Modified')
+        return (time.time() - email.utils.parsedate_to_datetime(lm).timestamp()) / 86400 if lm else None
+    except Exception:
+        return None
+
+
 def main():
     state = Path(os.path.expanduser('~/.anima/state/geovision'))
     if '--state' in sys.argv: state = Path(sys.argv[sys.argv.index('--state') + 1])
@@ -157,6 +171,14 @@ def main():
                     'country': (CC.get(c['country_slug']) or '').upper(), 'lat': round(lat, 6), 'lng': round(lng, 6),
                     'geo': g['how'], 'imageUrl': f"https://cdn.skylinewebcams.com/{c['key']}.jpg",
                     'pageUrl': c['pageUrl'], 'src': 'skyline'})
+    # 꺼진 카메라 빼기 — 지도는 Skyline 을 정지화면으로만 보여 주는데, 절반 넘게(표본 300대 중 167대) 정지화면이
+    # 30일~수년째 그대로였다(두바이 3대: 2021-11·2025-12·2026-03, 2026-12-19 확인). 페이지의 'player off' 표시는
+    # 꺼진 카메라에도 없을 때가 있어 정지화면이 바뀐 시각(Last-Modified)으로 판단한다. 시각을 모르면 남긴다.
+    with concurrent.futures.ThreadPoolExecutor(6) as ex:
+        ages = list(ex.map(lambda c: image_age_days(c['imageUrl']), out))
+    stale = [c for c, a in zip(out, ages) if a is not None and a > STALE_DAYS]
+    out = [c for c, a in zip(out, ages) if a is None or a <= STALE_DAYS]
+    print(f'꺼진 카메라(정지화면 {STALE_DAYS}일+ 그대로) {len(stale)}대 제외', file=sys.stderr)
     save(state / 'skyline_cams.json', {'updatedAt': int(time.time() * 1000), 'count': len(out), 'cams': out})
     print(f'저장 {len(out)}대 (좌표 못 찾음 {miss})', file=sys.stderr)
 
