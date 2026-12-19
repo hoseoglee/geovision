@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { t, useLang } from '@/i18n/publicI18n';
+import { withTicket } from '@/relayTicket';
 
 /**
  * HLS(m3u8) 실시간 영상 — 국내 ITS CCTV·미국 주 교통국(511NY·511MN) 카메라.
@@ -42,10 +43,12 @@ export default function HlsVideo({ src, width, height, title, maxHeight, sound =
         video.play().then(() => { if (!cancelled) setMutedFallback(true); }).catch(() => {});
       });
     };
-    const native = () => { video.src = src; start(); };
+    let s = src;
+    const native = () => { video.src = s; start(); };
     // hls.js(MSE) 우선 — 최신 Chrome 은 HLS 를 'maybe'(기본 재생 가능)라 답하지만 MPEG-TS 를 못 읽는다
     // (DEMUXER_ERROR_COULD_NOT_PARSE, 2026-12-13 미국 주 교통국 영상에서 확인). MSE 가 없는 iOS Safari 등만 기본 재생.
-    import('hls.js').then(({ default: Hls }) => {
+    // 공개판 중계 주소면 출입증을 먼저 받아 붙인다
+    withTicket(src).then((u) => { s = u; return import('hls.js'); }).then(({ default: Hls }) => {
       if (cancelled) return;
       if (!Hls.isSupported()) {
         if (video.canPlayType('application/vnd.apple.mpegurl')) native();
@@ -55,7 +58,7 @@ export default function HlsVideo({ src, width, height, title, maxHeight, sound =
       const hls = new Hls({ lowLatencyMode: true, maxBufferLength: 10, capLevelToPlayerSize: true });
       hlsRef.current = hls;
       hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) setErr('영상을 불러오지 못했습니다 — 잠시 뒤 다시 열어 보세요'); });
-      hls.loadSource(src);
+      hls.loadSource(s);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => { applyCap(); start(); });
       destroy = () => { hlsRef.current = null; hls.destroy(); };
