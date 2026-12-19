@@ -15,7 +15,7 @@ export default function CamPlayer({ cctv, width, height, load = 1 }: { cctv: CCT
   const isWindy = cctv.source === 'windy';
   const ytId = youtubeIdOf(cctv.embedUrl);
   if (cctv.knpsAlias) return <KnpsVideo alias={cctv.knpsAlias} width={width} height={height} title={title} />;
-  if (cctv.hlsUrl) return <HlsVideo src={cctv.hlsUrl} width={width} height={height} title={title} maxHeight={load > 1 ? q.maxHeight : undefined} sound={load <= 1} />;
+  if (cctv.hlsUrl) return <HlsVideo src={cctv.hlsUrl} badge={cctv.liveBadge} width={width} height={height} title={title} maxHeight={load > 1 ? q.maxHeight : undefined} sound={load <= 1} />;
   if (cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl)) return <SnapshotView cctv={cctv} width={width} height={height} refreshMul={q.refreshMul} />;
   if (isWindy && cctv.embedUrl?.includes('webcams.windy.com')) return <iframe src={windyPlayerUrl(cctv.embedUrl)} width={width} height={height} allow="autoplay" className="block" title={title} />;
   if (isWindy && cctv.thumbnailUrl && !imgError) {

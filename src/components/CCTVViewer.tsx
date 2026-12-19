@@ -193,7 +193,7 @@ export default function CCTVViewer() {
             <KnpsVideo key={cctv.id} alias={cctv.knpsAlias} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
-            <HlsVideo key={cctv.id} src={cctv.hlsUrl} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
+            <HlsVideo key={cctv.id} src={cctv.hlsUrl} badge={cctv.liveBadge} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl) ? (
             // 공공 교통 카메라·EarthCam·Skyline — 정지화면(30초 갱신)/짧은 영상 조각 + 원본 링크
             <SnapshotView key={cctv.id} cctv={cctv} width={size.width} height={size.height} />

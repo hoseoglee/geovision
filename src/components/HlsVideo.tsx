@@ -6,7 +6,7 @@ import { t, useLang } from '@/i18n/publicI18n';
  * HLS(m3u8) 실시간 영상 — 국내 ITS CCTV·미국 주 교통국(511NY·511MN) 카메라.
  * hls.js 를 필요할 때만 불러 쓴다(첫 화면 번들에 넣지 않음). MSE 가 없는 브라우저만 기본 재생.
  */
-export default function HlsVideo({ src, width, height, title, maxHeight, sound = true }: { src: string; width: number; height: number; title: string; /** 동시 보기일 때 해상도 상한 */ maxHeight?: number; /** 소리 있게 시작(기본). 동시 보기 칸은 false */ sound?: boolean }) {
+export default function HlsVideo({ src, width, height, title, maxHeight, sound = true, badge }: { badge?: string; src: string; width: number; height: number; title: string; /** 동시 보기일 때 해상도 상한 */ maxHeight?: number; /** 소리 있게 시작(기본). 동시 보기 칸은 false */ sound?: boolean }) {
   useLang();
   const [mutedFallback, setMutedFallback] = useState(false);
   const soundRef = useRef(sound);
@@ -80,7 +80,7 @@ export default function HlsVideo({ src, width, height, title, maxHeight, sound =
           {t(err)}
         </div>
       )}
-      <div className="absolute top-2 left-2 text-[8px] px-1.5 py-0.5 rounded bg-black/60 text-zinc-300">{src.includes('/api/kr/hls') ? t('ITS 실시간') : t('실시간')}</div>
+      <div className="pointer-events-none absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/60 text-zinc-200 font-sans">{t(badge ?? (src.includes('/api/kr/hls') ? 'ITS 실시간' : '실시간'))}</div>
     </div>
   );
 }
