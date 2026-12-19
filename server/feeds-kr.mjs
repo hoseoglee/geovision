@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // GeoVision 한국 피드 (2026-12-07) — 재난문자·국내 지진·기상특보·국내 CCTV(ITS)·시장 지표(원유·환율·컨테이너 운임).
 // 공통 원칙(feeds.mjs·feeds-extra.mjs 와 동일): 원천 실패 시 마지막 정상 스냅샷 유지, 키가 없으면 needs_key + 항목 0개(자리표시 데이터 금지).
 // 항목 모양도 feeds-extra 와 같다: { id, kind, lat, lng, title, summary, time, url, level, label, details{한국어 키: 값}, ...점수 입력값 }
@@ -366,17 +367,46 @@ async function resolveSiteKey(key) {
 }
 
 const allowedHost = (h) => hlsHosts.has(h) || KR_SITE_HLS_HOSTS.has(h) || (feeds.krcctv?.items || []).some((c) => { try { return new URL(c.streamUrl).host === h; } catch { return false; } });
-export async function krHlsProxy(req, res, url) {
+// ── 공개판(geovision-app.vercel.app) 가입자용 중계 — hermes 로그인 밖(Caddy 가 /geovision/api/pub/* 만 면제).
+// 대신 ① 공개판이 로그인한 사람에게만 주는 출입증(GV_RELAY_SECRET 서명, 6시간)을 요구하고
+// ② 정해 둔 국내 카메라 원본 주소(KR_SITE_HLS_HOSTS)만 넘기며 ③ 동시 시청자 수에 상한을 둔다(집 업로드 보호).
+const PUB_ORIGIN = 'https://geovision-app.vercel.app';
+const PUB_MAX_VIEWERS = Number(process.env.GV_RELAY_MAX_VIEWERS || 30);
+const pubViewers = new Map(); // 출입증의 시청자 id → 마지막 요청 시각
+function verifyTicket(t) {
+  const secret = process.env.GV_RELAY_SECRET;
+  if (!secret || !t) return null;
+  const [exp, vid, sig] = String(t).split('.');
+  if (!exp || !vid || !sig || Number(exp) * 1000 < Date.now()) return null;
+  const want = crypto.createHmac('sha256', secret).update(`${exp}.${vid}`).digest('base64url');
+  const a = Buffer.from(sig), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b) ? vid : null;
+}
+export async function krPubHlsProxy(req, res, url) {
+  res.setHeader('Access-Control-Allow-Origin', PUB_ORIGIN);
+  res.setHeader('Vary', 'Origin');
+  if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' }); return res.end(); }
+  const ticket = url.searchParams.get('t');
+  const vid = verifyTicket(ticket);
+  if (!vid) { res.writeHead(401); return res.end('ticket required'); }
+  const now = Date.now();
+  for (const [k, at] of pubViewers) if (now - at > 60_000) pubViewers.delete(k);
+  if (!pubViewers.has(vid) && pubViewers.size >= PUB_MAX_VIEWERS) { res.writeHead(429, { 'Retry-After': '60' }); return res.end('too many viewers'); }
+  pubViewers.set(vid, now);
+  return krHlsProxy(req, res, url, { pub: true, ticket });
+}
+
+export async function krHlsProxy(req, res, url, opt = {}) {
   let t, key = url.searchParams.get('k');
   try { t = new URL(key ? await resolveSiteKey(key) : url.searchParams.get('u') || ''); } catch (e) { if (key) siteUrlCache.delete(key); res.writeHead(key ? 502 : 400); return res.end(key ? `resolve failed: ${e.message}` : 'bad url'); }
-  if (!/^https?:$/.test(t.protocol) || !allowedHost(t.host)) { res.writeHead(403); return res.end('host not allowed'); }
+  if (!/^https?:$/.test(t.protocol) || !(opt.pub ? KR_SITE_HLS_HOSTS.has(t.host) : allowedHost(t.host))) { res.writeHead(403); return res.end('host not allowed'); }
   const ref = refererFor(t.host);
   const r = await fetchRaw(t.href, { timeout: 20_000, headers: ref ? { ...BROWSER, Referer: ref } : BROWSER });
   if (key && !r.ok) siteUrlCache.delete(key); // 토큰이 일찍 끊기면 다음 요청에서 새로 받는다
   if (!r.ok) { res.writeHead(r.status === 404 ? 404 : 502); return res.end(`upstream HTTP ${r.status}`); }
   const ct = r.headers.get('content-type') || '';
   if (/mpegurl/i.test(ct) || /\.m3u8$/i.test(t.pathname)) {
-    const prox = (u) => { const abs = new URL(u, t).href; if (hlsHosts.size < 64) hlsHosts.add(new URL(abs).host); return `hls?u=${encodeURIComponent(abs)}`; };
+    const prox = (u) => { const abs = new URL(u, t).href; if (hlsHosts.size < 64) hlsHosts.add(new URL(abs).host); return `hls?u=${encodeURIComponent(abs)}${opt.ticket ? `&t=${encodeURIComponent(opt.ticket)}` : ''}`; };
     const body = (await r.text()).split('\n').map((line) => {
       const L = line.trim(); if (!L) return line;
       return L.startsWith('#') ? line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${prox(u)}"`) : prox(L);

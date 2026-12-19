@@ -10,6 +10,7 @@ import { LANDMARK_CCTVS, LANDMARK_OF, NEAR_OF, WORLD_LANDMARKS } from '../data/l
 import { SITE_LANDMARK_CCTVS } from '../data/siteLandmarkCams';
 import { OFFICIAL_LANDMARK_CCTVS } from '../data/officialLandmarkCams';
 import { KR_SITE_CCTVS, KR_SITE_LANDMARK_OF } from '../data/krSiteCams';
+import { RELAY_BASE } from '../relayTicket';
 
 let _lastError: string | null = null;
 let _lastLatency = 0;
@@ -674,9 +675,12 @@ export function subscribeSelectedCCTV(fn: () => void) {
 // 나라별 대표 랜드마크 카메라(2026-12-12, scripts/landmarks/fill-landmark-cctvs.py 가 생성)를 함께 싣는다
 const _staticIds = new Set([...STATIC_CCTVS, ...PUBLIC_CCTVS].map((c) => c.id));
 // 국내 기관 사이트 카메라 — hermes 는 서버 중계로 전부(토큰이 붙는 곳은 'kbs:9989' 같은 열쇠 → 서버가 새 주소를 받는다).
-// 공개판(https)은 중계가 없어 https 원본(+유튜브·플레이어 페이지)만 — http 원본은 브라우저가 막고, KBS 는 출처 검사로 막힌다
+// 공개판은 https 원본을 브라우저가 바로 받고, 나머지(http 는 브라우저가 막고 KBS 는 출처 검사)는 hermes 서버의 가입자 전용 중계로
 const _krSite: CCTVData[] = PUBLIC
-  ? KR_SITE_CCTVS.filter((c) => (c.hlsUrl ? c.hlsUrl.startsWith('https://') : !!c.embedUrl))
+  // 공개판: https 원본은 바로, http·열쇠(kbs:·muju:) 원본은 hermes 서버 중계(가입자 출입증 — relayTicket.ts)
+  ? KR_SITE_CCTVS.map((c) => (c.hlsUrl && !c.hlsUrl.startsWith('https://')
+    ? { ...c, hlsUrl: `${RELAY_BASE}?${c.hlsUrl.includes('://') ? 'u' : 'k'}=${encodeURIComponent(c.hlsUrl)}` }
+    : c))
   : KR_SITE_CCTVS.map((c) => (c.hlsUrl
     ? { ...c, hlsUrl: `${import.meta.env.BASE_URL}api/kr/hls?${c.hlsUrl.includes('://') ? 'u' : 'k'}=${encodeURIComponent(c.hlsUrl)}` }
     : c));

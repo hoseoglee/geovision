@@ -1,6 +1,6 @@
 // 국내 기관·시설이 자기 사이트에서 공개하는 실시간 카메라 (사람이 고른 목록 — 직접 고쳐도 됨)
-// hlsUrl 은 원본 주소, 또는 기한 있는 토큰이 붙는 곳은 'kbs:9989'·'muju:07' 같은 열쇠(서버가 새 주소를 받는다). hermes 에서는 서버 중계(api/kr/hls)를 거치고, 공개판(https)은 https 원본만 바로 재생한다
-// (http 원본은 브라우저가 막는다 — 공개판에서는 원본 페이지 링크만). 중계 허용 주소는 server/feeds-kr.mjs KR_SITE_HLS_HOSTS.
+// hlsUrl 은 원본 주소, 또는 기한 있는 토큰이 붙는 곳은 'kbs:9989'·'muju:07' 같은 열쇠(서버가 새 주소를 받는다). hermes 에서는 서버 중계(api/kr/hls), 공개판은 https 원본은 바로·나머지는 가입자 전용 중계(api/pub/hls)
+// 중계 허용 주소는 server/feeds-kr.mjs KR_SITE_HLS_HOSTS (공개판 중계는 이 목록만 넘긴다).
 // 2026-12-19 나우제주(nowjejuplus.co.kr/cctv) 16대 중 영상이 실제로 나오는 15대 — 백록담(cctv/10)은 원본 서버 오류(500)라 뺐다.
 import type { CCTVData } from '../providers/CCTVProvider';
 
@@ -40,7 +40,7 @@ export const KR_SITE_CCTVS: CCTVData[] = [
   cam('jeju-airport-nj', '제주국제공항', '제주시', 33.5070, 126.4930, nj(33), NJ(15), '나우제주', 'city'),
   cam('jeju-seongsan-nj', '성산일출봉', '서귀포시 성산읍', 33.4590, 126.9400, nj(34), NJ(16), '나우제주', 'landmark'),
   // ── 2026-12-19 pyony.com/cctv 링크를 따라가 찾은 카메라 ──
-  // KBS 재난감시 CCTV — 주소에 하루짜리 토큰 + 출처 검사 → 서버가 새 주소를 받아 중계(hlsUrl 'kbs:<id>'). 공개판은 중계가 없어 제외
+  // KBS 재난감시 CCTV — 주소에 하루짜리 토큰 + 출처 검사 → 서버가 새 주소를 받아 중계(hlsUrl 'kbs:<id>')
   cam("kbs-9952", "강릉 강릉방송총국", "강원 강릉 용강동", 37.75207, 128.89116, 'kbs:9952', "https://d.kbs.co.kr/special/cctvShare?cctvId=9952", "KBS 재난감시 CCTV", 'webcam'),
   cam("kbs-9995", "강릉 주문진방파제", "강원 강릉 주문진방파제", 37.89341, 128.83350, 'kbs:9995', "https://d.kbs.co.kr/special/cctvShare?cctvId=9995", "KBS 재난감시 CCTV", 'port'),
   cam("kbs-9986", "속초 등대전망대", "강원 속초 등대전망대", 38.21339, 128.60010, 'kbs:9986', "https://d.kbs.co.kr/special/cctvShare?cctvId=9986", "KBS 재난감시 CCTV", 'webcam'),
