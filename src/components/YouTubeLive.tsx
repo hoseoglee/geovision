@@ -150,7 +150,7 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
       )}
       {attempt === 0 && failCode === null && !playing && (
         // 처음 여는 동안 검은 화면만 보여 고장처럼 보였다(2026-12-19 디자인 검토) — 유튜브 재생 버튼을 가리지 않게 구석에 작게
-        <div role="status" className="absolute left-2 bottom-2 flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/70 text-[11px] text-zinc-300 font-sans pointer-events-none">
+        <div role="status" className="absolute left-2 top-2 flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/80 text-[11px] text-zinc-300 font-sans pointer-events-none">
           <svg className="animate-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
           {t('영상 불러오는 중…')}
         </div>
@@ -171,27 +171,28 @@ export default function YouTubeLive({ videoId, width, height, title, onFail, onR
               onError={() => setThumbOk(false)}
             />
           )}
-          <div className="absolute inset-0 flex items-center justify-center px-4">
-          <div className="flex flex-col items-center gap-3 px-5 py-4 rounded-lg bg-black/75 border border-white/10 text-center max-w-[90%]">
-            <p role="alert" className="text-[13px] font-medium leading-relaxed text-zinc-100">
+          <div className={`absolute inset-0 flex items-center justify-center ${width < 260 ? 'px-1' : 'px-4'}`}>
+          <div className={`flex flex-col items-center rounded-lg bg-black/75 border border-white/10 text-center ${width < 260 ? 'gap-1 p-1.5' : 'gap-3 px-5 py-4 max-w-[90%]'}`}>
+            <p role="alert" className={`font-medium text-zinc-100 ${width < 260 ? 'text-[11px] leading-tight' : 'text-[13px] leading-relaxed'}`}>
               {t('여기서는 재생할 수 없습니다')}
-              <span className="block text-[11px] font-normal text-zinc-400 mt-1">{t(REASON[failCode] ?? '알 수 없는 이유로 재생이 멈췄습니다')}</span>
+              <span className={width < 260 ? 'sr-only' : 'block text-[11px] font-normal text-zinc-400 mt-1'}>{t(REASON[failCode] ?? '알 수 없는 이유로 재생이 멈췄습니다')}</span>
             </p>
             <div className="flex gap-2">
               <a
                 href={watchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] px-3 py-2.5 min-h-[40px] sm:py-1.5 sm:min-h-0 rounded bg-red-600 text-white hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                aria-label={t('YouTube에서 보기')}
+                className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] px-2 sm:px-3 py-2.5 min-h-[40px] sm:py-1.5 sm:min-h-0 rounded bg-red-600 text-white hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
-                {t('YouTube에서 보기')}
+                {width < 260 ? 'YouTube' : t('YouTube에서 보기')}
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
               </a>
               <button
                 ref={retryRef}
                 type="button"
                 onClick={() => { setFailCode(null); setThumbOk(true); setAttempt((a) => a + 1); onRetry?.(); }}
-                className="text-[11px] px-3 py-2.5 min-h-[40px] sm:py-1.5 sm:min-h-0 rounded border border-zinc-500 text-zinc-200 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                className="whitespace-nowrap text-[11px] px-2 sm:px-3 py-2.5 min-h-[40px] sm:py-1.5 sm:min-h-0 rounded border border-zinc-500 text-zinc-200 hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
                 {t('다시 시도')}
               </button>

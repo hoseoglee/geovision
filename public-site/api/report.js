@@ -32,7 +32,7 @@ export async function POST(req) {
   } else {
     if (!REASONS.has(b.reason)) return json({ error: 'reason' }, 400);
     const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
-    detail = { kind: 'user', id, name: clean(b.name, 160), lat: num(b.lat), lng: num(b.lng), reason: b.reason };
+    detail = { kind: 'user', id, name: clean(b.name, 160), lat: num(b.lat), lng: num(b.lng), reason: b.reason, note: clean(b.note, 200) };
   }
   if (await isBlocked(u)) return json({ error: 'blocked' }, 403);
   if (limited(u.sub)) return json({ error: 'rate limited' }, 429);
