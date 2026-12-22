@@ -33,9 +33,11 @@ export async function POST(req) {
   if (await isBlocked(u)) return json({ error: 'blocked' }, 403);
   const now = new Date();
   const h = (k) => req.headers.get(k) || '';
-  await putJson(`activity/${keyOf(u.sub)}/${now.toISOString().slice(0, 10)}/${now.getTime()}-${rid(6)}.json`, {
-    at: now.toISOString(), sub: u.sub, name: u.name, email: u.email,
-    country: h('x-vercel-ip-country'), ua: h('user-agent').slice(0, 200), events,
-  });
+  try {
+    await putJson(`activity/${keyOf(u.sub)}/${now.toISOString().slice(0, 10)}/${now.getTime()}-${rid(6)}.json`, {
+      at: now.toISOString(), sub: u.sub, name: u.name, email: u.email,
+      country: h('x-vercel-ip-country'), ua: h('user-agent').slice(0, 200), events,
+    });
+  } catch { return json({ error: 'store unavailable' }, 503); }
   return json({ ok: true, n: events.length });
 }

@@ -180,7 +180,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
     <li key={r.cc}>
       <button type="button" onClick={() => { setCc(r.cc); setCity(null); setQ(''); }}
         aria-label={t('{c}, 카메라 {n}대, 영상 {v}대. 눌러서 목록 보기', { c: countryKo(r.cc), n: r.n, v: r.video })}
-        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+        className="w-full flex items-center gap-2 px-2.5 py-1.5 max-md:min-h-[44px] rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
         <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{countryKo(r.cc)}</span>
         <span className="text-[11px] text-zinc-400 shrink-0 tabular-nums">{t('{n}대', { n: r.n.toLocaleString() })}{r.video ? <span className="text-emerald-300/80"> · {t('영상 {n}', { n: r.video.toLocaleString() })}</span> : null}</span>
         <ChevronRight size={14} aria-hidden="true" className="text-zinc-500 shrink-0" />
@@ -233,7 +233,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
               <li key={r.city}>
                 <button type="button" onClick={() => { setCity(r.city); setQ(''); }}
                   aria-label={t('{c}, 카메라 {n}대. 눌러서 목록 보기', { c: cityLabel(r.city), n: r.n })}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 max-md:min-h-[44px] rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                   <MapPin size={12} aria-hidden="true" className="text-zinc-400 shrink-0" />
                   <span className="flex-1 min-w-0 truncate text-[12.5px] text-zinc-100">{cityLabel(r.city)}</span>
                   <span className="text-[11px] text-zinc-400 shrink-0 tabular-nums">{t('{n}대', { n: r.n.toLocaleString() })}{r.video ? <span className="text-emerald-300/80"> · {t('영상 {n}', { n: r.video.toLocaleString() })}</span> : null}</span>
@@ -255,7 +255,7 @@ export default function CctvCatalog({ scope }: { scope: CatalogScope }) {
 function MoreButton({ left, onClick }: { left: number; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="mt-2 w-full py-1.5 rounded-lg border border-white/10 text-[12px] text-zinc-300 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+      className="mt-2 w-full py-1.5 max-md:min-h-[44px] rounded-lg border border-white/10 text-[12px] text-zinc-300 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
       {t('{n}개 더 보기', { n: left.toLocaleString() })}
     </button>
   );
@@ -308,7 +308,7 @@ function CamList({ items, limit, onMore, loading, query, flat }: { items: CCTVDa
                   <button type="button" role="checkbox" aria-checked={checked}
                     aria-label={t(checked ? '{name} 동시 보기에 빼기' : '{name} 동시 보기에 더하기', { name: cleanName(c) })}
                     onClick={() => { if (!solo) setFullMsg(!toggleMultiCCTV(c)); }}
-                    className="w-8 h-8 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+                    className="w-8 h-8 max-md:w-10 max-md:h-10 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                     <span className={`w-5 h-5 flex items-center justify-center rounded border transition-colors
                       ${checked ? 'bg-amber-300 border-amber-300 text-zinc-900' : 'border-white/25 text-transparent hover:border-white/50'}`}>
                       <Check size={12} aria-hidden="true" />
@@ -316,7 +316,7 @@ function CamList({ items, limit, onMore, loading, query, flat }: { items: CCTVDa
                   </button>
                   <button type="button" onClick={(e) => { play(c); const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 400); }} aria-current={inView || undefined}
                     aria-label={t('{name}, {kind}. 누르면 그곳으로 가서 바로 재생합니다', { name: cleanName(c), kind: kindLabel(c) })}
-                    className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                    className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 max-md:min-h-[40px] rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       ${inView ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-200 hover:bg-white/[0.06]'}`}>
                     <span className="flex-1 min-w-0 flex flex-col leading-tight" title={camNameOrig(c) ? `${cleanName(c)}\n${c.name}` : cleanName(c)}>
                       <span className="truncate text-[12.5px]">{city === NEW_GROUP ? cleanName(c) : shortName(c, city)}</span>

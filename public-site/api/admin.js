@@ -3,9 +3,8 @@
 // GET ?what=user&sub=<계정>  한 사람: 가입 정보, 본 카메라·검색 기록(최근 묶음부터), 낸 추천과 처리 상태
 // GET ?what=suggestions      모든 추천(최근 순)
 // POST {action:'block'|'unblock'|'delete', sub}  차단·해제·계정 지우기 (모두 감사 기록)
-import { del } from '@vercel/blob';
 import { userFrom } from '../lib/session.js';
-import { audit, getJson, putJson, listPaths, json } from '../lib/store.js';
+import { audit, getJson, putJson, listPaths, delPaths, json } from '../lib/store.js';
 import { isAdmin, keyOf, blockedPath } from '../lib/admin.js';
 
 const tsOf = (p) => Number(p.split('/').pop().split('-')[0]) || 0;
@@ -100,14 +99,14 @@ export async function POST(req) {
     return json({ ok: true });
   }
   if (b.action === 'unblock') {
-    await del([blockedPath(sub)]).catch(() => {});
+    await delPaths([blockedPath(sub)]);
     await audit(req, 'admin_unblock', me, who);
     return json({ ok: true });
   }
   if (b.action === 'delete') {
     const k = keyOf(sub);
     const paths = [userPath(sub), `favs/${k}.json`, ...(await listPaths(`suggest-by/${k}/`, 2000)), ...(await listPaths(`activity/${k}/`, 20000))];
-    for (let i = 0; i < paths.length; i += 500) await del(paths.slice(i, i + 500)).catch(() => {});
+    await delPaths(paths);
     await audit(req, 'admin_delete_user', me, { ...who, removed: paths.length });
     return json({ ok: true, removed: paths.length });
   }

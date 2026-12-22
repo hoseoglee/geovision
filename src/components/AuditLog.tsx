@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 type Rec = { at: string; type: string; actor?: { name?: string; email?: string; provider?: string } | null; ip?: string; country?: string; city?: string; detail?: Record<string, unknown> };
 const LABEL: Record<string, string> = {
   signup: '가입', login: '로그인', logout: '로그아웃', login_failed: '로그인 실패', account_deleted: '계정 삭제',
-  suggest_submitted: '추천 접수', suggest_rate_limited: '추천 한도 초과', suggest_reviewed: '추천 심사', suggest_added: '추천 반영', release: '배포',
+  suggest_submitted: '추천 접수', cam_report: '카메라 문제 신고', suggest_rate_limited: '추천 한도 초과', suggest_reviewed: '추천 심사', suggest_added: '추천 반영', release: '배포',
 };
 // 상세 값을 사람이 읽는 말로 — 모르는 키는 그대로 둔다
 const KEY: Record<string, string> = { place: '장소', where: '위치', reason: '사유', landmark: '명소', cams: '카메라', names: '명소', note: '메모', provider: '로그인', error: '오류' };

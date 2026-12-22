@@ -105,3 +105,8 @@ select, input[type="text"], input[type="search"] {
   color: #e4e4e7;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); }
+
+/* 폰: 글자가 16px 보다 작은 입력칸을 누르면 iOS 가 화면을 확대해 버린다(2026-12-23) */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px !important; }
+}

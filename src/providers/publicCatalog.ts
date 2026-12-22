@@ -1,7 +1,9 @@
 // 공개판 카메라 목록 (2026-12-18) — 서버 /api/cctv/catalog 와 같은 응답을 브라우저에서 만든다.
-// 목록을 처음 열 때 색인(data/index.json, 이름·도시·나라·좌표만)을 한 번 받고,
+// 나라 목록·전체 대수는 작은 요약(data/catalog.json)만으로 보여 주고(2026-12-23 — 첫 화면에서 색인 3MB 를 받느라 5초 걸렸다),
+// 나라를 고르거나 검색할 때 색인(data/index.json.gz, 이름·도시·나라·좌표만)을 한 번 받고,
 // 카메라 줄이 필요할 때만 그 카메라가 있는 지역 조각에서 재생 정보를 찾아 붙인다(server/extcams.mjs catalog() 와 같은 규칙).
 import { PUBLIC_DATA } from '@/publicMode';
+import { fetchGzJson } from '@/lib/gz';
 import { isNewAt, resolvePublicCams, type ExtraCamRow } from './CCTVProvider';
 
 /** [id, 이름, 도시, 나라, 나라코드, 위도, 경도, 표시(1=관광 전경, 2=실시간 영상), 들어온 시각(초, 최근 3일 안에 새로 추가된 것만)] */
@@ -10,9 +12,8 @@ const SCENIC = 1, VIDEO = 2;
 let indexP: Promise<IndexRow[]> | null = null;
 function loadIndex(): Promise<IndexRow[]> {
   if (!indexP) {
-    indexP = fetch(`${PUBLIC_DATA}index.json`)
-      .then((r) => (r.ok ? r.json() as Promise<{ rows?: IndexRow[] }> : { rows: [] }))
-      .then((b) => b.rows || [])
+    indexP = fetchGzJson<{ rows?: IndexRow[] }>(`${PUBLIC_DATA}index.json.gz`)
+      .then((b) => { if (!b?.rows) throw new Error('색인 없음'); return b.rows; })
       .catch(() => { indexP = null; return []; });
   }
   return indexP;
@@ -34,7 +35,19 @@ async function itemsOf(rows: IndexRow[], max: number): Promise<ExtraCamRow[]> {
   return sorted.map((r) => { const c = byId.get(r[0]); const t = addedOf(r); return c && t ? { ...c, addedAt: t } : c; }).filter((c): c is ExtraCamRow => !!c);
 }
 
+type Summary = Record<'all' | 'scenic', { total: number; countries: CountryRow[] }>;
+let summaryP: Promise<Summary | null> | null = null;
+function loadSummary(): Promise<Summary | null> {
+  summaryP ??= fetch(`${PUBLIC_DATA}catalog.json`).then((r) => (r.ok ? r.json() as Promise<Summary> : null)).catch(() => null)
+    .then((s) => { if (!s) summaryP = null; return s; });
+  return summaryP;
+}
+
 export async function publicCatalog(q: URLSearchParams): Promise<CatalogResp | null> {
+  if (!q.get('cc') && !q.get('city') && !q.get('new') && !(q.get('q') || '').trim()) {
+    const s = (await loadSummary())?.[q.get('scope') === 'scenic' ? 'scenic' : 'all'];
+    if (s) return s;
+  }
   let list = await loadIndex();
   if (!list.length) return null;
   if (q.get('scope') === 'scenic') list = list.filter((r) => (r[7] & SCENIC) !== 0);

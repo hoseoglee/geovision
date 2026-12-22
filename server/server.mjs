@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { startFeeds, feeds, feedResponse, feedStatus } from './feeds.mjs';
 import { startExtraFeeds, EXTRA_FEEDS } from './feeds-extra.mjs';
+import { pubStoreRoute } from './pubstore.mjs';
 import { startKrFeeds, KR_FEEDS, krHlsProxy, krPubHlsProxy } from './feeds-kr.mjs';
 import { startIntel, setIntelLlm, topEvents, region, ask, historyEvents, historyCells } from './intel.mjs';
 import { imageryCompare, imageryImage } from './imagery.mjs';
@@ -390,6 +391,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/imagery/img') return await imageryImage(req, res, url);
     if (p === '/api/kr/hls') return await krHlsProxy(req, res, url);
     if (p === '/api/pub/hls') return await krPubHlsProxy(req, res, url);
+    if (p === '/api/pub/store') return await pubStoreRoute(req, res, json, readBody);
     if (p.startsWith('/api/cctv/names/')) return camNamesFile(res, p);
     if (p.startsWith('/api/cctv/') && await camStreamRoute(req, res, url, p, json)) return;
     if (p.startsWith('/api/cctv/') && await extCamsRoute(req, res, url, p, json)) return;

@@ -6,6 +6,7 @@ import { MULTI_MAX, clearMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleM
 import { cleanName } from './intel/common';
 import { camNameOrig, useCamNames } from '@/i18n/camNames';
 import CamPlayer from './CamPlayer';
+import CamActions from './CamActions';
 import { viewLoad } from '@/lib/viewLoad';
 import { getFavVer, isFav, subscribeFavs, toggleFav } from '@/providers/favorites';
 
@@ -146,6 +147,7 @@ export default function CCTVWall() {
                 className={`w-9 h-9 flex items-center justify-center rounded hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${isFav(c.id) ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}>
                 <Star size={14} fill={isFav(c.id) ? 'currentColor' : 'none'} aria-hidden="true" />
               </button>
+              <CamActions cctv={c} />
               <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={t('{name} 빼기', { name: cleanName(c) })}
                 className="w-10 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                 <X size={14} aria-hidden="true" />

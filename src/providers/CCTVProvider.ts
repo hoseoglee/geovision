@@ -3,6 +3,7 @@
 // Dynamic: Windy Webcams API v3 (by viewport bounding box)
 
 import { PUBLIC, PUBLIC_DATA, PUBLIC_TILE_DEG, tileKeyOf } from '@/publicMode';
+import { fetchGzJson } from '@/lib/gz';
 import { PUBLIC_CCTVS } from '../data/publicCCTVs';
 import { ensureCamNames } from '@/i18n/camNames';
 import { LOW_MEMORY_DEVICE } from '../utils/device';
@@ -714,11 +715,14 @@ export function getYtStatusSummary() { return ytStatusSummary; }
  *  서버는 다음 점검 때 이 카메라를 먼저 다시 보고, 확실한 실패(100·101·150)는 그때까지 목록에서 뺀다.
  *  이 브라우저에서도 확실한 실패는 바로 지구본에서 뺀다 — 같은 실패를 다시 누르지 않게. */
 const HIDE_CODES = new Set([100, 101, 150]);
+const ytReported = new Set<string>();
 export function reportYtFailure(cctv: CCTVData, videoId: string, code: number) {
-  // 공개판엔 신고를 받을 서버가 없다 — 이 브라우저에서만 숨긴다
-  if (!PUBLIC) fetch(`${import.meta.env.BASE_URL}api/cctv/report`, {
+  // 공개판은 /api/report → 처리기가 같은 신고 파일에 합친다(2026-12-23). 확실한 실패만, 한 화면에서 카메라마다 한 번
+  const skip = PUBLIC && (!HIDE_CODES.has(code) || ytReported.has(cctv.id));
+  ytReported.add(cctv.id);
+  if (!skip) fetch(PUBLIC ? '/api/report' : `${import.meta.env.BASE_URL}api/cctv/report`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: cctv.id, videoId, code }),
+    body: JSON.stringify({ kind: 'yt', id: cctv.id, videoId, code }),
   }).catch(() => { /* 신고 실패는 무시 — 정기 점검이 결국 잡는다 */ });
   if (HIDE_CODES.has(code)) {
     ytStatus = { ...ytStatus, [cctv.id]: [0, videoId, 0] };
@@ -845,16 +849,15 @@ export async function loadExtraCams(w: number, s: number, e: number, n: number):
   } catch { extraDone.delete(key); }
 }
 
-// ── 공개판: 서버 대신 정적 지역 조각(data/cams/{위도칸}_{경도칸}.json)을 읽는다 (2026-12-18) ──
+// ── 공개판: 서버 대신 정적 지역 조각(data/cams/{위도칸}_{경도칸}.json.gz)을 읽는다 (2026-12-18) ──
 // 조각 하나 = 2°×2° 안의 모든 카메라(라이브 먼저). 지도에는 조각마다 일부만 올리고(폰 메모리),
 // 목록에서 고른 카메라는 resolvePublicCam 으로 그 조각에서 전체 정보를 찾는다.
 const tileCache = new Map<string, Promise<ExtraCamRow[]>>();
 function publicTile(key: string): Promise<ExtraCamRow[]> {
   let p = tileCache.get(key);
   if (!p) {
-    p = fetch(`${PUBLIC_DATA}cams/${key}.json`)
-      .then((r) => (r.ok ? r.json() as Promise<{ items?: ExtraCamRow[] }> : { items: [] }))
-      .then((b) => b.items || [])
+    p = fetchGzJson<{ items?: ExtraCamRow[] }>(`${PUBLIC_DATA}cams/${key}.json.gz`)
+      .then((b) => b?.items || [])
       .catch(() => { tileCache.delete(key); return []; });
     tileCache.set(key, p);
     // 조각이 너무 많이 쌓이면 오래된 것부터 버린다(다시 필요하면 새로 받음)
@@ -931,7 +934,8 @@ async function loadItsCams() {
 loadItsCams();
 if (!PUBLIC) setInterval(loadItsCams, 20 * 60_000);
 
-(async () => {
+/** 유튜브 점검 결과를 받아 목록에 반영한 뒤 끝난다(실패해도 끝남) — 공유 주소로 카메라를 열 때 기다린다 */
+export const ytStatusReady: Promise<void> = (async () => {
   try {
     const res = await fetch(PUBLIC ? `${PUBLIC_DATA}status.json` : `${import.meta.env.BASE_URL}api/cctv/status`);
     if (!res.ok) return;
@@ -1064,12 +1068,14 @@ export function getCCTVCount(): number {
  *  바로 재생되는 것(유튜브·국내 실시간) → Windy → 정지화면 → 공식 페이지 연결 순. 재생 불가로 빠진 것은 제외. */
 const playRank = (c: CCTVData) => (c.hlsUrl || c.knpsAlias || c.embedUrl?.includes('youtube.com/embed/') ? 0 : c.source === 'windy' ? 1 : c.imageUrl || c.videoUrl ? 2 : 3);
 export function camsForLandmark(name: string): CCTVData[] {
-  const own = _allCCTVsSnapshot.filter((c) => _landmarkNameOf[c.id] === name).sort((a, b) => playRank(a) - playRank(b));
+  const lm = WORLD_LANDMARKS.find((l) => l.name === name);
+  const dist = (c: CCTVData) => (lm ? distanceKm(lm.lat, lm.lng, c.lat, c.lng) : 0);
+  // 같은 재생 방식이면 명소 바로 옆(1.5km 안) 카메라 먼저 — '광안대교'를 누르면 2.8km 떨어진 해운대가 먼저 나왔다(2026-12-23)
+  const away = (c: CCTVData) => (dist(c) > 1.5 ? 1 : 0);
+  const own = _allCCTVsSnapshot.filter((c) => _landmarkNameOf[c.id] === name).sort((a, b) => playRank(a) - playRank(b) || away(a) - away(b));
   if (own.length) return own;
   // 바로 비추는 카메라가 없으면 15km 안 주변 카메라(2026-12-19 — 폼페이·BGC 등이 목록에서 아예 안 보였다). 화면에 거리가 붙는다
   // 가까운 것부터(폼페이: 7.7km 캠이 13km 캠 뒤에 있었다)
-  const lm = WORLD_LANDMARKS.find((l) => l.name === name);
-  const dist = (c: CCTVData) => (lm ? distanceKm(lm.lat, lm.lng, c.lat, c.lng) : 0);
   return _allCCTVsSnapshot.filter((c) => NEAR_OF[c.id]?.includes(name)).sort((a, b) => playRank(a) - playRank(b) || dist(a) - dist(b));
 }
 

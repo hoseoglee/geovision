@@ -12,6 +12,7 @@ import {
 } from '@/providers/CCTVProvider';
 import CCTVAnalysis from './CCTVAnalysis';
 import { PUBLIC } from '@/publicMode';
+import CamActions from './CamActions';
 import { t, useLang } from '@/i18n/publicI18n';
 import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 import HlsVideo from './HlsVideo';
@@ -164,6 +165,7 @@ export default function CCTVViewer() {
           >
             <Star size={15} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
+          <CamActions cctv={cctv} />
           <button
             type="button"
             onClick={() => setMinimized(!minimized)}

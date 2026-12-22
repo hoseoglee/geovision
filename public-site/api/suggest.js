@@ -2,6 +2,7 @@
 // POST: 새 추천 (하루 5건까지) / GET: 내가 낸 추천과 처리 상태
 // 심사·추가는 max 의 scripts/suggest-worker.mjs 가 10분마다 이 저장소를 읽어 한다.
 import { userFrom } from '../lib/session.js';
+import { isBlocked } from '../lib/admin.js';
 import { audit, getJson, putJson, listPaths, json, rid, reqInfo } from '../lib/store.js';
 
 const DAY_LIMIT = 5;
@@ -11,7 +12,11 @@ const unlimited = (u) => !!u.email && UNLIMITED.has(String(u.email).toLowerCase(
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const keyOf = (sub) => sub.replace(/[^a-zA-Z0-9_-]/g, '_');
 
-export async function GET(req) {
+const down = (e) => { console.error('추천 저장소', e?.message); return json({ error: 'store unavailable' }, 503); };
+export const GET = (req) => getMine(req).catch(down);
+export const POST = (req) => submit(req).catch(down);
+
+async function getMine(req) {
   const u = await userFrom(req);
   if (!u) return json({ error: 'login required' }, 401);
   const idx = await listPaths(`suggest-by/${keyOf(u.sub)}/`, 200);
@@ -21,9 +26,10 @@ export async function GET(req) {
   return json({ items, limit: unlimited(u) ? null : DAY_LIMIT });
 }
 
-export async function POST(req) {
+async function submit(req) {
   const u = await userFrom(req);
   if (!u) return json({ error: 'login required' }, 401);
+  if (await isBlocked(u)) return json({ error: 'blocked' }, 403);
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
   const place = clean(b.place, 120);
