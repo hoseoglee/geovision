@@ -1,5 +1,8 @@
 import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
-import { Minus, Square, Star, X } from 'lucide-react';
+import { Minus, Square, Star, X, Maximize2 } from 'lucide-react';
+import { useFullscreen } from '@/lib/fullscreen';
+import FullscreenExit from './FullscreenExit';
+import SunBadge from './SunBadge';
 import {
   getSelectedCCTV,
   subscribeSelectedCCTV,
@@ -53,6 +56,7 @@ function clampPos(p: { x: number; y: number }, w: number) {
 
 /** CCTV Live Stream overlay — draggable floating panel */
 export default function CCTVViewer() {
+  const fs = useFullscreen<HTMLDivElement>();
   useLang();
   useCamNames();
   const cctv = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV, getSelectedCCTV);
@@ -127,9 +131,10 @@ export default function CCTVViewer() {
   const ytId = youtubeIdOf(cctv.embedUrl);
   const hasPlayer = isWindy && cctv.embedUrl?.includes('webcams.windy.com');
 
+  const vw = fs.size?.w ?? size.width, vh = fs.size?.h ?? size.height;
   return (
     <div
-      className="fixed z-[60] font-mono"
+      className={`fixed font-mono ${fs.fill ? 'z-[100]' : 'z-[60]'}`}
       style={{ left: pos.x, top: pos.y, width: size.width }}
     >
       {/* Header — drag handle */}
@@ -165,6 +170,8 @@ export default function CCTVViewer() {
           >
             <Star size={15} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
+          {!minimized && <button type="button" onClick={fs.enter} title={t('전체화면으로 보기')} aria-label={t('전체화면으로 보기')}
+            className="w-9 h-9 -my-1.5 flex items-center justify-center rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/10"><Maximize2 size={14} aria-hidden="true" /></button>}
           <CamActions cctv={cctv} />
           <button
             type="button"
@@ -190,22 +197,24 @@ export default function CCTVViewer() {
       {/* Video/Image area */}
       {!minimized && (
         <div className="bg-black border border-emerald-500/40 border-t-0 rounded-b overflow-hidden">
+          <div ref={fs.ref} className={fs.fill ? 'fixed inset-0 z-20 bg-black' : 'relative bg-black'}>
+          {fs.size && <FullscreenExit onClick={fs.exit} />}
           {cctv.knpsAlias ? (
             // 국립공원공단 — WebRTC(공단 재생 스크립트)
-            <KnpsVideo key={cctv.id} alias={cctv.knpsAlias} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
+            <KnpsVideo key={cctv.id} alias={cctv.knpsAlias} width={vw} height={vh} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.hlsUrl ? (
             // 국내 ITS CCTV — HLS 실시간(서버 프록시 경유)
-            <HlsVideo key={cctv.id} src={cctv.hlsUrl} badge={cctv.liveBadge} width={size.width} height={size.height} title={`CCTV: ${camName(cctv)}`} />
+            <HlsVideo key={cctv.id} src={cctv.hlsUrl} badge={cctv.liveBadge} width={vw} height={vh} title={`CCTV: ${camName(cctv)}`} />
           ) : cctv.imageUrl || cctv.videoUrl || (cctv.pageUrl && !cctv.embedUrl) ? (
             // 공공 교통 카메라·EarthCam·Skyline — 정지화면(30초 갱신)/짧은 영상 조각 + 원본 링크
-            <SnapshotView key={cctv.id} cctv={cctv} width={size.width} height={size.height} />
+            <SnapshotView key={cctv.id} cctv={cctv} width={vw} height={vh} />
           ) : hasPlayer ? (
             // Windy player embed (timelapse)
             <iframe
               key={cctv.id}
               src={windyPlayerUrl(cctv.embedUrl!)}
-              width={size.width}
-              height={size.height}
+              width={vw}
+              height={vh}
               allow="autoplay"
               className="block"
               title={`CCTV: ${camName(cctv)}`}
@@ -216,10 +225,10 @@ export default function CCTVViewer() {
               <img
                 src={cctv.thumbnailUrl}
                 alt={camName(cctv)}
-                width={size.width}
-                height={size.height}
+                width={vw}
+                height={vh}
                 className="block object-cover"
-                style={{ width: size.width, height: size.height }}
+                style={{ width: vw, height: vh }}
                 onError={() => setImgError(true)}
               />
               <div className="absolute bottom-2 right-2 flex gap-1">
@@ -242,8 +251,8 @@ export default function CCTVViewer() {
               <YouTubeLive
                 key={cctv.id}
                 videoId={ytId}
-                width={size.width}
-                height={size.height}
+                width={vw}
+                height={vh}
                 title={`CCTV: ${camName(cctv)}`}
                 onFail={(code) => { setYtFailed(true); reportYtFailure(cctv, ytId, code); }}
                 onRetry={() => setYtFailed(false)}
@@ -258,8 +267,8 @@ export default function CCTVViewer() {
               <iframe
                 key={cctv.id}
                 src={withSound(cctv.embedUrl)}
-                width={size.width}
-                height={size.height}
+                width={vw}
+                height={vh}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                 allowFullScreen
                 className="block"
@@ -272,6 +281,7 @@ export default function CCTVViewer() {
               )}
             </div>
           )}
+          </div>
           {/* Bottom info bar */}
           <div className="flex items-center justify-between px-3 py-1.5 bg-zinc-900/95">
             <div className="flex items-center gap-2">
@@ -281,6 +291,7 @@ export default function CCTVViewer() {
               <span className="text-zinc-600 text-[9px]">
                 {cctv.lat.toFixed(3)}, {cctv.lng.toFixed(3)}
               </span>
+              <SunBadge lat={cctv.lat} lng={cctv.lng} />
             </div>
             <span className={`tracking-wider ${isWindy ? 'text-[8px] text-purple-400/70' : ytId && ytFailed ? 'text-[9px] text-zinc-400' : 'text-[8px] text-emerald-400/70'}`}>
               {isWindy ? 'WINDY' : cctv.imageUrl ? (cctv.provider || cctv.source).toUpperCase() : ytId && ytFailed ? t('연결 끊김') : t('실시간')}

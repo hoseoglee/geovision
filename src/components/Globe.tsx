@@ -335,6 +335,13 @@ export default function Globe() {
     // Expose viewer for debugging
     (window as any).__cesiumViewer = viewer;
 
+    // 공개판: 처음 보이는 곳을 보는 사람 쪽으로(2026-12-23) — 예전엔 어디서 열어도 미국이 나왔다. 위치 권한 없이 시간대로 어림한다
+    if (PUBLIC) {
+      const south = /^(Australia|Antarctica)\/|Auckland|Sao_Paulo|Buenos_Aires|Santiago|Montevideo|Johannesburg/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+      const lng = Math.max(-179, Math.min(179, -new Date().getTimezoneOffset() / 4));
+      viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(lng, south ? -20 : 25, 20_000_000) });
+    }
+
     viewer.scene.globe.enableLighting = true;
     viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#0a1628');
 

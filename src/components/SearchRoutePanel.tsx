@@ -20,6 +20,7 @@ import { camsAlongRoute, findRoute, geocode, samplePoints, type Place, type Rout
 import { getLang, t, useLang } from '@/i18n/publicI18n';
 import { camName, camNameOrig, trName, useCamNames } from '@/i18n/camNames';
 import { trackSearch, trackRoute } from '@/lib/activity';
+import { PLACE_SEARCH } from '@/lib/placeSearch';
 
 /** 장소 주변으로 보는 반경과 경로 양옆 폭(km) */
 const SEARCH_RADIUS_KM = 30;
@@ -170,8 +171,8 @@ export default function SearchRoutePanel() {
     void loadNearbyCams(p.lat, p.lng, SEARCH_RADIUS_KM);
   }, [setCameraTarget]);
 
-  const doSearch = async (e: FormEvent) => {
-    e.preventDefault();
+  const doSearch = async (e: FormEvent) => { e.preventDefault(); await runSearch(q); };
+  const runSearch = async (q: string) => {
     if (!q.trim() || busy) return;
     setBusy('search'); setError(''); setCandidates([]); setPlace(null);
     try {
@@ -184,6 +185,15 @@ export default function SearchRoutePanel() {
       setError(t('장소 검색 서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'));
     } finally { setBusy(null); }
   };
+
+  // 카메라 목록에서 못 찾은 말이 넘어오면 바로 찾는다(lib/placeSearch)
+  const runRef = useRef(runSearch);
+  runRef.current = runSearch;
+  useEffect(() => {
+    const on = (e: Event) => { const v = String((e as CustomEvent).detail || ''); setMode('search'); setQ(v); void runRef.current(v); };
+    window.addEventListener(PLACE_SEARCH, on);
+    return () => window.removeEventListener(PLACE_SEARCH, on);
+  }, []);
 
   const resolve = async (text: string, mine: string): Promise<Place> => {
     if (!text.trim()) {
@@ -284,7 +294,7 @@ export default function SearchRoutePanel() {
         </form>
       )}
 
-      <div className="overflow-y-auto px-2 pb-2 min-h-0" aria-live="polite">
+      <div className="overflow-y-auto [color-scheme:dark] px-2 pb-2 min-h-0" aria-live="polite">
         {error && <p className="px-2 py-2 text-[13px] text-amber-200">{error}</p>}
         {!error && !hasResult && !busy && (
           <p className="px-2 py-2 text-[12.5px] text-zinc-400">

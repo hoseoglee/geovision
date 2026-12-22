@@ -46,7 +46,7 @@ async function geocodeRaw(q: string, lang: string): Promise<Place[]> {
     if (rows.length) {
       return rows.map((r) => {
         const parts = r.display_name.split(',').map((s) => s.trim());
-        return { name: r.name || parts[0], detail: parts.slice(1, 4).join(', '), lat: +r.lat, lng: +r.lon };
+        return { name: r.name || parts[0], detail: parts.slice(1).filter((s) => !/^(지하|B)?[\d\s-]+$/i.test(s)).slice(0, 3).join(', '), lat: +r.lat, lng: +r.lon };
       });
     }
   } catch { /* Nominatim 막힘·시간 초과 → Photon */ }

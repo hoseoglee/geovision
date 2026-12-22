@@ -7,7 +7,7 @@ import { cleanName } from './intel/common';
 import { camLink } from '@/lib/camLink';
 import type { CCTVData } from '@/providers/CCTVProvider';
 
-const BTN = 'min-w-9 h-9 max-md:min-w-10 max-md:h-10 flex items-center justify-center rounded text-zinc-500 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300';
+const BTN = 'min-w-9 h-9 max-md:min-w-10 max-md:h-10 flex items-center justify-center rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300';
 const REASONS: [string, string][] = [
   ['no_video', '화면이 안 나와요'], ['wrong_place', '위치나 이름이 달라요'], ['privacy', '사적인 공간이 보여요'], ['other', '다른 문제예요'],
 ];

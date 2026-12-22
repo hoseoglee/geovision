@@ -146,6 +146,21 @@ for (const [id, e] of Object.entries(st.cameras || {})) {
 }
 fs.writeFileSync(path.join(dataDir, 'status.json'), JSON.stringify({ updatedAt: st.updatedAt || 0, summary: { ...(st.summary || {}), reportedHidden: hidden }, cameras: status }));
 
+// 가입 전 첫 화면 '지금 이곳'(2026-12-23) — 점검에서 살아 있는 유명한 곳만. 곳마다 앞에서부터 되는 것 하나. 이름은 landing/i18n.js 의 pv_<key>
+const PREVIEW = {
+  gwangan: ['busan-gwangandaegyo-1', 'busan-gwangandaegyo-4'],
+  times: ['nyc-1560-broadway', 'nyc-1540-broadway', 'nyc-times-square-express'],
+  fuji: ['jp-mt-fuji'],
+  niagara: ['niagara-falls-earthcam-live-niagara-falls'], // '…live-cam-2' 는 바뀐 방송이 폭포가 아니라 주택가를 비춘다
+  asakusa: ['tokyo-asakusa'],
+};
+const preview = Object.entries(PREVIEW).map(([key, ids]) => {
+  const id = ids.find((i) => { const e = st.cameras?.[i]; return e && status[i][0] && e.live && (e.useId === e.origId || (e.match ?? 0) >= 0.5); });
+  return id && { key, v: status[id][1] };
+}).filter(Boolean).slice(0, 4);
+fs.writeFileSync(path.join(OUT, '..', 'preview.json'), JSON.stringify({ items: preview }));
+stats.preview = preview.length;
+
 // 뉴스·라디오 (2026-12-18) — 서버 중계(px=1: http 주소·CORS 막힌 HLS·UA/리퍼러 필요)가 없어도 브라우저가 바로 여는 것만
 const radioDb = read('radio.json', { stations: [] });
 const radio = (radioDb.stations || []).filter((s) => !s.px);
