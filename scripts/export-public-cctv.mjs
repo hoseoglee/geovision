@@ -2,14 +2,16 @@
 // 공개판(Vercel) 카메라 데이터 내보내기 (2026-12-18)
 // max 의 GeoVision 상태 폴더(extcams.json·live_cams.json·cam_sniff.json·cctv_status.json)를 읽어
 // 서버 없이 브라우저가 바로 읽는 정적 파일로 만든다.
-//   <out>/data/cams/{위도칸}_{경도칸}.json  2°×2° 지역 조각 — 그 안의 모든 카메라(재생 주소 포함)
-//   <out>/data/index.json                   목록·검색용 색인(이름·도시·나라·좌표만)
+//   <out>/data/cams/{위도칸}_{경도칸}.json.gz  2°×2° 지역 조각 — 그 안의 모든 카메라(재생 주소 포함)
+//   <out>/data/index.json.gz                목록·검색용 색인(이름·도시·나라·좌표만)
+//   <out>/data/catalog.json                 나라별 대수 요약(첫 화면·나라 목록용, 몇 KB)
 //   <out>/data/status.json                  유튜브 재생 점검 결과(끝난 라이브 교체·재생 불가 숨김)
 //   <out>/data/meta.json                    갱신 시각·개수
 // 서버 중계가 있어야만 재생되는 것(원본 사이트 HLS 토큰·서버가 주소를 새로 받는 사진)은 원본 링크만 남긴다.
 // 사용: node scripts/export-public-cctv.mjs <상태폴더> <출력폴더>
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const STATE = process.argv[2] || process.env.GV_STATE_DIR || path.join(process.env.HOME, '.anima/state/geovision');
 const OUT = process.argv[3];
@@ -88,6 +90,8 @@ const NOT_SIGHT_RE = /監視局|監視カメラ|태양광|발전소|solar (farm|
 const isScenic = (r) => SCENIC_SRC.has(r.src) || (r.src === 'livecams' && LIVE_SCENIC.has(r.kind) && !NOT_SIGHT_RE.test(r.name || ''));
 const tileOf = (r) => `${Math.floor(r.lat / TILE)}_${Math.floor(r.lng / TILE)}`;
 
+// 조각·색인은 gzip 으로(2026-12-23) — 배포 폴더가 97MB 로 무료 한도 100MB 에 거의 닿았다. 브라우저가 푼다(src/lib/gz.ts)
+const writeGz = (f, obj) => fs.writeFileSync(f, zlib.gzipSync(JSON.stringify(obj), { level: 9 }));
 const dataDir = path.join(OUT, 'data');
 const camsDir = path.join(dataDir, 'cams');
 fs.rmSync(camsDir, { recursive: true, force: true });
@@ -98,7 +102,7 @@ for (const r of rows) { const k = tileOf(r); if (!tiles.has(k)) tiles.set(k, [])
 for (const [k, list] of tiles) {
   // 라이브(영상) 먼저 — 브라우저가 지도에 일부만 올릴 때 영상이 밀려나지 않게
   list.sort((a, b) => Number(hasVideo(b)) - Number(hasVideo(a)));
-  fs.writeFileSync(path.join(camsDir, `${k}.json`), JSON.stringify({ items: list }));
+  writeGz(path.join(camsDir, `${k}.json.gz`), { items: list });
 }
 
 // 새로 추가된 카메라(최근 3일, server/firstSeen.mjs 와 같은 기준)만 9번째 칸에 들어온 시각(초) — 목록 맨 위 '새로 추가'용.
@@ -119,7 +123,14 @@ for (let i = 0; i < index.length; i++) {
   const r = rows[i], ix = index[i];
   if (`${Math.floor(ix[5] / TILE)}_${Math.floor(ix[6] / TILE)}` !== tileOf(r)) { ix[5] = r.lat; ix[6] = r.lng; }
 }
-fs.writeFileSync(path.join(dataDir, 'index.json'), JSON.stringify({ rows: index }));
+writeGz(path.join(dataDir, 'index.json.gz'), { rows: index });
+fs.rmSync(path.join(dataDir, 'index.json'), { force: true }); // 예전 형식
+const summary = (list) => {
+  const m = new Map();
+  for (const r of list) { const e = m.get(r[4]) || { cc: r[4], n: 0, video: 0 }; e.n++; if (r[7] & 2) e.video++; m.set(r[4], e); }
+  return { total: list.length, countries: [...m.values()].sort((a, b) => b.n - a.n) };
+};
+fs.writeFileSync(path.join(dataDir, 'catalog.json'), JSON.stringify({ all: summary(index), scenic: summary(index.filter((r) => r[7] & 1)) }));
 
 // 유튜브 재생 점검 결과 — server.mjs cctvStatus() 와 같은 규칙(확실한 실패 신고는 다음 점검까지 숨김)
 const HIDE_CODES = new Set([100, 101, 150]);

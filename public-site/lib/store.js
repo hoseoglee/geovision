@@ -1,37 +1,34 @@
-// 비공개 Vercel Blob 저장소 — 가입자·추가 요청·감사 기록. (공개 URL 없음, 쓰기 키가 있어야 읽는다)
-// max 의 scripts/suggest-worker.mjs 가 같은 저장소를 읽고 심사 결과를 돌려 쓴다.
-import { put, list, get } from '@vercel/blob';
+// 공개판 저장소 — 가입자·추가 요청·이용 기록·감사 기록. 실제 파일은 max 의 GeoVision 서버가 보관한다(server/pubstore.mjs).
+// 2026-12-23: Vercel Blob 무료 한도(월 2,000회) 초과로 저장소가 정지돼 옮겼다. 부르는 방법(putJson·getJson·listPaths)은 그대로다.
+// 읽기 실패와 '없음'을 구분한다 — 실패는 예외, 없음은 null (실패를 빈 목록으로 보여 주면 잃어버린 것처럼 보인다).
+import crypto from 'node:crypto';
 
-const OPT = { access: 'private', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true };
+const URL_ = process.env.GV_STORE_URL || 'https://anima-hermes.duckdns.org/geovision/api/pub/store';
 
-export async function putJson(path, obj) {
-  await put(path, JSON.stringify(obj), OPT);
+async function call(op) {
+  const secret = process.env.GV_RELAY_SECRET;
+  if (!secret) throw new Error('GV_RELAY_SECRET 미설정');
+  const body = JSON.stringify(op);
+  const ts = String(Date.now());
+  const sig = crypto.createHmac('sha256', secret).update(`store.${ts}.${body}`).digest('base64url');
+  const r = await fetch(URL_, {
+    method: 'POST', body, signal: AbortSignal.timeout(6000),
+    headers: { 'content-type': 'application/json', 'x-gv-ts': ts, 'x-gv-sig': sig },
+  });
+  if (!r.ok) throw new Error(`저장소 ${op.op} ${r.status}`);
+  return r.json();
 }
 
-export async function getJson(path) {
-  try {
-    const r = await get(path, { access: 'private' });
-    if (!r || !r.stream) return null;
-    return JSON.parse(await new Response(r.stream).text());
-  } catch {
-    return null;
-  }
-}
-
-export async function listPaths(prefix, limit = 1000) {
-  const out = [];
-  let cursor;
-  do {
-    const r = await list({ prefix, cursor, limit: Math.min(1000, limit - out.length) });
-    for (const b of r.blobs) out.push(b.pathname);
-    cursor = r.hasMore ? r.cursor : undefined;
-  } while (cursor && out.length < limit);
-  return out;
+export async function putJson(path, data) { await call({ op: 'put', path, data }); }
+export async function getJson(path) { return (await call({ op: 'get', path })).data ?? null; }
+export async function listPaths(prefix, limit = 1000) { return (await call({ op: 'list', prefix, limit })).paths || []; }
+export async function delPaths(paths) {
+  for (let i = 0; i < paths.length; i += 500) await call({ op: 'del', paths: paths.slice(i, i + 500) });
 }
 
 export function rid(n = 10) {
   const a = 'abcdefghijkmnpqrstuvwxyz23456789';
-  const b = crypto.getRandomValues(new Uint8Array(n));
+  const b = globalThis.crypto.getRandomValues(new Uint8Array(n));
   return [...b].map((x) => a[x % a.length]).join('');
 }
 

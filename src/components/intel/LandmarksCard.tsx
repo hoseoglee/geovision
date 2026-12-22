@@ -4,7 +4,7 @@ import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
 import { WORLD_LANDMARKS } from '@/data/landmarkCCTVs';
 import { EXTRA_LANDMARKS } from '@/data/officialLandmarkCams';
-import { MULTI_MAX, isNewAt, landmarkNameOf, setMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
+import { MULTI_MAX, isNewAt, landmarkNameOf, setMultiCCTVs, viewingCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV, camsForLandmark, distanceKm, getAllCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeAllCCTVs, subscribeSelectedCCTV } from '@/providers/CCTVProvider';
 import { flyTo, useIntelStore } from '@/store/useIntelStore';
 import { useAppStore } from '@/store/useAppStore';
 import { MenuCardItem } from './SideCard';
@@ -60,7 +60,7 @@ export function LandmarksLauncher() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => pick(id)}
-            className={`py-1.5 rounded-md text-[12px] whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${tab === id ? 'bg-zinc-100 text-zinc-900 font-medium' : 'text-zinc-400 hover:text-zinc-100'}`}
+            className={`py-1.5 max-md:min-h-[40px] rounded-md text-[12px] whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${tab === id ? 'bg-zinc-100 text-zinc-900 font-medium' : 'text-zinc-400 hover:text-zinc-100'}`}
           >
             {label}
           </button>
@@ -81,7 +81,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
   const [q, setQ] = useState('');
   useTrackTyping(q, 'landmarks');
   // 카드를 다시 열어도 지금 재생 중인 명소가 보이게(기억)
-  const [currentName, setCurrentName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
+  const [lastName, setLastName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
   const setMapFocus = useAppStore((s) => s.setMapFocus);
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
 
@@ -100,10 +100,18 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
   }, [list, q, limit, lang]);
 
   // 카메라가 여러 대인 명소는 펼쳐서 한 대씩 골라 본다(2026-12-12 사용자 요청)
-  const [openName, setOpenName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
+  const [openName, setOpenName] = useState<string | null>(() => (viewingCCTVs().length ? localStorage.getItem('gv.landmarkPlaying') : null));
   const playing = useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV);
   const multi = useSyncExternalStore(subscribeMultiCCTVs, getMultiCCTVs);
   const [fullMsg, setFullMsg] = useState(false);
+  // 마지막에 누른 명소의 카메라가 실제로 떠 있을 때만 '재생 중' — 새로고침하거나 창을 닫아도 그대로 남아 있었다(2026-12-23)
+  const currentName = useMemo(() => {
+    const l = lastName ? list.find((x) => x.name === lastName) : undefined;
+    if (!l) return null;
+    const ids = new Set(camsOf(l).map((c) => c.id));
+    return viewingCCTVs().some((c) => ids.has(c.id)) ? l.name : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastName, list, multi, playing]);
 
   const play = (l: Lm, cam: CCTVData | undefined) => {
     // 카메라 좌표가 틀린 경우가 있어(예: 타임스스퀘어 '1560 Broadway View'가 브루클린 좌표) 명소에서 1.5km 넘으면 명소로 간다
@@ -111,7 +119,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
     flyTo({ lat: near ? cam!.lat : l.lat, lng: near ? cam!.lng : l.lng, altKm: 4 });
     setMapFocus({ id: `landmark:${l.name}`, lat: l.lat, lng: l.lng, label: trName(l.name) });
     if (cam) setMultiCCTVs([cam]);
-    setCurrentName(l.name);
+    setLastName(l.name);
     localStorage.setItem('gv.landmarkPlaying', l.name);
   };
   const go = (l: Lm) => {
@@ -149,7 +157,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                     type="button"
                     onClick={() => go(l)}
                     aria-label={t(l.far ? '{name}, 바로 비추는 카메라는 없고 주변 카메라 {n}대. 누르면 그곳으로 가서 바로 재생합니다' : '{name}, 카메라 {n}대. 누르면 그곳으로 가서 바로 재생합니다', { name: trName(l.name), n: l.n })}
-                    className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                    className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 max-md:min-h-[44px] rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                       ${currentName === l.name ? 'bg-amber-300/15 border-amber-300/50' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'}`}
                   >
                     {currentName === l.name
@@ -164,7 +172,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                       onClick={() => setOpenName(openName === l.name ? null : l.name)}
                       aria-expanded={openName === l.name}
                       aria-label={t(openName === l.name ? '{name} 카메라 {n}대 접기' : '{name} 카메라 {n}대 펼쳐서 고르기', { name: trName(l.name), n: l.n })}
-                      className="w-8 shrink-0 flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+                      className="w-8 max-md:w-11 shrink-0 flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
                     >
                       <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openName === l.name ? 'rotate-180' : ''}`} />
                     </button>
@@ -189,7 +197,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                             aria-checked={checked}
                             aria-label={t(checked ? '{name} 동시 보기에 빼기' : '{name} 동시 보기에 더하기', { name: cleanName(c) })}
                             onClick={() => setFullMsg(!toggleMultiCCTV(c))}
-                            className="w-8 h-8 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
+                            className="w-8 h-8 max-md:w-10 max-md:h-10 -my-1 shrink-0 flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
                           >
                             {/* 보이는 네모는 작게, 누르는 영역은 넓게(폰 손가락) */}
                             <span className={`w-5 h-5 flex items-center justify-center rounded border transition-colors
@@ -201,7 +209,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
                             type="button"
                             onClick={() => setFullMsg(!toggleMultiCCTV(c))}
                             aria-current={checked || undefined}
-                            className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
+                            className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1 max-md:min-h-[40px] rounded-md text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                               ${checked ? 'bg-amber-300/15 text-amber-100' : 'text-zinc-300 hover:bg-white/[0.06]'}`}
                           >
                             <span className="text-[11px] text-zinc-500 w-4 shrink-0 text-right">{k + 1}</span>

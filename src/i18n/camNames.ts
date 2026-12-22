@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { PUBLIC, PUBLIC_DATA } from '@/publicMode';
+import { fetchGzJson } from '@/lib/gz';
 import { getLang, onLangChange } from './publicI18n';
 
 /**
@@ -27,20 +28,7 @@ function notify() {
   notifyTimer = setTimeout(() => { notifyTimer = null; version++; listeners.forEach((f) => f()); }, 120);
 }
 
-async function fetchDict(url: string): Promise<Record<string, string> | null> {
-  try {
-    const r = await fetch(url);
-    if (!r.ok) return null;
-    const buf = new Uint8Array(await r.arrayBuffer());
-    // 서버가 이미 풀어서 줬으면(Content-Encoding) 그대로, gzip 그대로면 브라우저에서 푼다
-    if (buf[0] === 0x1f && buf[1] === 0x8b) {
-      if (typeof DecompressionStream === 'undefined') return null;
-      const text = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-      return JSON.parse(text);
-    }
-    return JSON.parse(new TextDecoder().decode(buf));
-  } catch { return null; }
-}
+const fetchDict = (url: string) => fetchGzJson<Record<string, string>>(url).catch(() => null);
 
 function loadBlock(key: string): Promise<void> {
   if (loaded.has(key)) return Promise.resolve();

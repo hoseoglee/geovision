@@ -422,4 +422,20 @@ export const DICT: Record<string, Row> = {
   '최근 3일 · {n}대 · 최근 것부터': ['Last 3 days · {n} · newest first', '直近3日 · {n}台 · 新しい順', '最近 3 天 · {n} 个 · 最新在前', '最近 3 天 · {n} 台 · 最新在前', 'Últimos 3 días · {n} · más recientes primero', '3 derniers jours · {n} · les plus récentes d’abord', 'Letzte 3 Tage · {n} · neueste zuerst', 'Últimos 3 dias · {n} · mais recentes primeiro', '3 ngày qua · {n} · mới nhất trước'],
   '{d} 추가': ['Added {d}', '{d} 追加', '{d} 新增', '{d} 新增', 'Añadida el {d}', 'Ajoutée le {d}', 'Hinzugefügt am {d}', 'Adicionada em {d}', 'Thêm ngày {d}'],
   '새로 추가된 명소': ['Newly added landmarks', '新しく追加された名所', '新增名胜', '新增名勝', 'Lugares añadidos recientemente', 'Sites récemment ajoutés', 'Neu hinzugefügte Sehenswürdigkeiten', 'Pontos turísticos adicionados recentemente', 'Địa danh mới thêm'],
+
+  // ── 공유·문제 알리기 (2026-12-23) ──
+  '공유하기': ['Share', '共有', '分享', '分享', 'Compartir', 'Partager', 'Teilen', 'Compartilhar', 'Chia sẻ'],
+  '{name} 공유하기': ['Share {name}', '{name} を共有', '分享 {name}', '分享 {name}', 'Compartir {name}', 'Partager {name}', '{name} teilen', 'Compartilhar {name}', 'Chia sẻ {name}'],
+  '링크를 복사했습니다': ['Link copied', 'リンクをコピーしました', '已复制链接', '已複製連結', 'Enlace copiado', 'Lien copié', 'Link kopiert', 'Link copiado', 'Đã sao chép liên kết'],
+  '링크를 복사하지 못했습니다': ['Could not copy the link', 'リンクをコピーできませんでした', '无法复制链接', '無法複製連結', 'No se pudo copiar el enlace', 'Impossible de copier le lien', 'Link konnte nicht kopiert werden', 'Não foi possível copiar o link', 'Không thể sao chép liên kết'],
+  '문제 알리기': ['Report a problem', '問題を報告', '报告问题', '回報問題', 'Informar de un problema', 'Signaler un problème', 'Problem melden', 'Relatar um problema', 'Báo sự cố'],
+  '{name} 문제 알리기': ['Report a problem with {name}', '{name} の問題を報告', '报告 {name} 的问题', '回報 {name} 的問題', 'Informar de un problema con {name}', 'Signaler un problème avec {name}', 'Problem mit {name} melden', 'Relatar um problema com {name}', 'Báo sự cố với {name}'],
+  '어떤 문제인가요?': ['What is wrong?', 'どのような問題ですか？', '是什么问题？', '是什麼問題？', '¿Cuál es el problema?', 'Quel est le problème ?', 'Was ist das Problem?', 'Qual é o problema?', 'Sự cố là gì?'],
+  '화면이 안 나와요': ['No picture', '映像が出ない', '没有画面', '沒有畫面', 'No se ve la imagen', 'Pas d’image', 'Kein Bild', 'Sem imagem', 'Không có hình'],
+  '위치나 이름이 달라요': ['Wrong place or name', '場所や名前が違う', '位置或名称不对', '位置或名稱不對', 'Lugar o nombre incorrecto', 'Lieu ou nom incorrect', 'Ort oder Name ist falsch', 'Local ou nome incorreto', 'Sai vị trí hoặc tên'],
+  '사적인 공간이 보여요': ['Shows a private space', '私的な空間が映っている', '拍到了私人空间', '拍到了私人空間', 'Muestra un espacio privado', 'Montre un espace privé', 'Zeigt einen privaten Bereich', 'Mostra um espaço privado', 'Hiển thị không gian riêng tư'],
+  '다른 문제예요': ['Something else', 'その他の問題', '其他问题', '其他問題', 'Otro problema', 'Autre problème', 'Etwas anderes', 'Outro problema', 'Vấn đề khác'],
+  '보내기': ['Send', '送信', '发送', '傳送', 'Enviar', 'Envoyer', 'Senden', 'Enviar', 'Gửi'],
+  '알려 주셔서 고맙습니다. 확인하겠습니다.': ['Thank you. We will look into it.', 'ご報告ありがとうございます。確認いたします。', '感谢您的反馈，我们会核实。', '感謝您的回報，我們會確認。', 'Gracias por avisar. Lo revisaremos.', 'Merci, nous allons vérifier.', 'Danke. Wir sehen uns das an.', 'Obrigado. Vamos verificar.', 'Cảm ơn bạn. Chúng tôi sẽ kiểm tra.'],
+  '공유된 카메라를 찾지 못했습니다. 방송이 끝났거나 목록에서 빠졌습니다.': ['We could not find the shared camera. It may have ended or been removed.', '共有されたカメラが見つかりません。配信が終了したか、一覧から外れました。', '找不到分享的摄像头，可能已结束直播或已被移除。', '找不到分享的攝影機，可能已結束直播或已被移除。', 'No encontramos la cámara compartida. Puede que haya terminado o se haya retirado.', 'Caméra partagée introuvable. Elle est peut-être terminée ou a été retirée.', 'Die geteilte Kamera wurde nicht gefunden. Sie ist beendet oder wurde entfernt.', 'Não encontramos a câmera compartilhada. Ela pode ter terminado ou sido removida.', 'Không tìm thấy camera được chia sẻ. Có thể đã kết thúc hoặc bị gỡ.'],
 };

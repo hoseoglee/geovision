@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     name: 'public-html',
     transformIndexHtml: (html: string) => isPublic
       ? html.replace('<title>GeoVision</title>', '<title>GeoVision — 전 세계 공개 카메라 지도</title>\n    <meta name="description" content="전 세계 정부·도로청·관광 웹캠과 유튜브 라이브캠 13만여 대를 3D 지구본 위에서 바로 봅니다." />')
-          .replace(/<link rel="manifest"[^>]*>\s*/, '')
+          .replace(/<link rel="manifest"[^>]*>/, '<link rel="manifest" href="/site.webmanifest" />\n    <link rel="apple-touch-icon" href="/icon-180.png" />')
       : html,
   };
   return {

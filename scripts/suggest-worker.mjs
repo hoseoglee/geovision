@@ -6,7 +6,7 @@
  *     AI 가 적합·안전을 판단하고, 위치를 찾고, 공개 카메라를 찾아 랜드마크로 더한 뒤 두 사이트를 다시 올린다.
  *
  * 하는 일
- *  1) 공개판 비공개 저장소(Vercel Blob)의 추천을 ~/.anima/state/geovision/suggestions/ 로 옮겨 온다(hermes 화면용 사본).
+ *  1) 공개판 저장소(~/.anima/state/geovision/public-store, server/pubstore.mjs)의 추천을 ~/.anima/state/geovision/suggestions/ 로 옮겨 온다(hermes 화면용 사본).
  *  2) 공개판 감사 기록(audit/…)을 ~/.anima/state/geovision/audit/YYYY-MM.jsonl 로 옮겨 온다(1년 지난 원본은 지운다).
  *  3) 대기 중인 추천마다: AI 심사(hermes 구독 LLM) → 지도 검색(Nominatim) → 이미 있는 명소인지 확인
  *     → world-landmarks.tsv 에 한 줄 → fill-landmark-cctvs.py 로 카메라 찾기 → 못 찾으면 그 줄을 되돌린다.
@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { list, get, put, del } from '@vercel/blob';
+import { list, get, put, del } from './pubstore-local.mjs';
 
 const HOME = os.homedir();
 const REPO = process.env.GV_REPO || path.join(HOME, 'workspace/project_geovision');
@@ -39,7 +39,6 @@ const log = (...a) => console.log(`[${new Date().toISOString().slice(0, 19)}]`, 
 function secret(k) {
   return execFileSync('bash', [path.join(HOME, '.anima/scripts/secret.sh'), 'get', k], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 }
-process.env.BLOB_READ_WRITE_TOKEN ||= secret('vercel.blob_rw_token');
 
 const OPT = { access: 'private', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true };
 async function blobJson(p) {
@@ -87,6 +86,7 @@ async function syncAudit() {
     for (const p of blobs) {
       const r = await blobJson(p).catch(() => null);
       if (r) {
+        if (r.type === 'cam_report') camReports.push(r);
         fs.mkdirSync(ADIR, { recursive: true });
         fs.appendFileSync(path.join(ADIR, `${r.at.slice(0, 7)}.jsonl`), JSON.stringify({ ...r, source: 'public' }) + '\n');
         n++;
@@ -100,6 +100,31 @@ async function syncAudit() {
   const stale = (await listAll(`audit/${cut.slice(0, 4)}/`)).map((b) => b.pathname).filter((p) => p < `audit/${cut}/`);
   if (stale.length && !DRY) await del(stale.slice(0, 500)).catch(() => {});
   return n;
+}
+
+// ── 2-2) 카메라 문제 신고 (2026-12-23) ── 유튜브 재생 실패는 점검기(cctv-refresh.py)가 읽는 신고 파일에, 사람이 알린 것은 운영자에게 텔레그램으로.
+const camReports = [];
+const REASON_KO = { no_video: '화면이 안 나옴', wrong_place: '위치·이름이 다름', privacy: '사적인 공간이 보임', other: '다른 문제' };
+function handleCamReports() {
+  if (!camReports.length || DRY) return;
+  const yt = camReports.filter((r) => r.detail?.kind === 'yt');
+  if (yt.length) {
+    const f = path.join(STATE, 'cctv_reports.json');
+    const all = readJson(f, {});
+    for (const r of yt) {
+      const { id, videoId, code } = r.detail;
+      all[id] = { videoId, code, at: Date.parse(r.at), n: (all[id]?.videoId === videoId ? all[id].n : 0) + 1 };
+    }
+    fs.writeFileSync(`${f}.w.tmp`, JSON.stringify(all)); fs.renameSync(`${f}.w.tmp`, f);
+  }
+  const user = camReports.filter((r) => r.detail?.kind === 'user');
+  if (user.length) {
+    const lines = user.slice(0, 15).map((r) => `- ${REASON_KO[r.detail.reason] || r.detail.reason}: ${r.detail.name || r.detail.id} (${r.detail.id})`);
+    const text = `🚩 GeoVision 카메라 문제 신고 ${user.length}건\n${lines.join('\n')}`;
+    const s = spawnSync('bash', [path.join(HOME, '.anima/scripts/tg-log-send.sh'), 'text', text, '--source=geovision_report'], { encoding: 'utf8', timeout: 30_000 });
+    if (s.status !== 0) log('신고 알림 실패', (s.stderr || '').slice(0, 200));
+  }
+  log(`카메라 신고 ${user.length}건 · 유튜브 재생 실패 ${yt.length}건`);
 }
 
 // ── 2-1) 이용 기록 정리 (2026-12-18) ── 하루 한 번만(목록 조회도 저장소 사용량이라). 180일 지난 묶음을 지운다.
@@ -262,6 +287,7 @@ async function main() {
   fs.mkdirSync(SDIR, { recursive: true });
   const got = await syncPublicSuggestions().catch((e) => { log('추천 옮기기 실패', e.message); return 0; });
   const au = await syncAudit().catch((e) => { log('감사 기록 옮기기 실패', e.message); return 0; });
+  try { handleCamReports(); } catch (e) { log('카메라 신고 처리 실패', e.message); }
   const ap = await pruneActivity().catch((e) => { log('이용 기록 정리 실패', e.message); return 0; });
   if (ap) log(`이용 기록 ${ap}묶음 정리(${ACTIVITY_KEEP_DAYS}일 지남)`);
   const pending = fs.readdirSync(SDIR).filter((f) => f.endsWith('.json')).sort()

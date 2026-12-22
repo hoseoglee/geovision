@@ -82,16 +82,20 @@ export async function GET(req) {
     if (await isBlocked({ sub, provider: name, email: prof.email })) return fail('blocked');
     const now = new Date().toISOString();
     const upath = `users/${name}_${prof.id}.json`;
-    const old = await blobGet(upath);
-    const user = {
-      sub, provider: name, name: (prof.name || '').slice(0, 80), email: (prof.email || '').slice(0, 120), picture: prof.picture || '',
-      firstSeen: old?.firstSeen || now, lastSeen: now, logins: (old?.logins || 0) + 1, lang: st.lang || old?.lang || '',
-      firstInfo: old?.firstInfo || reqInfo(req),
-      // 로그인 기록 (2026-12-18 사용자 요청 "로그인 횟수 말고 로그인 기록") — 최근 100건, 최신이 앞
-      loginHistory: [{ at: now, type: old ? 'login' : 'signup', ...reqInfo(req) }, ...(old?.loginHistory || [])].slice(0, 100),
-    };
-    await putJson(upath, user);
-    await audit(req, old ? 'login' : 'signup', user, { provider: name });
+    // 저장소가 안 돼도 로그인은 된다(2026-12-21~23 저장소 정지로 새 로그인이 모두 막혔던 일) — 가입 기록만 다음 로그인 때 남는다
+    let user = { name: (prof.name || '').slice(0, 80), email: (prof.email || '').slice(0, 120), picture: prof.picture || '' };
+    try {
+      const old = await blobGet(upath);
+      user = {
+        sub, provider: name, name: (prof.name || '').slice(0, 80), email: (prof.email || '').slice(0, 120), picture: prof.picture || '',
+        firstSeen: old?.firstSeen || now, lastSeen: now, logins: (old?.logins || 0) + 1, lang: st.lang || old?.lang || '',
+        firstInfo: old?.firstInfo || reqInfo(req),
+        // 로그인 기록 (2026-12-18 사용자 요청 "로그인 횟수 말고 로그인 기록") — 최근 100건, 최신이 앞
+        loginHistory: [{ at: now, type: old ? 'login' : 'signup', ...reqInfo(req) }, ...(old?.loginHistory || [])].slice(0, 100),
+      };
+      await putJson(upath, user);
+      await audit(req, old ? 'login' : 'signup', user, { provider: name });
+    } catch (e) { console.error('가입 기록 저장 실패', e?.message); }
 
     const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
     const session = await sign({ sub, provider: name, name: user.name, email: user.email, picture: user.picture, iat: Math.floor(Date.now() / 1000), exp });

@@ -16,8 +16,8 @@ export function isAdmin(u) {
 export const keyOf = (sub) => String(sub).replace(/[^a-zA-Z0-9_-]/g, '_');
 export const blockedPath = (sub) => `blocked/${keyOf(sub)}.json`;
 
-/** 관리자가 막은 계정인지 — 관리자 자신은 막히지 않는다 */
+/** 관리자가 막은 계정인지 — 관리자 자신은 막히지 않는다. 저장소가 잠깐 안 되면 막지 않는다(모두가 못 쓰게 되는 것보다 낫다) */
 export async function isBlocked(u) {
   if (!u || isAdmin(u)) return false;
-  return !!(await getJson(blockedPath(u.sub)));
+  try { return !!(await getJson(blockedPath(u.sub))); } catch (e) { console.error('차단 확인 실패', e?.message); return false; }
 }

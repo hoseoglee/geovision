@@ -1,19 +1,21 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import * as Cesium from 'cesium';
-import { ChevronDown, Globe2, Menu } from 'lucide-react';
+import { ChevronDown, Globe2, Menu, X } from 'lucide-react';
 import Globe from './components/Globe';
 import ControlPanel from './components/ControlPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import NearbyCctvButton from './components/NearbyCctvButton';
 import SearchRouteButton from './components/SearchRouteButton';
 import CctvKindBar from './components/CctvKindBar';
-import { getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
-import { CCTV_KINDS, CCTV_KIND_COLOR, getMultiCCTVs, subscribeMultiCCTVs } from './providers/CCTVProvider';
+import { closeSideCard, getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
+import { CCTV_KINDS, CCTV_KIND_COLOR, getMultiCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeMultiCCTVs, subscribeSelectedCCTV } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
 import { t, useLang } from './i18n/publicI18n';
 import { useRadioStore } from './store/useRadioStore';
 import { useNewsTvStore } from './store/useNewsTvStore';
 import { startActivity } from './lib/activity';
+import { useBackClose } from './lib/backClose';
+import { openCamFromUrl } from './lib/camLink';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
 const CCTVWall = lazy(() => import('./components/CCTVWall'));
@@ -94,12 +96,22 @@ export default function PublicApp() {
   const radioOn = !!useRadioStore((s) => s.current);
   const tvOn = !!useNewsTvStore((s) => s.current);
   const mediaOn = radioOn || tvOn;
+  const single = !!useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV);
+  // 폰 뒤로가기: 영상 → 메뉴 서랍 → 목록 카드 순으로 하나씩 닫는다
+  useBackClose(Number(playing || single) + Number(mobileOpen) + Number(!!card), () => {
+    if (playing || single) setSelectedCCTV(null);
+    else if (mobileOpen) setMobileOpen(false);
+    else closeSideCard();
+  });
+  // 공유받은 카메라 주소(?cam=)로 들어온 경우
+  const [linkMsg, setLinkMsg] = useState(false);
+  useEffect(() => { void openCamFromUrl().then((r) => { if (r === 'missing') setLinkMsg(true); }); }, []);
   // 처음 온 사람은 CCTV 목록 카드를 열어 둔다 — 무엇을 할 수 있는지 바로 보이게
   useEffect(() => {
     try { if (localStorage.getItem('gv.sideCard') === null) openSideCard('landmarks'); } catch { /* 저장소 없음 */ }
   }, []);
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-black">
+    <main className="relative h-dvh w-screen overflow-hidden bg-black">
       <Globe />
       <ControlPanel />
       {/* 폰: 왼쪽 메뉴가 서랍이라 사이트 이름이 안 보인다 → 위에 한 줄(카드는 top-16 부터라 그 위 빈 칸에 들어간다) */}
@@ -139,7 +151,7 @@ export default function PublicApp() {
       {/* CCTV 종류 토글(2026-12-18) — PC 는 지도 아래 가운데, 폰은 아래 버튼 줄 바로 위(가로로 밀어 봄). 서랍이 열리면 숨긴다 */}
       {!mobileOpen && (
         <div className={`fixed z-30 left-3 right-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)] flex justify-center
-          md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)] ${mediaOn ? 'max-md:hidden' : ''}`}>
+          md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)] ${mediaOn || playing || single ? 'max-md:hidden' : ''}`}>
           <CctvKindBar className="max-w-full" />
         </div>
       )}
@@ -150,6 +162,12 @@ export default function PublicApp() {
           {/* 바로 위 줄은 CCTV 종류 막대라 위로 쌓지 않고 옆에 아이콘으로 */}
           <SearchRouteButton big iconOnly />
           <NearbyCctvButton big />
+        </div>
+      )}
+      {linkMsg && (
+        <div role="alert" className="fixed z-[60] left-1/2 -translate-x-1/2 top-16 max-w-[calc(100vw-2rem)] flex items-center gap-2 pl-4 pr-1 rounded-xl bg-zinc-100 text-zinc-900 text-[13px] shadow-xl">
+          {t('공유된 카메라를 찾지 못했습니다. 방송이 끝났거나 목록에서 빠졌습니다.')}
+          <button type="button" onClick={() => setLinkMsg(false)} aria-label={t('닫기')} className="w-10 h-10 shrink-0 flex items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"><X size={15} aria-hidden="true" /></button>
         </div>
       )}
       <Suspense fallback={null}>
