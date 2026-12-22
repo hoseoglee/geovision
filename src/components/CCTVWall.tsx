@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPE } from 'react';
 import { t, useLang } from '@/i18n/publicI18n';
-import { Plus, Star, X } from 'lucide-react';
+import { Plus, Star, X, Maximize2 } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { useFullscreen } from '@/lib/fullscreen';
+import FullscreenExit from './FullscreenExit';
+import SunBadge from './SunBadge';
+import type { CCTVData } from '@/providers/CCTVProvider';
 import { openSideCard, subscribeSideCard } from './intel/SideCard';
 import { MULTI_MAX, clearMultiCCTVs, getMultiCCTVs, subscribeMultiCCTVs, toggleMultiCCTV } from '@/providers/CCTVProvider';
 import { cleanName } from './intel/common';
@@ -22,6 +27,9 @@ export default function CCTVWall() {
   const [leftEdge, setLeftEdge] = useState(0);
   // 머리줄을 끌어 옮긴 자리(PC). 창을 닫으면 원래 자리로
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [fsId, setFsId] = useState<string | null>(null);
+  const fs = useFullscreen<HTMLDivElement>();
+  const goFull = (id: string) => { flushSync(() => setFsId(id)); fs.enter(); };
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   // 오른쪽 아래 모서리를 끌어 정한 크기(PC) — 칸 배치는 이 크기 안에서 다시 계산
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
@@ -104,12 +112,19 @@ export default function CCTVWall() {
   tileW = Math.max(Math.min(tileW, cams.length === 1 && !box ? 1120 : tileW), 120);
   const tileH = Math.round((tileW * 9) / 16);
   const W = cols * tileW + GAP * (cols + 1);
+  // 한 대일 땐 머리줄 X 와 같은 일이라 숨긴다. 좁은 칸은 버튼 줄이 넘치지 않게 이름 줄 오른쪽에 둔다
+  const closeBtn = (c: CCTVData) => cams.length > 1 && (
+    <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={t('{name} 빼기', { name: cleanName(c) })}
+                className="w-10 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+                <X size={14} aria-hidden="true" />
+              </button>
+  );
   return (
     <section
       aria-label={t('CCTV 보기 {n}대', { n: cams.length })}
       // PC: 오른쪽 아래 보기 전환 막대(3D·위성·도로) 위로 / 폰: 하단 메뉴 막대 위로, 높이는 화면 40%까지
       data-cctv-wall
-      className={`fixed z-[45] rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl backdrop-blur ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[45vh] overflow-y-auto overflow-x-hidden'}`}
+      className={`fixed ${fs.fill ? 'z-[100]' : 'z-[45] backdrop-blur'} rounded-2xl bg-zinc-950/95 border border-white/10 shadow-2xl ${pc ? 'top-16' : 'left-2 right-2 bottom-[92px] max-h-[45vh] overflow-y-auto overflow-x-hidden'}`}
       style={pc ? (pos ? { width: W, left: pos.x, top: pos.y } : { width: W, left: Math.min(Math.max(leftEdge, 0) + 12, vw - W - 8) }) : undefined}
     >
       <header
@@ -132,31 +147,36 @@ export default function CCTVWall() {
       <div className="grid gap-2 p-2" style={{ gridTemplateColumns: `repeat(${cols}, ${tileW}px)` }}>
         {cams.map((c) => (
           <figure key={c.id} className="rounded-lg overflow-hidden bg-zinc-900">
-            <div className="relative bg-black" style={{ width: tileW, height: tileH }}>
+            <div ref={fsId === c.id ? fs.ref : undefined} className={fsId === c.id && fs.fill ? 'fixed inset-0 z-20 bg-black' : 'relative bg-black'} style={fsId === c.id && fs.size ? { width: fs.size.w, height: fs.size.h } : { width: tileW, height: tileH }}>
               {/* 영상이 뜨기 전 검은 칸이 고장처럼 보이지 않게 — 플레이어가 덮으면 안 보인다 */}
               <span className="absolute inset-0 flex items-center justify-center text-[11px] text-zinc-500" aria-hidden="true">{t('불러오는 중…')}</span>
-              <div className="relative"><CamPlayer cctv={c} width={tileW} height={tileH} load={cams.length} /></div>
+              <div className="relative"><CamPlayer cctv={c} width={fsId === c.id && fs.size ? fs.size.w : tileW} height={fsId === c.id && fs.size ? fs.size.h : tileH} load={cams.length} /></div>
+              {fsId === c.id && fs.size && <FullscreenExit onClick={fs.exit} />}
             </div>
             {/* 이름은 영상 아래 줄로 — 영상 위에 얹으면 유튜브 조작 버튼과 겹쳤다 */}
             <figcaption className={`flex items-center ${tileW < NARROW ? 'flex-wrap justify-end' : 'gap-1 pl-2'}`}>
-              <span className={`min-w-0 flex flex-col leading-tight py-0.5 ${tileW < NARROW ? 'w-full px-2 pt-1.5' : 'flex-1'}`} title={c.name}>
+              <span className={`min-w-0 flex flex-col leading-tight py-0.5 ${tileW < NARROW ? `${cams.length > 1 ? 'w-[calc(100%-2.5rem)]' : 'w-full'} pl-2 pt-1.5` : 'flex-1'}`} title={c.name}>
                 <span className="truncate text-[11.5px] text-zinc-200">{cleanName(c)}</span>
                 {/* 화면 언어로 번역한 이름이면 원래 이름도 작게 — 번역이 어색해도 원문을 알 수 있게 */}
-                {camNameOrig(c) && <span className="truncate text-[10px] text-zinc-500">{c.name}</span>}
+                <span className="flex min-w-0 items-center gap-2">
+                  <SunBadge lat={c.lat} lng={c.lng} />
+                  {camNameOrig(c) && <span className="truncate text-[10px] text-zinc-500">{c.name}</span>}
+                </span>
               </span>
+              {tileW < NARROW && closeBtn(c)}
               {/* 즐겨찾기 — 목록에서 고른 카메라는 대부분 이 창으로 보므로 여기에도 별을 둔다 (2026-12-18) */}
               <button type="button" onClick={() => toggleFav(c)} aria-pressed={isFav(c.id)}
                 aria-label={isFav(c.id) ? t('{name} 즐겨찾기에서 빼기', { name: cleanName(c) }) : t('{name} 즐겨찾기에 넣기', { name: cleanName(c) })}
                 title={isFav(c.id) ? t('즐겨찾기에서 빼기') : t('즐겨찾기에 넣기')}
-                className={`w-9 h-9 flex items-center justify-center rounded hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${isFav(c.id) ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}>
+                className={`w-9 h-9 flex items-center justify-center rounded hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${isFav(c.id) ? 'text-yellow-400' : 'text-zinc-400 hover:text-yellow-400'}`}>
                 <Star size={14} fill={isFav(c.id) ? 'currentColor' : 'none'} aria-hidden="true" />
               </button>
+              <button type="button" onClick={() => goFull(c.id)} aria-label={t('{name} 전체화면으로 보기', { name: cleanName(c) })} title={t('전체화면으로 보기')}
+                className="w-9 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+                <Maximize2 size={14} aria-hidden="true" />
+              </button>
               <CamActions cctv={c} label={cams.length === 1 && tileW >= NARROW} />
-              {/* 한 대일 땐 머리줄 X 와 같은 일이라 숨긴다 */}
-              {cams.length > 1 && <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={t('{name} 빼기', { name: cleanName(c) })}
-                className="w-10 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
-                <X size={14} aria-hidden="true" />
-              </button>}
+              {tileW >= NARROW && closeBtn(c)}
             </figcaption>
           </figure>
         ))}

@@ -24,13 +24,14 @@
   * { box-sizing: border-box; }
   html, body { margin:0; background:var(--bg); color:var(--tx); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", Roboto, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
   a { color: inherit; }
-  .top { position:fixed; inset:0 0 auto 0; z-index:5; display:flex; align-items:center; gap:12px; padding:14px max(20px, env(safe-area-inset-left)); background:linear-gradient(#0b0b0dcc, transparent); }
+  .top { position:fixed; inset:0 0 auto 0; z-index:5; display:flex; align-items:center; gap:12px; padding:14px max(20px, env(safe-area-inset-left)); background:linear-gradient(#0b0b0dcc, transparent); transition:background .2s; }
+  .top.on { background:#0b0b0df2; }
   .brand { display:flex; align-items:center; gap:8px; font-weight:650; font-size:17px; letter-spacing:.01em; }
   .brand img { width:26px; height:26px; }
   .spacer { flex:1; }
   .lang { display:flex; align-items:center; gap:6px; color:var(--mute); font-size:13px; }
   .lang select { background:#18181b; color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:13px; }
-  .hero { position:relative; min-height:100svh; display:grid; align-items:center; padding:96px max(20px, env(safe-area-inset-left)) 48px; overflow:hidden; }
+  .hero { position:relative; min-height:82svh; display:grid; align-items:center; padding:96px max(20px, env(safe-area-inset-left)) 48px; overflow:hidden; }
   .hero::before { content:""; position:absolute; inset:0; background:url(/hero.jpg) center/cover no-repeat; opacity:.75; transform:scale(1.03); }
   .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, #0b0b0d 0%, #0b0b0dd9 38%, #0b0b0d55 75%, #0b0b0d88 100%), linear-gradient(0deg, #0b0b0d 0%, transparent 35%); }
   .wrap { position:relative; z-index:1; width:100%; max-width:1120px; margin:0 auto; display:grid; grid-template-columns: 1.15fr .85fr; gap:40px; align-items:center; }
@@ -52,10 +53,27 @@
   .note { margin:14px 0 0; font-size:12.5px; color:var(--mute); line-height:1.55; }
   .note a { color:#e4e4e7; }
   .err { display:none; margin:0 0 12px; padding:10px 12px; border-radius:10px; background:#7f1d1d55; border:1px solid #b91c1c88; font-size:13.5px; }
+  .err.soft { background:#ffffff0f; border-color:var(--line); }
+  .shared { margin:0 0 14px; padding:10px 12px; border-radius:10px; background:#fcd34d1f; border:1px solid #fcd34d66; font-size:13.5px; line-height:1.5; }
+  .pv { max-width:1160px; scroll-margin-top:70px; margin:0 auto; padding:8px max(20px, env(safe-area-inset-left)) 16px; }
+  .pv h2 { margin:0 0 4px; font-size:20px; } .pv > p { margin:0 0 14px; color:var(--mute); font-size:14px; line-height:1.55; }
+  .pvs { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .pvc { margin:0; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#131316; }
+  .pvm { position:relative; aspect-ratio:16/9; background:#000; }
+  .pvm button { position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; background:none; cursor:pointer; color:#fff; }
+  .pvm button:focus-visible { outline:3px solid var(--acc); outline-offset:-3px; }
+  .pvm img, .pvm iframe { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border:0; }
+  .pvm i { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px; border-radius:50%; background:#000a; display:grid; place-items:center; }
+  .pvm button:hover i { background:#000d; }
+  .pvc figcaption { padding:10px 12px; font-size:14px; }
+  .pvc.on { grid-column:1 / span 3; grid-row:1 / span 3; align-self:start; } .pvs.playing .pvc:not(.on) { grid-column:4; }
+  .pvc figcaption { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; }
+  .pvx { height:36px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:none; color:var(--tx); font:inherit; font-size:13px; cursor:pointer; }
+  .pvx:hover { background:#ffffff14; } .pvx:focus-visible { outline:2px solid var(--acc); }
   .me { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
   .me img { width:40px; height:40px; border-radius:50%; background:#27272a; }
   .me .lo { margin-left:auto; font-size:13px; color:var(--mute); white-space:nowrap; flex:none; }
-  .feat { position:relative; z-index:1; max-width:1120px; margin:0 auto; padding:24px max(20px, env(safe-area-inset-left)) 40px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .feat { position:relative; z-index:1; max-width:1160px; margin:0 auto; padding:24px max(20px, env(safe-area-inset-left)) 40px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
   .f { border:1px solid var(--line); border-radius:16px; padding:20px; background:#131316; }
   .f svg { color:var(--acc); }
   .f h3 { margin:10px 0 6px; font-size:16px; } .f p { margin:0; color:var(--mute); font-size:14px; line-height:1.6; }
@@ -65,6 +83,7 @@
     .hero { align-items:start; padding-top:84px; min-height:auto; padding-bottom:32px; }
     .hero::after { background:linear-gradient(0deg, #0b0b0d 0%, #0b0b0dcc 60%, #0b0b0d66 100%); }
     .feat { grid-template-columns:1fr; }
+    .pvs { grid-template-columns:1fr 1fr; } .pvc.on { grid-column:1 / -1; grid-row:auto; order:-1; } .pvs.playing .pvc:not(.on) { grid-column:auto; }
     .lang span { display:none; }
   }
 </style>
@@ -90,6 +109,7 @@
       </div>
       <div class="card" id="card" aria-live="polite">
         <div class="err" id="err" role="alert" data-t="loginErr"></div>
+        <p class="shared" id="shared" data-t="shared" hidden></p>
         <div id="signed" hidden>
           <div class="me"><img id="me-pic" alt="" referrerpolicy="no-referrer" /><strong id="me-name"></strong><a class="lo" href="/api/auth/logout" data-t="logout"></a></div>
           <a class="btn primary" href="/app/" id="open" data-t="open"></a>
@@ -102,6 +122,11 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <section class="pv" id="pv" hidden>
+    <h2 data-t="pvT"></h2><p data-t="pvD"></p>
+    <div class="pvs" id="pvs"></div>
   </section>
 
   <section class="feat">
@@ -151,7 +176,22 @@
     });
     // 지도 화면(/app/)도 이제 고른 언어로 나온다(2026-12-18) — '한국어로만' 안내는 숨긴다
     document.getElementById('mapLang').hidden = true;
-    document.getElementById('err').style.display = qs.get('login_error') ? 'block' : 'none';
+    const err = qs.get('login_error');
+    const errBox = document.getElementById('err');
+    errBox.style.display = err ? 'block' : 'none';
+    errBox.textContent = t(/^cancelled/.test(err || '') ? 'errCancel' : err === 'blocked' ? 'errBlocked' : err === 'state_mismatch' ? 'errState' : 'loginErr');
+    errBox.classList.toggle('soft', /^cancelled/.test(err || ''));
+    const shared = !state.user && /[?&]cam=/.test(next);
+    document.getElementById('shared').hidden = !shared;
+    // 공유 주소로 와서 취소한 사람에게는 공유 안내 하나만(둘 다 '로그인하세요'라는 말)
+    if (shared && /^cancelled/.test(err || '')) errBox.style.display = 'none';
+    for (const c of document.querySelectorAll('.pvc')) {
+      const n = t('pv_' + c.dataset.k);
+      c.querySelector('figcaption span').textContent = n;
+      const x = c.querySelector('.pvx'); if (x) x.textContent = t('pvStop');
+      c.querySelector('button')?.setAttribute('aria-label', t('pvPlay', { n }));
+      c.querySelector('iframe')?.setAttribute('title', n);
+    }
     const u = state.user;
     document.getElementById('signed').hidden = !u;
     document.getElementById('anon').hidden = !!u;
@@ -176,6 +216,43 @@
     }
   }
   render();
+  const topBar = document.querySelector('.top');
+  const onScroll = () => topBar.classList.toggle('on', scrollY > 40);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  // 가입 전 맛보기 — 살아 있는 방송 목록은 배포 때마다 새로 만든다(preview.json). 누르기 전에는 사진만 받는다
+  fetch('/preview.json').then((r) => (r.ok ? r.json() : { items: [] })).then(({ items }) => {
+    const box = document.getElementById('pvs');
+    let stop = null;
+    for (const { key, v } of items || []) {
+      if (!/^[\w-]{11}$/.test(v) || !window.GV_I18N.en['pv_' + key]) continue;
+      const f = document.createElement('figure');
+      f.className = 'pvc'; f.dataset.k = key;
+      f.innerHTML = '<div class="pvm"></div><figcaption><span></span></figcaption>';
+      const poster = () => {
+        f.querySelector('.pvm').innerHTML = '<button type="button"><img alt="" loading="lazy" src="https://i.ytimg.com/vi/' + v + '/hqdefault_live.jpg" /><i><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></i></button>';
+        f.querySelector('img').addEventListener('error', (e) => e.target.remove());
+        f.querySelector('.pvm button').addEventListener('click', play);
+        f.querySelector('.pvx')?.remove();
+        f.classList.remove('on'); box.classList.remove('playing');
+      };
+      const play = () => {
+        stop?.(); stop = () => { poster(); stop = null; render(); }; // 한 번에 하나만 재생
+        const fr = document.createElement('iframe');
+        fr.src = 'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&mute=1&playsinline=1';
+        fr.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; fr.allowFullscreen = true; fr.referrerPolicy = 'strict-origin-when-cross-origin';
+        f.querySelector('.pvm').replaceChildren(fr);
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'pvx'; x.addEventListener('click', () => { stop?.(); f.querySelector('.pvm button').focus(); });
+        f.querySelector('figcaption').appendChild(x);
+        f.classList.add('on'); box.classList.add('playing'); render(); fr.focus({ preventScroll: true });
+        f.scrollIntoView({ block: 'nearest' });
+      };
+      poster();
+      box.appendChild(f);
+    }
+    document.getElementById('pv').hidden = !box.children.length;
+    render();
+  }).catch(() => {});
   fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
     state = { user: d.user, providers: d.providers || [] };
     // 이미 로그인한 사람이 지도에서 튕겨 온 경우(?next) 바로 다시 보낸다

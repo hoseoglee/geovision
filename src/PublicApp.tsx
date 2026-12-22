@@ -10,11 +10,13 @@ import CctvKindBar from './components/CctvKindBar';
 import { closeSideCard, getOpenSideCard, openSideCard, subscribeSideCard } from './components/intel/SideCard';
 import { CCTV_KINDS, CCTV_KIND_COLOR, getMultiCCTVs, getSelectedCCTV, setSelectedCCTV, subscribeMultiCCTVs, subscribeSelectedCCTV } from './providers/CCTVProvider';
 import { useIntelStore } from './store/useIntelStore';
+import { useAppStore } from './store/useAppStore';
 import { t, useLang } from './i18n/publicI18n';
 import { useRadioStore } from './store/useRadioStore';
 import { useNewsTvStore } from './store/useNewsTvStore';
 import { startActivity } from './lib/activity';
 import { useBackClose } from './lib/backClose';
+import { closeFill, useFillOpen } from './lib/fullscreen';
 import { openCamFromUrl } from './lib/camLink';
 
 const CCTVViewer = lazy(() => import('./components/CCTVViewer'));
@@ -97,9 +99,16 @@ export default function PublicApp() {
   const tvOn = !!useNewsTvStore((s) => s.current);
   const mediaOn = radioOn || tvOn;
   const single = !!useSyncExternalStore(subscribeSelectedCCTV, getSelectedCCTV);
-  // 폰 뒤로가기: 영상 → 메뉴 서랍 → 목록 카드 순으로 하나씩 닫는다
-  useBackClose(Number(playing || single) + Number(mobileOpen) + Number(!!card), () => {
-    if (playing || single) setSelectedCCTV(null);
+  const nearbyOpen = useAppStore((s) => s.nearbyCctvOpen);
+  const searchOpen = useAppStore((s) => s.searchRouteOpen);
+  const panel = nearbyOpen || searchOpen;
+  // 폰 뒤로가기: 영상 → 뉴스 → 검색·내 근처 → 메뉴 서랍 → 목록 카드 순으로 하나씩 닫는다
+  const fill = useFillOpen();
+  useBackClose(Number(fill) + Number(playing || single) + Number(tvOn) + Number(panel) + Number(mobileOpen) + Number(!!card), () => {
+    if (fill) closeFill();
+    else if (playing || single) setSelectedCCTV(null);
+    else if (tvOn) useNewsTvStore.getState().select(null);
+    else if (panel) { useAppStore.getState().setNearbyCctvOpen(false); useAppStore.getState().setSearchRouteOpen(false); }
     else if (mobileOpen) setMobileOpen(false);
     else closeSideCard();
   });
@@ -111,7 +120,7 @@ export default function PublicApp() {
     try { if (localStorage.getItem('gv.sideCard') === null) openSideCard('landmarks'); } catch { /* 저장소 없음 */ }
   }, []);
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-black">
+    <main className="gv-public relative h-dvh w-screen overflow-hidden bg-black">
       <Globe />
       <ControlPanel />
       {/* 폰: 왼쪽 메뉴가 서랍이라 사이트 이름이 안 보인다 → 위에 한 줄(카드는 top-16 부터라 그 위 빈 칸에 들어간다) */}
@@ -140,7 +149,7 @@ export default function PublicApp() {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="md:hidden fixed left-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 h-11 px-4 rounded-full
+          className="md:hidden fixed left-3 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 h-11 px-4 rounded-full
             bg-zinc-900/90 backdrop-blur-md border border-white/15 text-zinc-100 text-[13px] shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
           aria-label={t('CCTV 메뉴 열기 — 카메라 목록·종류·안내')}
         >
@@ -149,8 +158,8 @@ export default function PublicApp() {
         </button>
       )}
       {/* CCTV 종류 토글(2026-12-18) — PC 는 지도 아래 가운데, 폰은 아래 버튼 줄 바로 위(가로로 밀어 봄). 서랍이 열리면 숨긴다 */}
-      {!mobileOpen && (
-        <div className={`fixed z-30 left-3 right-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)] flex justify-center
+      {!mobileOpen && !panel && (
+        <div className={`fixed z-30 left-3 right-3 bottom-[calc(max(1.5rem,env(safe-area-inset-bottom))+3.5rem)] flex justify-center
           md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:max-w-[calc(100vw-2rem)] ${mediaOn || playing || single ? 'max-md:hidden' : ''}`}>
           <CctvKindBar className="max-w-full" />
         </div>
@@ -158,7 +167,7 @@ export default function PublicApp() {
       {/* 폰: 내 근처 CCTV 는 아래 오른쪽 — 카메라 목록 카드(위쪽)와 겹치지 않고 엄지가 닿는 자리 */}
       {/* 폰: 오른쪽 아래에 검색·길찾기(아이콘)와 내 근처 */}
       {!mobileOpen && (
-        <div className="md:hidden fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2">
+        <div className="md:hidden fixed right-3 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2">
           {/* 바로 위 줄은 CCTV 종류 막대라 위로 쌓지 않고 옆에 아이콘으로 */}
           <SearchRouteButton big iconOnly />
           <NearbyCctvButton big />

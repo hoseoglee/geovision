@@ -55,6 +55,8 @@ html, body, #root {
 }
 
 .cesium-credit-expand-link { font-size: 0 !important; }
+/* 공개판 폰: 종류 막대와 글자가 겹쳐 맨 아래 버튼 밑 빈 줄로 */
+@media (max-width: 767px) { .gv-public .cesium-viewer-bottom { bottom: 0 !important; line-height: 14px; } }
 /* 공개판은 고른 언어로 — i18n/publicI18n.ts 가 --gv-credit-label 을 넣는다 */
 .cesium-credit-expand-link::after { content: var(--gv-credit-label, '데이터 출처'); font-size: 11px; }
 

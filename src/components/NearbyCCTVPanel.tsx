@@ -161,7 +161,7 @@ export default function NearbyCCTVPanel() {
         </button>
       </div>
 
-      <div className="overflow-y-auto px-2 pb-2">
+      <div className="overflow-y-auto [color-scheme:dark] px-2 pb-2">
         {status.kind === 'locating' && (
           <p className="px-2 py-3 text-[13px] text-zinc-300">{t('내 위치를 찾고 있습니다(최대 30초)… 위치 허용 창이 뜨면 [허용]을 눌러 주세요.')}</p>
         )}

@@ -1,3 +1,4 @@
+import PlaceSearchHint from '../PlaceSearchHint';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, ChevronLeft, ChevronRight, MapPin, Play, Search, Sparkles } from 'lucide-react';
 import {
@@ -284,7 +285,10 @@ function CamList({ items, limit, onMore, loading, query, flat }: { items: CCTVDa
     setMultiCCTVs([c]);
   };
   if (!items.length) {
-    return <p className="py-4 text-center text-[12.5px] text-zinc-400">{loading ? t('찾는 중입니다…') : query ? t("'{q}'에 맞는 카메라가 없습니다", { q: query }) : t('카메라가 없습니다')}</p>;
+    return <>
+      <p className="py-4 text-center text-[12.5px] text-zinc-400">{loading ? t('찾는 중입니다…') : query ? t("'{q}'에 맞는 카메라가 없습니다", { q: query }) : t('카메라가 없습니다')}</p>
+      {!loading && query.trim().length >= 2 && <PlaceSearchHint q={query.trim()} />}
+    </>;
   }
   return (
     <div>

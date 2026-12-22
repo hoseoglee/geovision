@@ -82,6 +82,16 @@ export function camNameOrig(c: { name: string }): string | null {
   const t = look(c.name);
   return t && t !== c.name.trim() ? c.name : null;
 }
+// 화면 언어와 상관없이 영어 이름으로도 명소를 찾게(2026-12-23: 한국어 화면에서 'eiffel' 이 0건) — 검색할 때 한 번만 받는다
+let enNames: Record<string, string> | null = null;
+let enAsked = false;
+export function loadEnglishNames(): void {
+  if (enAsked) return;
+  enAsked = true;
+  void fetchDict(`${BASE}en/_static.json.gz`).then((d) => { if (d) { enNames = d; notify(); } else enAsked = false; });
+}
+export const englishName = (name: string): string => enNames?.[name] ?? '';
+
 /** 검색용 — 원래 이름과 번역 이름을 함께 */
 export function camNameSearch(c: { name: string }): string {
   const t = look(c.name);

@@ -104,12 +104,15 @@ function RefreshImage({ src, every, width, height, alt, note }: { src: string; e
 
 function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTVData; width: number; height: number; refreshMul?: number; finding: boolean }) {
   const every = 30_000 * refreshMul;
+  // 크게 보기에서 칸 비율이 영상(16:9)과 많이 다르면 잘리지 않게 전체를 보인다(폰 세로)
+  const fit = Math.abs(width / height - 16 / 9) > 0.15 ? 'object-contain' : 'object-cover';
   const [tick, setTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const [useVideo, setUseVideo] = useState(!!cctv.videoUrl);
   useEffect(() => {
     setFailed(false); setUseVideo(!!cctv.videoUrl);
-    const t = setInterval(() => setTick((n) => n + 1), every);
+    // 안 보이는 탭에서는 새 사진을 받지 않는다(데이터·배터리)
+    const t = setInterval(() => { if (!document.hidden) setTick((n) => n + 1); }, every);
     return () => clearInterval(t);
   }, [cctv.id, cctv.videoUrl, every]);
 
@@ -137,10 +140,10 @@ function Snapshot({ cctv, width, height, refreshMul = 1, finding }: { cctv: CCTV
     <div className="relative" style={{ width, height }}>
       {useVideo && cctv.videoUrl ? (
         <video key={`${cctv.id}-${tick}`} src={cctv.videoUrl} autoPlay muted loop playsInline
-          className="block object-cover" style={{ width, height }} onError={() => setUseVideo(false)} />
+          className={`block bg-black ${fit}`} style={{ width, height }} onError={() => setUseVideo(false)} />
       ) : !failed ? (
         <img key={`${cctv.id}-${tick}`} src={src} alt={camName(cctv)} referrerPolicy="no-referrer"
-          className="block object-cover" style={{ width, height }} onError={() => setFailed(true)} />
+          className={`block bg-black ${fit}`} style={{ width, height }} onError={() => setFailed(true)} />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-400 text-xs">
           <span>{t('사진을 불러오지 못했습니다.')}</span>

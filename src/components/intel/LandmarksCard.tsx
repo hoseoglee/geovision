@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Check, ChevronDown, Play, Search, Sparkles } from 'lucide-react';
 import type { CCTVData } from '@/providers/CCTVProvider';
 import { cleanName } from './common';
@@ -11,7 +11,8 @@ import { MenuCardItem } from './SideCard';
 import CctvCatalog, { useCatalogTotal } from './CctvCatalog';
 import { PUBLIC } from '@/publicMode';
 import { t, useLang } from '@/i18n/publicI18n';
-import { trName, useCamNames } from '@/i18n/camNames';
+import { englishName, loadEnglishNames, trName, useCamNames } from '@/i18n/camNames';
+import PlaceSearchHint from '../PlaceSearchHint';
 import { countryKo } from '@/utils/country';
 import { useTrackTyping } from '@/lib/activity';
 
@@ -75,19 +76,22 @@ export function LandmarksLauncher() {
 
 function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: string; limit?: number }) {
   const lang = useLang();
-  useCamNames();
+  const namesVer = useCamNames();
   // 공개판: 나라 이름은 고른 언어로(코드가 있을 때) — 데이터의 country 는 한국어
   const countryOf = (l: Lm) => (PUBLIC && lang !== 'ko' && /^[A-Z]{2}$/.test(l.cc) ? countryKo(l.cc) : l.country);
   const [q, setQ] = useState('');
   useTrackTyping(q, 'landmarks');
+  useEffect(() => { if (q.trim()) loadEnglishNames(); }, [q]);
   // 카드를 다시 열어도 지금 재생 중인 명소가 보이게(기억)
   const [lastName, setLastName] = useState<string | null>(() => localStorage.getItem('gv.landmarkPlaying'));
   const setMapFocus = useAppStore((s) => s.setMapFocus);
   const setMobilePanelOpen = useIntelStore((s) => s.setMobilePanelOpen);
 
   const groups = useMemo(() => {
-    const k = q.trim().toLowerCase();
-    let hit = k ? list.filter((l) => `${l.name} ${trName(l.name)} ${l.country} ${l.cc}${PUBLIC ? ` ${countryOf(l)}` : ''}`.toLowerCase().includes(k)) : list;
+    // 띄어쓰기는 무시한다('에펠 탑' = '에펠탑')
+    const flat = (s: string) => s.toLowerCase().replace(/\s+/g, '');
+    const k = flat(q);
+    let hit = k ? list.filter((l) => flat(`${l.name}|${trName(l.name)}|${englishName(l.name)}|${l.country}|${l.cc}|${PUBLIC ? countryOf(l) : ''}`).includes(k)) : list;
     // 도시 전경은 수천 곳이라 검색 없을 땐 카메라 많은 순으로 앞부분만
     if (limit && hit.length > limit) hit = hit.slice(0, limit);
     const m = new Map<string, Lm[]>();
@@ -97,7 +101,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
     for (const l of hit) { if (fresh.includes(l)) continue; const c = countryOf(l); m.set(c, [...(m.get(c) ?? []), l]); }
     return [...m.entries()];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, q, limit, lang]);
+  }, [list, q, limit, lang, namesVer]);
 
   // 카메라가 여러 대인 명소는 펼쳐서 한 대씩 골라 본다(2026-12-12 사용자 요청)
   const [openName, setOpenName] = useState<string | null>(() => (viewingCCTVs().length ? localStorage.getItem('gv.landmarkPlaying') : null));
@@ -143,6 +147,7 @@ function LandmarkList({ list, placeholder, limit }: { list: Lm[]; placeholder: s
         />
       </label>
       {groups.length === 0 && <p className="py-4 text-center text-[12.5px] text-zinc-400">{q ? t("'{q}'에 맞는 곳이 없습니다", { q }) : t('카메라 목록을 불러오는 중입니다')}</p>}
+      {groups.length === 0 && q.trim().length >= 2 && <PlaceSearchHint q={q.trim()} />}
       {limit && !q && list.length > limit && <p className="mb-2 text-[11px] text-zinc-500">{t('카메라 많은 {n}곳만 보여 줍니다 · 나머지 {m}곳은 위에서 찾으세요', { n: limit, m: (list.length - limit).toLocaleString() })}</p>}
       {groups.map(([country, items]) => (
         <section key={country} className="mb-2.5" aria-label={country === NEW_GROUP ? t('새로 추가된 명소') : country}>

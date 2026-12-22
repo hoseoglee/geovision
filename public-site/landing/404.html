@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" /><title>GeoVision</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<style>
+  body { margin:0; min-height:100svh; display:grid; place-items:center; padding:24px; box-sizing:border-box; background:#0b0b0d; color:#f4f4f5; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Pretendard","Apple SD Gothic Neo","Noto Sans KR",Roboto,sans-serif; word-break:keep-all; }
+  main { max-width:420px; text-align:center; } img { width:44px; height:44px; } h1 { font-size:26px; margin:14px 0 8px; } p { color:#a1a1aa; line-height:1.6; margin:0 0 22px; }
+  a { display:inline-flex; align-items:center; height:48px; padding:0 22px; border-radius:12px; background:#fcd34d; color:#1c1917; font-weight:600; text-decoration:none; }
+  a:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+</style>
+</head>
+<body><main><img src="/favicon.svg" alt="" /><h1 id="t">Page not found</h1><p id="d"></p><a href="/" id="b">GeoVision</a></main>
+<script src="/i18n.js"></script>
+<script>
+  const l = window.gvLang(); document.documentElement.lang = l;
+  for (const [id, k] of [['t', 'nfT'], ['d', 'nfD'], ['b', 'back']]) document.getElementById(id).textContent = window.gvT(l, k);
+  document.title = 'GeoVision — ' + window.gvT(l, 'nfT');
+</script></body>
+</html>
