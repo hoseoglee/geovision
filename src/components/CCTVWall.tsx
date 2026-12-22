@@ -84,7 +84,9 @@ export default function CCTVWall() {
   // iPad 세로처럼 카드 오른쪽에 남는 폭이 좁으면(360 미만) 폰처럼 아래에 띄운다(오른쪽 밖으로 잘리던 문제)
   const sideW = vw - Math.max(leftEdge, 0) - 12 - 16;
   const pc = wide && (box !== null || pos !== null || sideW >= 360);
-  const GAP = 8, CAP = 32, HEAD = 41;
+  // 칸이 좁으면(폰에서 여러 대) 버튼이 이름을 밀어내므로 이름·버튼을 두 줄로 — 줄 높이도 그만큼 잡는다
+  const NARROW = 300;
+  const GAP = 8, CAP = !pc && slots > 1 ? 78 : 40, HEAD = 41;
   const availW = pc ? (box ? box.w : sideW) : vw - 16;
   const availH = pc ? (box ? box.h : vh - 64 - 72) : vh * 0.4; // 위 64(검색줄 아래) ~ 아래 보기 전환 막대 위
   let cols = 1, tileW = 0;
@@ -96,6 +98,8 @@ export default function CCTVWall() {
     const w = Math.floor(Math.min(byW, pc ? byH : Math.max(byH, 140)));
     if (w > tileW) { tileW = w; cols = c; }
   }
+  // 폰에서 여러 대는 늘 두 칸씩 — 높이로 따지면 칸이 140 으로 줄어 한 줄로 쌓였다. 넘치는 줄은 창 안에서 밀어 본다
+  if (!pc && slots > 1) { cols = 2; tileW = Math.floor((availW - GAP * 3) / 2); }
   // 1대일 땐 너무 커지지 않게(보통 창보다 크게, 화면을 다 덮지는 않게)
   tileW = Math.max(Math.min(tileW, cams.length === 1 && !box ? 1120 : tileW), 120);
   const tileH = Math.round((tileW * 9) / 16);
@@ -118,7 +122,7 @@ export default function CCTVWall() {
       >
         <h2 className="text-[13px] font-medium text-zinc-100 shrink-0">{cams.length > 1 ? t('동시 보기') : t('재생 중')} <span className="text-zinc-400">{t('{n}대', { n: cams.length })}</span>{viewLoad(cams.length).label && <span className="ml-1.5 text-[11px] text-zinc-500" title={t('여러 대를 함께 보면 데이터 사용량을 줄이려고 화질을 낮춥니다')}>· {t(viewLoad(cams.length).label)}</span>}</h2>
         {cams.length >= 10 && <span className="shrink-0 text-[11px] text-amber-300/90">{t('많이 켜면 느려질 수 있어요 (최대 {n}대)', { n: MULTI_MAX })}</span>}
-        <span className="text-[11px] text-zinc-500 truncate">{pc ? t('목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절') : t('목록에서 누르면 더해집니다')}</span>
+        <span className="text-[11px] text-zinc-500 truncate">{pc ? t('목록에서 누르면 더해집니다 · 머리줄로 옮기고 오른쪽 아래 모서리로 크기 조절') : leftEdge > 0 ? t('목록에서 누르면 더해집니다') : ''}</span>
         {pc && (box || pos) && <button type="button" onClick={() => { setBox(null); setPos(null); }} className="shrink-0 px-2 h-8 rounded-md text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">{t('원래 자리·크기')}</button>}
         <button type="button" onClick={clearMultiCCTVs} aria-label={t('동시 보기 모두 닫기')}
           className="ml-auto w-10 h-10 -my-2 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
@@ -134,8 +138,8 @@ export default function CCTVWall() {
               <div className="relative"><CamPlayer cctv={c} width={tileW} height={tileH} load={cams.length} /></div>
             </div>
             {/* 이름은 영상 아래 줄로 — 영상 위에 얹으면 유튜브 조작 버튼과 겹쳤다 */}
-            <figcaption className="flex items-center gap-1 pl-2">
-              <span className="flex-1 min-w-0 flex flex-col leading-tight py-0.5" title={c.name}>
+            <figcaption className={`flex items-center ${tileW < NARROW ? 'flex-wrap justify-end' : 'gap-1 pl-2'}`}>
+              <span className={`min-w-0 flex flex-col leading-tight py-0.5 ${tileW < NARROW ? 'w-full px-2 pt-1.5' : 'flex-1'}`} title={c.name}>
                 <span className="truncate text-[11.5px] text-zinc-200">{cleanName(c)}</span>
                 {/* 화면 언어로 번역한 이름이면 원래 이름도 작게 — 번역이 어색해도 원문을 알 수 있게 */}
                 {camNameOrig(c) && <span className="truncate text-[10px] text-zinc-500">{c.name}</span>}
@@ -147,18 +151,19 @@ export default function CCTVWall() {
                 className={`w-9 h-9 flex items-center justify-center rounded hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300 ${isFav(c.id) ? 'text-yellow-400' : 'text-zinc-500 hover:text-yellow-400'}`}>
                 <Star size={14} fill={isFav(c.id) ? 'currentColor' : 'none'} aria-hidden="true" />
               </button>
-              <CamActions cctv={c} />
-              <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={t('{name} 빼기', { name: cleanName(c) })}
+              <CamActions cctv={c} label={cams.length === 1 && tileW >= NARROW} />
+              {/* 한 대일 땐 머리줄 X 와 같은 일이라 숨긴다 */}
+              {cams.length > 1 && <button type="button" onClick={() => toggleMultiCCTV(c)} aria-label={t('{name} 빼기', { name: cleanName(c) })}
                 className="w-10 h-9 flex items-center justify-center rounded text-zinc-400 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                 <X size={14} aria-hidden="true" />
-              </button>
+              </button>}
             </figcaption>
           </figure>
         ))}
         {slots > cams.length && (
           <button type="button" onClick={() => openSideCard('landmarks')}
             className="rounded-lg border border-dashed border-white/15 text-zinc-400 hover:text-zinc-100 hover:border-white/30 flex flex-col items-center justify-center gap-1 text-[12px] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300"
-            style={{ width: tileW, height: tileH + 32 }}>
+            style={{ width: tileW, height: tileH + CAP }}>
             <Plus size={18} aria-hidden="true" />
             {t('카메라 더하기')}
             <span className="text-[10.5px] text-zinc-500">{t('목록에서 체크')}</span>

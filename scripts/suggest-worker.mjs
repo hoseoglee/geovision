@@ -119,7 +119,7 @@ function handleCamReports() {
   }
   const user = camReports.filter((r) => r.detail?.kind === 'user');
   if (user.length) {
-    const lines = user.slice(0, 15).map((r) => `- ${REASON_KO[r.detail.reason] || r.detail.reason}: ${r.detail.name || r.detail.id} (${r.detail.id})`);
+    const lines = user.slice(0, 15).map((r) => `- ${REASON_KO[r.detail.reason] || r.detail.reason}: ${r.detail.name || r.detail.id} (${r.detail.id})${r.detail.note ? ` — ${r.detail.note}` : ''}`);
     const text = `🚩 GeoVision 카메라 문제 신고 ${user.length}건\n${lines.join('\n')}`;
     const s = spawnSync('bash', [path.join(HOME, '.anima/scripts/tg-log-send.sh'), 'text', text, '--source=geovision_report'], { encoding: 'utf8', timeout: 30_000 });
     if (s.status !== 0) log('신고 알림 실패', (s.stderr || '').slice(0, 200));
