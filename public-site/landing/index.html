@@ -26,6 +26,13 @@
   a { color: inherit; }
   .top { position:fixed; inset:0 0 auto 0; z-index:5; display:flex; align-items:center; gap:12px; padding:14px max(20px, env(safe-area-inset-left)); background:linear-gradient(#0b0b0dcc, transparent); transition:background .2s; }
   .top.on { background:#0b0b0df2; }
+  /* 가입 카드가 화면 밖이면 위 막대에 가입 버튼 */
+  .go { display:inline-flex; align-items:center; height:36px; padding:0 14px; border-radius:999px; background:var(--tx); color:#0b0b0d; font-size:13px; font-weight:600; text-decoration:none; white-space:nowrap; }
+  .card { scroll-margin-top:80px; }
+  .go[hidden] { display:none; } .go:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  .brand { white-space:nowrap; }
+  @media (max-width:480px) { .top { gap:8px; padding-left:14px; padding-right:14px; } .lang span, .lang svg { display:none; } .lang select { max-width:92px; } .go { padding:0 12px; } }
+  @media (max-width:380px) { .top { gap:4px; padding-left:10px; padding-right:10px; } .brand { font-size:14px; gap:6px; } .lang select { max-width:72px; } .go { padding:0 10px; font-size:12px; } }
   .brand { display:flex; align-items:center; gap:8px; font-weight:650; font-size:17px; letter-spacing:.01em; }
   .brand img { width:26px; height:26px; }
   .spacer { flex:1; }
@@ -92,6 +99,7 @@
 <header class="top">
   <div class="brand"><img src="/favicon.svg" alt="" />GeoVision</div>
   <div class="spacer"></div>
+  <a class="go" id="go" href="#card" data-t="startFree" hidden></a>
   <label class="lang">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3"/></svg>
     <span data-t="lang"></span>
@@ -217,7 +225,10 @@
   }
   render();
   const topBar = document.querySelector('.top');
-  const onScroll = () => topBar.classList.toggle('on', scrollY > 40);
+  const onScroll = () => {
+    topBar.classList.toggle('on', scrollY > 40);
+    document.getElementById('go').hidden = !!state.user || document.getElementById('btns').getBoundingClientRect().bottom > 60;
+  };
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
   // 가입 전 맛보기 — 살아 있는 방송 목록은 배포 때마다 새로 만든다(preview.json). 누르기 전에는 사진만 받는다
   fetch('/preview.json').then((r) => (r.ok ? r.json() : { items: [] })).then(({ items }) => {

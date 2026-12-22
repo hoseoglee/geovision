@@ -5,13 +5,13 @@ window.GV_LANGS = [
 ];
 window.GV_I18N = {
   ko: {
-    title: '전 세계 공개 카메라를 한 지구본에서',
+    title: '전 세계 공개 카메라를 한\u00a0지구본에서',
     sub: '도로청·관광청·도시 웹캠과 유튜브 라이브캠 13만여 대. 보고 싶은 곳을 누르면 지금 그곳 모습이 바로 나옵니다.',
     f1t: '누르면 바로 재생', f1d: '지구본에서 점을 누르거나 목록에서 명소를 고르면 실시간 영상·최신 사진이 그 자리에서 열립니다.',
     f2t: '명소부터 거리까지', f2d: '에펠탑·후지산 같은 랜드마크, 나라별 관광명소, 도시 교통 카메라까지 한곳에 모았습니다.',
     f3t: '보고 싶은 곳을 추천하세요', f3d: '추천한 곳은 검토 뒤 공개 카메라를 찾아 지도에 더합니다. 처리 결과도 알려 드립니다.',
     ctaT: '무료로 가입하고 시작하기', ctaD: '쓰시는 계정으로 한 번 누르면 가입과 로그인이 끝나고 지도가 열립니다.',
-    cont: '{p}(으)로 계속하기', welcome: '{n}님, 다시 오셨네요', open: '지도 열기', logout: '로그아웃',
+    cont: '{p} 계정으로 계속하기', welcome: '{n}님, 다시 오셨네요', open: '지도 열기', logout: '로그아웃',
     mapLang: '지도 화면은 지금 한국어로만 나옵니다.', privacyNote: '이름·이메일·프로필 사진만 받으며, 다른 곳에 쓰거나 팔지 않습니다.',
     agree: '계속하면 {terms}과 {privacy}에 동의하는 것으로 봅니다.', terms: '이용약관', privacy: '개인정보처리방침',
     noProv: '로그인을 준비하고 있습니다. 잠시 뒤 다시 와 주세요.', loginErr: '로그인하지 못했습니다. 다시 시도해 주세요.',
@@ -149,6 +149,7 @@ window.GV_I18N = {
 Object.entries({
   pvT: ["지금 이곳", "Right now", "いまの様子", "此刻实况", "此刻實況", "Ahora mismo", "En ce moment", "Gerade jetzt", "Agora mesmo", "Ngay lúc này"],
   pvD: ["가입 전에도 볼 수 있는 실시간 영상입니다. 누르면 바로 재생합니다.", "Live video you can watch before signing up. Tap to play.", "登録前でも見られるライブ映像です。タップすると再生します。", "无需注册即可观看的实时画面，点按即可播放。", "無需註冊即可觀看的即時畫面，點一下即可播放。", "Vídeo en directo sin registrarse. Toque para reproducir.", "Vidéo en direct sans inscription. Touchez pour lire.", "Live-Video ohne Anmeldung. Zum Abspielen tippen.", "Vídeo ao vivo sem cadastro. Toque para reproduzir.", "Video trực tiếp xem được trước khi đăng ký. Chạm để phát."],
+  startFree: ["무료로 시작", "Start free", "無料で始める", "免费开始", "免費開始", "Empezar gratis", "Commencer", "Kostenlos starten", "Começar grátis", "Bắt đầu miễn phí"],
   pvStop: ["닫기", "Close", "閉じる", "关闭", "關閉", "Cerrar", "Fermer", "Schließen", "Fechar", "Đóng"],
   pvPlay: ["{n} 실시간 영상 재생", "Play live video: {n}", "{n}のライブ映像を再生", "播放{n}实时画面", "播放{n}即時畫面", "Reproducir en directo: {n}", "Lire le direct : {n}", "Live-Video abspielen: {n}", "Reproduzir ao vivo: {n}", "Phát trực tiếp: {n}"],
   pv_gwangan: ["부산 광안대교", "Gwangan Bridge, Busan", "釜山・広安大橋", "釜山广安大桥", "釜山廣安大橋", "Puente Gwangan, Busan", "Pont Gwangan, Busan", "Gwangan-Brücke, Busan", "Ponte Gwangan, Busan", "Cầu Gwangan, Busan"],
