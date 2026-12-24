@@ -173,16 +173,50 @@ def pick_replacement(old_title: str, lives: list[tuple[str, str]], taken: set[st
 LLM_URL = os.environ.get("HERMES_LLM_URL", "http://localhost:3001/api/llm/complete")
 
 
+# 판정 기억 — 같은 제목 쌍을 점검 때마다 다시 물어, 337번 중 서로 다른 질문은 134개뿐이었다(2026-12-24).
+VERDICTS = Path(os.environ.get("GV_CCTV_VERDICTS", STATE.parent / "cctv_same_place.json"))
+
+
+def _norm(t: str) -> str:
+    return " ".join((t or "").split()).casefold()
+
+
 def same_place(pairs: list[tuple[str, str]]) -> list[bool | None]:
-    """두 영상 제목이 같은 장소를 비추는 카메라인지 구독 LLM 으로 판정 (None = 판정 실패).
-    왜: 같은 채널(EXPLORE.org 등)은 제목 형식이 비슷해 '박쥐 캠 → 독수리 캠' 같은 엉뚱한 교체가 생겼다(2026-12-06)."""
-    if not pairs:
-        return []
+    """두 영상 제목이 같은 장소를 비추는 카메라인지 판정 (None = 판정 실패).
+    왜: 같은 채널(EXPLORE.org 등)은 제목 형식이 비슷해 '박쥐 캠 → 독수리 캠' 같은 엉뚱한 교체가 생겼다(2026-12-06).
+    제목이 똑같으면 묻지 않고(표본 56쌍 모두 같은 장소), 한 번 받은 답은 다시 쓴다. 판정 실패는 기억하지 않는다."""
+    try:
+        memo = json.loads(VERDICTS.read_text())
+    except (OSError, ValueError):
+        memo = {}
+    keys = [json.dumps([_norm(a), _norm(b)], ensure_ascii=False) for a, b in pairs]
+    out = [True if _norm(a) and _norm(a) == _norm(b) else memo.get(k) for (a, b), k in zip(pairs, keys)]
+    ask = [i for i, v in enumerate(out) if v is None]
+    if not ask:
+        return out
+    fresh = {}
+    for i, v in zip(ask, _ask_same_place([pairs[i] for i in ask])):
+        out[i] = v
+        if v is not None:
+            fresh[keys[i]] = v
+    if fresh:
+        memo.update(fresh)
+        try:
+            tmp = VERDICTS.with_suffix(".tmp")
+            tmp.write_text(json.dumps(memo, ensure_ascii=False))
+            tmp.replace(VERDICTS)
+        except OSError as e:
+            print(f"[cctv-refresh] 판정 기억 저장 실패: {e}")
+    return out
+
+
+def _ask_same_place(pairs: list[tuple[str, str]]) -> list[bool | None]:
+    """구독 LLM 에 묻는다. 가벼운 모델은 다른 장소를 같다고 답해(78쌍 중 6쌍 틀림) 기본 모델을 쓴다."""
     prompt = ("각 줄은 [번호, 옛 영상 제목, 새 영상 제목] 이다. 두 영상이 같은 장소(같은 도시의 같은 지점·시설)를 비추는 "
               "웹캠이면 true, 다른 장소·다른 동물 서식지·다른 시설이면 false. 출력은 오직 JSON 배열 [true,false,...] (순서 유지).\n"
               + "\n".join(json.dumps([i, a, b], ensure_ascii=False) for i, (a, b) in enumerate(pairs)))
     try:
-        req = urllib.request.Request(LLM_URL, headers={"Content-Type": "application/json"}, data=json.dumps(
+        req = urllib.request.Request(LLM_URL, headers={"Content-Type": "application/json", "x-source": "geovision-cctv"}, data=json.dumps(
             {"prompt": prompt, "system": "출력은 오직 JSON.", "timeout": 180, "session_key": "geovision-cctv",
              "fresh_context": True}).encode())
         text = json.loads(urllib.request.urlopen(req, timeout=240).read().decode()).get("text", "")
