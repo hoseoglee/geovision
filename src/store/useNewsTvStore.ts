@@ -11,6 +11,7 @@ export interface NewsTvChannel {
   lng: number | null;
   u: string; // HLS 주소(유튜브면 빈 값)
   yt?: string; // 유튜브 생방송 영상 ID
+  ext?: string; // 다른 사이트 안 재생을 막은 방송 — 이 주소를 새 창으로 연다
   px: 0 | 1; // 1 = 우리 서버를 거쳐 재생
   q: string; // 화질(예: 720p)
   lb: string; // 'Not 24/7', 'Geo-blocked' 등

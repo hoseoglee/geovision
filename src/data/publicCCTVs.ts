@@ -2087,6 +2087,18 @@ export const PUBLIC_CCTVS: CCTVData[] = [
     source: 'youtube',
   },
   {
+    // 마리나 베이 공식 채널의 카운트다운 생중계(2026-12-31). 끝나면 cctv-refresh.py 가 같은 채널의 다음 방송으로 바꾸거나 숨긴다
+    id: 'singapore-marina-bay-official',
+    name: 'Marina Bay Singapore Countdown 2027',
+    city: 'Singapore',
+    country: 'SG',
+    lat: 1.2838,
+    lng: 103.8591,
+    embedUrl: 'https://www.youtube.com/embed/g092OWItdyI?autoplay=1&mute=1',
+    type: 'landmark',
+    source: 'youtube',
+  },
+  {
     id: 'singapore-robinson',
     name: 'Singapore Robinson Road',
     city: 'Singapore',

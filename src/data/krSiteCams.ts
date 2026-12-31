@@ -139,6 +139,7 @@ export const KR_SITE_CCTVS: CCTVData[] = [
 
 /** 위 카메라 중 명소를 바로 비추는 것 → 명소 한글 이름(world-landmarks.tsv) */
 export const KR_SITE_LANDMARK_OF: Record<string, string> = {
+  'singapore-marina-bay-official': '마리나 베이 샌즈', // 사람이 고른 연결 — landmarkCCTVs.ts 는 자동 생성이라 여기 둔다
   'jeju-seongsan-nj': '성산일출봉',
   'halla-wanggwanneung': '한라산',
   'halla-witsae-oreum': '한라산',

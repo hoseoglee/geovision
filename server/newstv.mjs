@@ -140,7 +140,14 @@ const YT_CHANNELS = [
   ['channelnewsasia', 'CNA', 'SG'], ['WION', 'WION', 'IN'], ['NDTV', 'NDTV', 'IN'], ['IndiaToday', 'India Today', 'IN'],
   ['abcnewsaustralia', 'ABC News Australia', 'AU'], ['trtworld', 'TRT World', 'TR'], ['CGTNOfficial', 'CGTN', 'CN'],
   ['TVBSNEWS01', 'TVBS 新聞', 'TW'], ['i24NEWS_EN', 'i24NEWS', 'IL'],
+  // 싱가포르 (2026-12-31 사용자 요청) — 네 번째 값 1 = 행사 방송 채널(아래 ytEventLive)
+  ['MediacorpEntertainment', 'Mediacorp Entertainment', 'SG', 1], ['marinabaysg', 'Marina Bay Singapore', 'SG', 1],
 ];
+// 다른 사이트 안에서 재생하는 것을 막아 둔 공식 생방송 — 우회하지 않고 누르면 그 사이트가 열린다(ext)
+const EXT_CHANNELS = [
+  ['mewatch-ch5', 'Channel 5 (mewatch)', 'SG', 'https://www.mewatch.sg/channels/Channel-5-97098'],
+  ['mewatch-live', 'mewatch (Channel 5 · 8 · U · CNA · Suria · Vasantham)', 'SG', 'https://www.mewatch.sg/list/Watch-Live-202470'],
+].map(([id, n, cc, ext]) => ({ id: `ext:${id}`, n, cc, lat: null, lng: null, u: '', ext, px: 0, q: '', lb: '', hp: ext, logo: '', major: 1, video: 1 }));
 const YT_REFRESH_MS = 3 * 3600_000;
 
 async function ytLive(handle) {
@@ -156,6 +163,28 @@ async function ytLive(handle) {
   return vid;
 }
 
+// 24시간 방송을 늘 켜 두고 행사 때만 따로 생중계하는 채널 — /live 는 24시간 방송 쪽을 주므로
+// 라이브 탭에서 지금 방송 중인 것 가운데 '24/7' 이 아닌 것을 먼저 고른다. 없으면 /live 그대로.
+async function ytEventLive(handle) {
+  const r = await fetch(`https://www.youtube.com/@${encodeURIComponent(handle)}/streams`, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36', 'Accept-Language': 'en' },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) return null;
+  const ids = [...new Set([...(await r.text()).matchAll(/"videoId":"([\w-]{11})"/g)].map((m) => m[1]))].slice(0, 4);
+  for (const id of ids) {
+    const w = await fetch(`https://www.youtube.com/watch?v=${id}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36', 'Accept-Language': 'en' },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!w.ok) continue;
+    const html = await w.text();
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1] || '';
+    if (/"isLiveNow":true/.test(html) && !/"playableInEmbed":false/.test(html) && !/24\s*\/\s*7/.test(title)) return id;
+  }
+  return null;
+}
+
 let ytRunning = false;
 export async function refreshNewsYt() {
   if (ytRunning) return; ytRunning = true;
@@ -164,9 +193,9 @@ export async function refreshNewsYt() {
     const n = {};
     const out = [];
     let miss = 0;
-    await pool(YT_CHANNELS, 4, async ([handle, name, cc]) => {
+    await pool(YT_CHANNELS, 4, async ([handle, name, cc, event]) => {
       let vid = null;
-      try { vid = await ytLive(handle); } catch { /* 아래에서 빠짐 */ }
+      try { vid = (event && await ytEventLive(handle)) || await ytLive(handle); } catch { /* 아래에서 빠짐 */ }
       if (!vid) { miss++; return; }
       const base = cents[cc];
       let lat = null, lng = null;
@@ -180,7 +209,7 @@ export async function refreshNewsYt() {
     });
     const order = new Map(YT_CHANNELS.map(([h], i) => [`yt:${h}`, i]));
     out.sort((a, b) => order.get(a.id) - order.get(b.id));
-    db.yt = out; db.ytUpdatedAt = Date.now(); db.counts = { ...(db.counts || {}), youtubeLive: out.length, youtubeNotLive: miss };
+    db.yt = [...out, ...EXT_CHANNELS]; db.ytUpdatedAt = Date.now(); db.counts = { ...(db.counts || {}), youtubeLive: out.length, youtubeNotLive: miss };
     body = null;
     await fs.promises.writeFile(DB_FILE + '.tmp', JSON.stringify(db));
     await fs.promises.rename(DB_FILE + '.tmp', DB_FILE);
