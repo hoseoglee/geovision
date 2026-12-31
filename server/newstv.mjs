@@ -146,7 +146,7 @@ const YT_CHANNELS = [
 // 다른 사이트 안에서 재생하는 것을 막아 둔 공식 생방송 — 우회하지 않고 누르면 그 사이트가 열린다(ext)
 const EXT_CHANNELS = [
   ['mewatch-ch5', 'Channel 5 (mewatch)', 'SG', 'https://www.mewatch.sg/channels/Channel-5-97098'],
-  ['mewatch-live', 'mewatch (Channel 5 · 8 · U · CNA · Suria · Vasantham)', 'SG', 'https://www.mewatch.sg/list/Watch-Live-202470'],
+  ['mewatch-live', 'mewatch All Live (8 · U · Suria · Vasantham)', 'SG', 'https://www.mewatch.sg/list/Watch-Live-202470'],
 ].map(([id, n, cc, ext]) => ({ id: `ext:${id}`, n, cc, lat: null, lng: null, u: '', ext, px: 0, q: '', lb: '', hp: ext, logo: '', major: 1, video: 1 }));
 const YT_REFRESH_MS = 3 * 3600_000;
 

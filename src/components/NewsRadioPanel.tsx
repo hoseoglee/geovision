@@ -80,7 +80,7 @@ function NewsRadioPanel() {
 
   const loaded = tab === 'news' ? tv.loaded : radio.loaded;
   const items: Item[] = useMemo(() => tab === 'news'
-    ? tv.channels.map((c) => ({ id: c.id, name: c.n, ext: c.ext, sub: [c.ext ? t('방송사 사이트에서 열립니다') : '', c.q, c.lb.includes('Not 24/7') ? t('종일 방송 아님') : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id, votes: 0 }))
+    ? tv.channels.map((c) => ({ id: c.id, name: c.n, ext: c.ext, sub: [c.ext ? t('방송사 사이트가 새 창으로 열립니다') : '', c.q, c.lb.includes('Not 24/7') ? t('종일 방송 아님') : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id, votes: 0 }))
     : radio.stations.map((s) => ({ id: s.id, name: s.n, sub: s.lang ? langKo(s.lang) : '', cc: s.cc, major: !!s.cast, on: radio.current?.id === s.id, votes: s.v })),
   [tab, tv.channels, tv.current, radio.stations, radio.current]);
 
@@ -96,6 +96,8 @@ function NewsRadioPanel() {
     }
     const arr = [...m.values()];
     // 뉴스는 서버 순서 그대로(유튜브 공식 생방송 YTN·연합뉴스TV… → 주요 채널 → 이름순), 라디오는 주요 방송 → 인기순. 나라는 '내 나라' 먼저
+    // 새 창으로 열리는 방송은 바로 재생되는 방송 뒤로
+    if (tab === 'news') for (const g of arr) g.list.sort((a, b) => Number(!!a.ext) - Number(!!b.ext));
     if (tab === 'radio') for (const g of arr) g.list.sort((a, b) => Number(b.major) - Number(a.major) || b.votes - a.votes);
     const home = homeCc();
     return arr.sort((a, b) => (b.cc === home ? 1 : 0) - (a.cc === home ? 1 : 0) || b.list.length - a.list.length || a.name.localeCompare(b.name, 'ko'));
@@ -140,7 +142,7 @@ function NewsRadioPanel() {
       </div>
       <p className="text-[11.5px] leading-snug text-zinc-400">
         {tab === 'news'
-          ? t('지금 송출 중인 뉴스 TV 채널입니다. 누르면 바로 영상이 나옵니다.')
+          ? <>{t('지금 송출 중인 뉴스 TV 채널입니다. 누르면 바로 영상이 나옵니다.')}{' '}<ExternalLink size={11} aria-hidden="true" className="inline -mt-0.5" /> {t('표시는 방송사 사이트가 새 창으로 열립니다.')}</>
           : t('지금 송출 중인 뉴스·시사 라디오입니다. 누르면 바로 들을 수 있습니다.')}
       </p>
 
@@ -193,7 +195,7 @@ function NewsRadioPanel() {
                   {g.list.slice(0, searching ? 60 : 300).map((it) => (
                     <li key={it.id}>
                       {it.ext ? (
-                        <a href={it.ext} target="_blank" rel="noopener noreferrer" aria-label={t('{name} 누리집에서 열기 (새 창)', { name: it.name })}
+                        <a href={it.ext} target="_blank" rel="noopener noreferrer" onClick={() => tv.select(null)}
                           className="w-full min-h-[44px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left border border-transparent hover:bg-white/[0.06] active:bg-white/[0.1] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
                           <ExternalLink size={14} aria-hidden="true" className="text-zinc-500 shrink-0" />
                           <span className="flex-1 min-w-0">
