@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { t, useLang, getLang } from '@/i18n/publicI18n';
 import { PUBLIC } from '@/publicMode';
-import { Check, ChevronDown, Play, Search, Tv, Radio, Volume2, X } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, Play, Search, Tv, Radio, Volume2, X } from 'lucide-react';
 import { MenuCardItem } from './intel/SideCard';
 import { useAppStore } from '@/store/useAppStore';
 import { useRadioStore, countryKo, type RadioStation } from '@/store/useRadioStore';
@@ -61,7 +61,7 @@ export function NewsRadioMenu() {
   );
 }
 
-interface Item { id: string; name: string; sub: string; cc: string; major: boolean; on: boolean; votes: number }
+interface Item { id: string; name: string; sub: string; cc: string; major: boolean; on: boolean; votes: number; ext?: string }
 
 function NewsRadioPanel() {
   useLang();
@@ -80,7 +80,7 @@ function NewsRadioPanel() {
 
   const loaded = tab === 'news' ? tv.loaded : radio.loaded;
   const items: Item[] = useMemo(() => tab === 'news'
-    ? tv.channels.map((c) => ({ id: c.id, name: c.n, sub: [c.q, c.lb.includes('Not 24/7') ? t('종일 방송 아님') : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id, votes: 0 }))
+    ? tv.channels.map((c) => ({ id: c.id, name: c.n, ext: c.ext, sub: [c.ext ? t('방송사 사이트에서 열립니다') : '', c.q, c.lb.includes('Not 24/7') ? t('종일 방송 아님') : ''].filter(Boolean).join(' · '), cc: c.cc, major: !!c.major, on: tv.current?.id === c.id, votes: 0 }))
     : radio.stations.map((s) => ({ id: s.id, name: s.n, sub: s.lang ? langKo(s.lang) : '', cc: s.cc, major: !!s.cast, on: radio.current?.id === s.id, votes: s.v })),
   [tab, tv.channels, tv.current, radio.stations, radio.current]);
 
@@ -192,7 +192,16 @@ function NewsRadioPanel() {
                 <ul className="pb-2" aria-label={t('{name} 방송', { name: g.name })}>
                   {g.list.slice(0, searching ? 60 : 300).map((it) => (
                     <li key={it.id}>
-                      <button type="button" onClick={() => choose(it)} aria-current={it.on ? 'true' : undefined}
+                      {it.ext ? (
+                        <a href={it.ext} target="_blank" rel="noopener noreferrer" aria-label={t('{name} 누리집에서 열기 (새 창)', { name: it.name })}
+                          className="w-full min-h-[44px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left border border-transparent hover:bg-white/[0.06] active:bg-white/[0.1] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300">
+                          <ExternalLink size={14} aria-hidden="true" className="text-zinc-500 shrink-0" />
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[13px] text-zinc-100 break-words">{it.name}</span>
+                            <span className="block text-[11px] text-zinc-500">{it.sub}</span>
+                          </span>
+                        </a>
+                      ) : <button type="button" onClick={() => choose(it)} aria-current={it.on ? 'true' : undefined}
                         aria-label={t(it.on ? '{name} 끄기' : tab === 'news' ? '{name} 보기' : '{name} 듣기', { name: it.name })}
                         className={`w-full min-h-[44px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left border focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-300
                           ${it.on ? 'bg-sky-400/15 border-sky-300/60' : 'border-transparent hover:bg-white/[0.06] active:bg-white/[0.1]'}`}>
@@ -205,7 +214,7 @@ function NewsRadioPanel() {
                           {it.sub && <span className="block text-[11px] text-zinc-500 truncate">{it.sub}</span>}
                         </span>
                         {it.on && <Check size={14} aria-hidden="true" className="text-sky-300 shrink-0" />}
-                      </button>
+                      </button>}
                     </li>
                   ))}
                   {g.list.length > (searching ? 60 : 300) && <li className="px-2.5 py-1 text-[11px] text-zinc-500">{t('그 밖에 {n}곳 — 검색으로 찾아 주세요', { n: g.list.length - (searching ? 60 : 300) })}</li>}
